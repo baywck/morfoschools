@@ -1,12 +1,53 @@
 package app
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
 )
 
 var quotedAgentCommandRe = regexp.MustCompile("[\\\"“`]([^\\\"”`]{3,160})[\\\"”`]")
+var structuredSuggestedActionsRe = regexp.MustCompile(`(?s)<suggested_actions>\s*(\{.*?\})\s*</suggested_actions>`)
+
+func extractStructuredAgentSuggestedActions(content string) (string, []agentSuggestedAction) {
+	match := structuredSuggestedActionsRe.FindStringSubmatch(content)
+	if len(match) < 2 {
+		return content, nil
+	}
+	cleaned := strings.TrimSpace(strings.Replace(content, match[0], "", 1))
+	var payload struct {
+		Actions []struct {
+			Label   string `json:"label"`
+			Message string `json:"message"`
+		} `json:"actions"`
+	}
+	if err := json.Unmarshal([]byte(match[1]), &payload); err != nil {
+		return cleaned, nil
+	}
+	out := []agentSuggestedAction{}
+	seen := map[string]bool{}
+	for _, action := range payload.Actions {
+		command := sanitizeAgentSuggestedCommand(action.Message)
+		if command == "" {
+			continue
+		}
+		key := strings.ToLower(command)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		label := strings.TrimSpace(action.Label)
+		if label == "" || len(label) > 64 {
+			label = labelForAgentSuggestedCommand(command)
+		}
+		out = append(out, agentSuggestedAction{ID: fmt.Sprintf("action-%d", len(out)+1), Label: label, Type: "send_message", Message: command})
+		if len(out) >= 3 {
+			break
+		}
+	}
+	return cleaned, out
+}
 
 func extractAgentSuggestedActions(content string) []agentSuggestedAction {
 	seen := map[string]bool{}

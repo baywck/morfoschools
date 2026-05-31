@@ -123,7 +123,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
 		return
 	}
-	content, totalTokens, err := a.callDiscussionLLM(r.Context(), sessionID, tenantID, auth.UserID, auth.Roles, req.Shadow.ActiveEntities, req.Message)
+	content, suggestedActions, totalTokens, err := a.callDiscussionLLM(r.Context(), sessionID, tenantID, auth.UserID, auth.Roles, req.Shadow.ActiveEntities, req.Message)
 	if err != nil {
 		a.logger.Error("discussion llm failed", "error", err)
 		writeErrorJSON(w, http.StatusBadGateway, "ai_error", "AI service unavailable", r)
@@ -141,11 +141,11 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		"message":          map[string]string{"role": "assistant", "content": content},
 		"sessionId":        sessionID,
 		"tokens":           totalTokens,
-		"suggestedActions": extractAgentSuggestedActions(content),
+		"suggestedActions": suggestedActions,
 	})
 }
 
-func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID string, roles []string, active map[string]string, userMessage string) (string, int, error) {
+func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID string, roles []string, active map[string]string, userMessage string) (string, []agentSuggestedAction, int, error) {
 	pack := a.buildAgentContextPack(ctx, tenantID, sessionID, active, userMessage)
 	messages := []llmMessage{
 		{Role: "system", Content: a.discussionSystemPrompt(ctx, tenantID, active)},
@@ -163,17 +163,21 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 	}
 	provider, err := a.resolveAIProvider(ctx, &AuthContext{UserID: userID, Roles: roles, EffectiveTenantID: &tenantID}, tenantID)
 	if err != nil {
-		return "", 0, err
+		return "", nil, 0, err
 	}
 	resp, err := a.callLLMWithProviderOptions(ctx, provider, messages, 0.35, 12000, nil)
 	if err != nil {
-		return "", 0, err
+		return "", nil, 0, err
 	}
 	if len(resp.Choices) == 0 || strings.TrimSpace(resp.Choices[0].Message.Content) == "" {
-		return "", resp.Usage.TotalTokens, fmt.Errorf("empty LLM response")
+		return "", nil, resp.Usage.TotalTokens, fmt.Errorf("empty LLM response")
 	}
 	out := strings.TrimSpace(resp.Choices[0].Message.Content)
-	return out, resp.Usage.TotalTokens, nil
+	content, actions := extractStructuredAgentSuggestedActions(out)
+	if len(actions) == 0 {
+		actions = extractAgentSuggestedActions(content)
+	}
+	return content, actions, resp.Usage.TotalTokens, nil
 }
 
 func staleBlueprintContextClaim(content string) bool {
@@ -191,7 +195,7 @@ func (a *App) discussionSystemPrompt(ctx context.Context, tenantID string, activ
 	var b strings.Builder
 	b.WriteString("Kamu adalah asisten Morfoschools. Jawab natural dalam Bahasa Indonesia. ")
 	b.WriteString("Jika permintaan user sudah didukung workflow sistem, backend akan membuat proposal sebelum pesan ini dipakai. Jika pesan sampai ke mode diskusi ini, berarti permintaan dianggap diskusi/unsupported. ")
-	b.WriteString("Jangan mengklaim sudah membuat, menyimpan, mengubah, atau menghapus data. Untuk aksi penyimpanan, sistem mendukung proposal workflow: user bisa mengetik 'simpan', 'buatkan proposal', atau konfirmasi lainnya untuk membuat proposal yang bisa dikonfirmasi. Jangan pernah mengklaim fitur tidak tersedia jika fitur tersebut memang didukung oleh sistem. ")
+	b.WriteString("Jangan mengklaim sudah membuat, menyimpan, mengubah, atau menghapus data. Untuk aksi penyimpanan, sistem mendukung proposal workflow: user bisa mengetik 'simpan', 'buatkan proposal', atau konfirmasi lainnya untuk membuat proposal yang bisa dikonfirmasi. Jangan pernah mengklaim fitur tidak tersedia jika fitur tersebut memang didukung oleh sistem. Jika ingin menampilkan tombol aksi, boleh akhiri jawaban dengan blok JSON tersembunyi persis: <suggested_actions>{\"actions\":[{\"label\":\"Ajukan proposal slot 13-15\",\"message\":\"ajukan proposal perbaikan slot 13, 14, 15\"}]}</suggested_actions>. Maksimal 3 actions, message hanya command chat aman, bukan transaksi langsung. ")
 	b.WriteString("Untuk semua diskusi kisi-kisi/blueprint/soal sekolah Indonesia, WAJIB gunakan Kurikulum Merdeka: CP, Elemen CP, TP, materi, indikator soal berbasis stimulus, level kognitif C1-C6. DILARANG menyarankan KD, SK, Kompetensi Dasar, Standar Kompetensi, atau K13 sebagai default. Jika user menyebut KD/K13, jelaskan bahwa workspace ini memakai standar Kurikulum Merdeka kecuali user eksplisit memilih kurikulum lama. TP wajib mengikuti prinsip A-B-C-D: Audience 'Peserta didik', Behavior berupa satu KKO terukur, Condition/konteks pembelajaran, dan Degree/kriteria eksplisit seperti 'minimal dua', 'dengan tepat', atau 'berdasarkan prinsip/kriteria'. KKO TP harus selaras dengan level kognitif dan indikator. Indikator wajib berbasis stimulus dan satu indikator hanya untuk satu soal. ")
 	b.WriteString("Chat panel sempit: JANGAN gunakan markdown table kecuali user eksplisit meminta tabel. Untuk kisi-kisi/blueprint/soal, gunakan format compact card yang stabil dan mudah dibaca. Format WAJIB untuk setiap draft slot: satu blok per slot, tanpa heading markdown '###', tanpa slot kosong, tanpa format 'Baris 1/2/3/4'. Baris pertama HARUS persis seperti: '1. Membaca dan Memirsa · C4 · PG' atau '2. Menulis · C6 · Essay'. Baris kedua HARUS diawali 'Materi:'. Baris ketiga HARUS diawali 'TP:'. Baris keempat HARUS diawali 'Indikator:'. Pisahkan antar slot dengan satu baris kosong. Jangan taruh elemen/level/bentuk di baris terpisah. Jangan membuat format '1.' lalu isi di baris berikutnya. Jika user meminta 5/15/30/50 slot sebagai draft, berikan draft sesuai jumlah atau batch yang diminta, bukan hanya contoh 3 item kecuali user meminta contoh. Jangan pernah menyebut draft diskusi sebagai 'proposal' atau mengklaim backend/sistem akan memproses sesuatu. Untuk aksi penyimpanan, minta user mengetik eksplisit: 'ajukan proposal slot 1-5' atau 'simpan draft ini'. ")
 	b.WriteString("Gunakan AgentContextPack sebagai working memory nyata. Jika AgentContextPack.blueprint.requestedSlots berisi data, itu adalah hasil fetch DB khusus untuk nomor/range yang user sebut pada turn ini dan WAJIB diprioritaskan. Jika AgentContextPack.blueprint.slots berisi slot, kamu BOLEH dan WAJIB membaca slot existing dari sana untuk audit, analisis, dan menjawab pertanyaan tentang nomor/nomer/no slot. Jika AgentContextPack.memory.blueprintDrafts berisi draft, itu adalah draft slot yang sudah kamu hasilkan sebelumnya dan WAJIB digunakan saat user meminta review/audit/perbaikan draft. Jangan pernah berkata 'saya tidak memiliki akses langsung', 'data tidak termuat dalam konteks', 'tampilkan dulu slot', atau meminta user menyalin data slot yang sudah ada di context. Dalam halaman kisi-kisi, kata 'nomor', 'nomer', 'no', atau angka range seperti '16-20' berarti posisi slot kisi-kisi aktif jika konteksnya membahas kisi-kisi. Jika user meminta audit semua kisi-kisi/periksa semua parameter/perbaiki yang perlu, audit SELURUH AgentContextPack.blueprint.slots yang tersedia, pilih MAKSIMAL 5 masalah paling penting pada flow ini, jelaskan slot dan field bermasalah, lalu tawarkan command eksplisit seperti 'ajukan proposal perbaikan slot 6, 7, 8'. Setelah perbaikan dikonfirmasi, sarankan user menjalankan audit ulang sampai tidak ada masalah. Jika user meminta memperbaiki/mengubah slot existing, jelaskan singkat bahwa perubahan harus lewat proposal edit slot; jangan membuat draft seolah akan disimpan otomatis dan jangan arahkan ke create slot baru. ")
