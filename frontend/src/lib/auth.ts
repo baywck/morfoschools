@@ -1,4 +1,4 @@
-import { get, post, type ApiResponse } from "./api-client";
+import { get, post, setCsrfToken, type ApiResponse } from "./api-client";
 
 export interface AuthUser {
   id: string;
@@ -34,11 +34,17 @@ export async function login(
   email: string,
   password: string
 ): Promise<ApiResponse<LoginResponse>> {
-  return post<LoginResponse>("/api/v1/auth/login", { email, password });
+  const res = await post<LoginResponse>("/api/v1/auth/login", { email, password });
+  if (res.data?.csrfToken) {
+    setCsrfToken(res.data.csrfToken);
+  }
+  return res;
 }
 
 export async function logout(): Promise<ApiResponse<{ status: string }>> {
-  return post<{ status: string }>("/api/v1/auth/logout");
+  const res = await post<{ status: string }>("/api/v1/auth/logout");
+  setCsrfToken(null);
+  return res;
 }
 
 export async function getMe(): Promise<ApiResponse<AuthSession>> {

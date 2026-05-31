@@ -1,5 +1,17 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 
+// In-memory CSRF token to avoid cross-port cookie read issues.
+// Set on login, cleared on logout. Persisted in sessionStorage for page refreshes.
+let _csrfToken: string | null = typeof window !== "undefined" ? sessionStorage.getItem("csrf_token") : null;
+
+export function setCsrfToken(token: string | null) {
+  _csrfToken = token;
+  if (typeof window !== "undefined") {
+    if (token) sessionStorage.setItem("csrf_token", token);
+    else sessionStorage.removeItem("csrf_token");
+  }
+}
+
 export interface ApiError {
   code: string;
   message: string;
@@ -88,6 +100,9 @@ export function del<T>(path: string) {
 }
 
 function getCsrfToken(): string | null {
+  // Prefer in-memory token (set on login via setCsrfToken)
+  if (_csrfToken) return _csrfToken;
+  // Fallback: read from cookie (works when same-origin)
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(/csrf_token=([^;]+)/);
   return match ? match[1] : null;
