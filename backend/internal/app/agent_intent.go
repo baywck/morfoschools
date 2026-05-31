@@ -62,10 +62,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 			return false
 		}
 	} else if classification.Mode == "plan_request" {
-		content := "Rencana batch otomatis untuk kisi-kisi sedang dinonaktifkan. Saya akan membantu dengan alur sederhana: audit maksimal 5 masalah, buat draft perbaikan, lalu ajukan proposal yang bisa Anda konfirmasi."
-		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
-		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
-		return true
+		return false
 	} else if classification.Mode != "proposal_request" {
 		return false
 	} else if agentWorkflow(classification.Workflow) == "" && isBlueprintPageRequest(req) {
