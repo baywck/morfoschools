@@ -73,7 +73,10 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return
 	}
-	after, err := a.generateBlueprintSlotEditDraft(r.Context(), tenantID, auth.UserID, slotID, req.Instruction, before)
+	after, handled := a.buildDeterministicBlueprintSlotRepair(r.Context(), tenantID, examID, req.Instruction, before)
+	if !handled {
+		after, err = a.generateBlueprintSlotEditDraft(r.Context(), tenantID, auth.UserID, slotID, req.Instruction, before)
+	}
 	if err != nil {
 		a.logger.Error("AI blueprint slot edit failed", "error", err)
 		writeErrorJSON(w, http.StatusBadGateway, "ai_error", "AI belum bisa membuat perubahan slot. Coba instruksi yang lebih spesifik.", r)
@@ -155,6 +158,30 @@ func (a *App) executeAgentEditBlueprintSlot(ctx context.Context, tenantID, userI
 		return agentWorkflowResult{}, err
 	}
 	return agentWorkflowResult{Workflow: agentWorkflowEditBlueprintSlot, Data: map[string]any{"slotId": args.SlotID, "examId": examID, "status": "updated"}}, nil
+}
+
+func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantID, examID, instruction string, before slotPayload) (slotPayload, bool) {
+	lower := strings.ToLower(instruction)
+	if !(strings.Contains(lower, "cp") || strings.Contains(lower, "capaian pembelajaran")) {
+		return slotPayload{}, false
+	}
+	if before.CapaianPembelajaran != nil && strings.TrimSpace(*before.CapaianPembelajaran) != "" {
+		return slotPayload{}, false
+	}
+	if before.ElemenCP == nil || strings.TrimSpace(*before.ElemenCP) == "" {
+		return slotPayload{}, false
+	}
+	ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)
+	if err != nil {
+		return slotPayload{}, false
+	}
+	cp := curriculumCPForElement(ctxResp, *before.ElemenCP)
+	if strings.TrimSpace(cp) == "" {
+		return slotPayload{}, false
+	}
+	after := before
+	after.CapaianPembelajaran = strPtrIfNotEmpty(cp)
+	return after, true
 }
 
 func (a *App) generateBlueprintSlotEditDraft(ctx context.Context, tenantID, userID, slotID, instruction string, before slotPayload) (slotPayload, error) {

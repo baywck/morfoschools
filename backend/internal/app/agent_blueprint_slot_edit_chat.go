@@ -42,7 +42,10 @@ func (a *App) tryCreateChatBlueprintSlotEditProposal(w http.ResponseWriter, r *h
 		if err != nil {
 			return false
 		}
-		after, err := a.generateBlueprintSlotEditDraft(r.Context(), tenantID, userID, slotID, req.Message, before)
+		after, handled := a.buildDeterministicBlueprintSlotRepair(r.Context(), tenantID, examID, req.Message, before)
+		if !handled {
+			after, err = a.generateBlueprintSlotEditDraft(r.Context(), tenantID, userID, slotID, req.Message, before)
+		}
 		if err != nil {
 			a.logger.Error("chat AI blueprint slot edit failed", "error", err, "slot", position)
 			content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, fmt.Sprintf("Gagal generate draft edit untuk slot %d", position), "Response model tidak valid atau terpotong. Coba instruksi lebih pendek atau pecah jadi range kecil.")
