@@ -99,7 +99,7 @@ export function del<T>(path: string) {
   return request<T>(path, { method: "DELETE" });
 }
 
-function getCsrfToken(): string | null {
+export function getCsrfToken(): string | null {
   // Prefer in-memory token (set on login via setCsrfToken)
   if (_csrfToken) return _csrfToken;
   // Fallback: read from cookie (works when same-origin)

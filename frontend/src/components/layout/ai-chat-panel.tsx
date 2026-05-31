@@ -6,6 +6,7 @@ import { Bot, Loader2, SendHorizontal, Sparkles, X, GraduationCap, Plus, Papercl
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { getCsrfToken } from "@/lib/api-client";
 import { listAIModels } from "@/lib/modules-api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
@@ -997,8 +998,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     setIsSending(true);
 
     try {
-      const csrfMatch = document.cookie.match(/csrf_token=([^;]+)/);
-      const csrfToken = csrfMatch ? csrfMatch[1] : "";
+      const csrfToken = getCsrfToken() || "";
 
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 180_000);
@@ -1094,8 +1094,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
 
   const handleConfirm = useCallback(async (proposalId: string, msgIndex: number) => {
     try {
-      const csrfMatch = document.cookie.match(/csrf_token=([^;]+)/);
-      const csrfToken = csrfMatch ? csrfMatch[1] : "";
+      const csrfToken = getCsrfToken() || "";
 
       const response = await fetch(`${API_BASE}/api/v1/ai/confirm`, {
         method: "POST",
@@ -1127,8 +1126,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
 
   const handleCancel = useCallback(async (proposalId: string, msgIndex: number) => {
     try {
-      const csrfMatch = document.cookie.match(/csrf_token=([^;]+)/);
-      const csrfToken = csrfMatch ? csrfMatch[1] : "";
+      const csrfToken = getCsrfToken() || "";
 
       await fetch(`${API_BASE}/api/v1/ai/cancel`, {
         method: "POST",
@@ -1160,8 +1158,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     }
     setClearingHistory(true);
     try {
-      const csrfMatch = document.cookie.match(/csrf_token=([^;]+)/);
-      const csrfToken = csrfMatch ? csrfMatch[1] : "";
+      const csrfToken = getCsrfToken() || "";
       const res = await fetch(`${API_BASE}/api/v1/ai/sessions/${sessionId}`, {
         method: "DELETE",
         headers: { "X-CSRF-Token": csrfToken },
