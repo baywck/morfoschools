@@ -1,6 +1,7 @@
 package academic
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -21,15 +22,21 @@ type Deps struct {
 	WriteJSON              func(http.ResponseWriter, int, any)
 	WriteError             func(http.ResponseWriter, int, string, string, *http.Request)
 	WriteValidation        func(http.ResponseWriter, map[string]string, *http.Request)
+	ValidateGradeLevel     func(context.Context, string, string) map[string]string
 }
 
 type Handler struct {
 	deps                Deps
 	academicYearService *AcademicYearService
+	classSectionService *ClassSectionService
 }
 
 func NewHandler(deps Deps) *Handler {
-	return &Handler{deps: deps, academicYearService: NewAcademicYearService(NewAcademicYearRepository(deps.DB))}
+	return &Handler{
+		deps:                deps,
+		academicYearService: NewAcademicYearService(NewAcademicYearRepository(deps.DB)),
+		classSectionService: NewClassSectionService(NewClassSectionRepository(deps.DB), deps.ValidateGradeLevel),
+	}
 }
 
 func (h *Handler) RegisterAcademicYearRoutes(mux *http.ServeMux) {

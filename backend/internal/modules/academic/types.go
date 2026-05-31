@@ -40,3 +40,44 @@ type UpdateAcademicYearInput struct {
 	EndsOn   *string
 	Status   *string
 }
+
+type ClassSectionRow struct {
+	ID                string  `json:"id"`
+	Name              string  `json:"name"`
+	GradeLevel        string  `json:"gradeLevel"`
+	HomeroomTeacherID *string `json:"homeroomTeacherId"`
+	Capacity          *int    `json:"capacity"`
+	Status            string  `json:"status"`
+	CreatedAt         string  `json:"createdAt"`
+	TeacherName       string  `json:"teacherName"`
+}
+
+type ClassSectionListFilter struct {
+	Search string
+	Status string
+	Limit  int
+	Offset int
+}
+
+type CreateClassSectionInput struct {
+	Name              string
+	GradeLevel        string
+	AcademicYearID    string
+	HomeroomTeacherID *string
+	Capacity          *int
+}
+
+type CreatedClassSection struct {
+	ID         string
+	Name       string
+	GradeLevel string
+	Status     string
+}
+
+type UpdateClassSectionInput struct {
+	Name              *string
+	GradeLevel        *string
+	HomeroomTeacherID *string
+	Capacity          *int
+	Status            *string
+}

@@ -23,8 +23,9 @@ func (a *App) registerAcademicYearRoutes(mux *http.ServeMux) {
 		Audit: func(r *http.Request, tenantID *string, userID, action, resourceType, resourceID string) {
 			a.audit(r.Context(), tenantID, userID, action, resourceType, resourceID, r)
 		},
-		WriteJSON:       writeJSON,
-		WriteError:      writeErrorJSON,
-		WriteValidation: writeValidationError,
+		WriteJSON:          writeJSON,
+		WriteError:         writeErrorJSON,
+		WriteValidation:    writeValidationError,
+		ValidateGradeLevel: a.validateTenantGradeLevel,
 	}).RegisterAcademicYearRoutes(mux)
 }
