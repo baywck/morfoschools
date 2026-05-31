@@ -697,15 +697,25 @@ function ScopeBadge({ scopeKey }: { scopeKey: string }) {
 function extractSuggestedChatCommands(content: string): string[] {
   const commands: string[] = [];
   const seen = new Set<string>();
-  const re = /(?:ketik|balas|klik|ketuk|tekan|pilih)(?:\s+atau)?\s*:?\s*["“`]([^"”`]{3,120})["”`]/gi;
-  for (const match of content.matchAll(re)) {
-    const command = match[1]?.trim();
-    if (!command || /^(simpan|konfirmasi|ya|iya|ok|oke)$/i.test(command)) continue;
+  const add = (value: string | undefined) => {
+    const command = value?.trim();
+    if (!command || command.length < 3) return;
+    if (/^(simpan|konfirmasi|ya|iya|ok|oke)$/i.test(command)) return;
+    if (!/^(ajukan|buatkan|buat|simpan|edit|ubah|perbaiki|revisi|jalankan|lanjutkan)\b/i.test(command)) return;
     const key = command.toLowerCase();
-    if (seen.has(key)) continue;
+    if (seen.has(key)) return;
     seen.add(key);
     commands.push(command);
-  }
+  };
+
+  // Preferred: explicit instruction wording before the quote.
+  const explicitRe = /(?:ketik|balas|klik|ketuk|tekan|pilih)(?:\s+atau)?\s*:?\s*["“`]([^"”`]{3,140})["”`]/gi;
+  for (const match of content.matchAll(explicitRe)) add(match[1]);
+
+  // Fallback: any quoted phrase that looks like an actionable AI command.
+  const quotedRe = /["“`]([^"”`]{3,140})["”`]/g;
+  for (const match of content.matchAll(quotedRe)) add(match[1]);
+
   return commands.slice(0, 3);
 }
 
