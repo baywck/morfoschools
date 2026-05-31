@@ -722,17 +722,19 @@ function extractSuggestedChatCommands(content: string): string[] {
 const MessageBubble = memo(function MessageBubble({
   msg,
   index,
+  isLastMessage,
   onConfirm,
   onCancel,
   onQuickSend,
 }: {
   msg: ChatMessage;
   index: number;
+  isLastMessage: boolean;
   onConfirm: (proposalId: string, index: number) => void;
   onCancel: (proposalId: string, index: number) => void;
   onQuickSend: (content: string) => void;
 }) {
-  const suggestedCommands = msg.role === "assistant" && !msg.proposal ? extractSuggestedChatCommands(msg.content) : [];
+  const suggestedCommands = isLastMessage && msg.role === "assistant" && !msg.proposal ? extractSuggestedChatCommands(msg.content) : [];
 
   return (
     <div className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
@@ -1252,6 +1254,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
             key={i}
             msg={msg}
             index={i}
+            isLastMessage={i === messages.length - 1}
             onConfirm={handleConfirm}
             onCancel={handleCancel}
             onQuickSend={sendMessage}
