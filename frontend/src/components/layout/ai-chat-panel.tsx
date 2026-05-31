@@ -694,17 +694,30 @@ function ScopeBadge({ scopeKey }: { scopeKey: string }) {
 // + re-parse markdown for each. With 20+ messages and complex
 // markdown rendering, the unmemoized version was the main source of
 // keystroke lag.
+function extractSuggestedChatCommand(content: string): string | null {
+  const match = content.match(/(?:ketik|balas|klik)\s+["“`]([^"”`]{3,120})["”`]/i);
+  if (!match) return null;
+  const command = match[1].trim();
+  if (!command) return null;
+  if (/^(simpan|konfirmasi|ya|iya|ok|oke)$/i.test(command)) return null;
+  return command;
+}
+
 const MessageBubble = memo(function MessageBubble({
   msg,
   index,
   onConfirm,
   onCancel,
+  onQuickSend,
 }: {
   msg: ChatMessage;
   index: number;
   onConfirm: (proposalId: string, index: number) => void;
   onCancel: (proposalId: string, index: number) => void;
+  onQuickSend: (content: string) => void;
 }) {
+  const suggestedCommand = msg.role === "assistant" && !msg.proposal ? extractSuggestedChatCommand(msg.content) : null;
+
   return (
     <div className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
       <div className={cn(
@@ -742,6 +755,18 @@ const MessageBubble = memo(function MessageBubble({
         {msg.proposalStatus === "confirmed" && (
           <div className="mt-2 pt-2 border-t border-[var(--shell-input-border)]">
             <span className="text-[10px] font-medium text-[var(--success)]">✓ Dikonfirmasi</span>
+          </div>
+        )}
+        {suggestedCommand && (
+          <div className="mt-2.5 border-t border-[var(--shell-input-border)] pt-2.5">
+            <button
+              type="button"
+              onClick={() => onQuickSend(suggestedCommand)}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-3 py-2 text-[11px] font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {suggestedCommand}
+            </button>
           </div>
         )}
         {msg.proposalStatus === "cancelled" && (
@@ -1210,6 +1235,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
             index={i}
             onConfirm={handleConfirm}
             onCancel={handleCancel}
+            onQuickSend={sendMessage}
           />
         ))}
 
