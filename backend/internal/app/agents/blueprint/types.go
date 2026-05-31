@@ -1,6 +1,10 @@
 package blueprint
 
-import "time"
+import (
+	"time"
+
+	domainblueprints "morfoschools/backend/internal/domain/blueprints"
+)
 
 type Mode string
 
@@ -103,32 +107,9 @@ type BlueprintContext struct {
 	RequestedSlots    []SlotSummary
 }
 
-type SlotSummary struct {
-	ID                  string
-	Position            int
-	ElemenCP            string
-	CapaianPembelajaran string
-	TujuanPembelajaran  string
-	MateriPokok         string
-	CognitiveLevel      string
-	Difficulty          string
-	IndikatorSoal       string
-	QuestionType        string
-	Connected           bool
-}
+type SlotSummary = domainblueprints.SlotSummary
 
-type SlotDraft struct {
-	Position            int       `json:"position"`
-	CapaianPembelajaran string    `json:"capaianPembelajaran"`
-	ElemenCP            string    `json:"elemenCp"`
-	TujuanPembelajaran  string    `json:"tujuanPembelajaran"`
-	MateriPokok         string    `json:"materiPokok"`
-	CognitiveLevel      string    `json:"cognitiveLevel"`
-	IndikatorSoal       string    `json:"indikatorSoal"`
-	QuestionType        string    `json:"questionType"`
-	Points              float64   `json:"points"`
-	CreatedAt           time.Time `json:"createdAt,omitempty"`
-}
+type SlotDraft = domainblueprints.SlotDraft
 
 type DraftLedger struct {
 	Version int          `json:"version"`

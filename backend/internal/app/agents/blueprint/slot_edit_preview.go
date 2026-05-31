@@ -7,11 +7,11 @@ type SlotEditDiff = domainblueprints.SlotEditDiff
 type SlotEditComparable = domainblueprints.SlotEditComparable
 
 func SlotSummaryComparable(slot SlotSummary) SlotEditComparable {
-	return SlotEditComparable{CapaianPembelajaran: slot.CapaianPembelajaran, ElemenCP: slot.ElemenCP, TujuanPembelajaran: slot.TujuanPembelajaran, MateriPokok: slot.MateriPokok, CognitiveLevel: slot.CognitiveLevel, Difficulty: slot.Difficulty, IndikatorSoal: slot.IndikatorSoal, QuestionType: slot.QuestionType}
+	return domainblueprints.SlotSummaryComparable(slot)
 }
 
 func SlotDraftComparable(slot SlotDraft) SlotEditComparable {
-	return SlotEditComparable{CapaianPembelajaran: slot.CapaianPembelajaran, ElemenCP: slot.ElemenCP, TujuanPembelajaran: slot.TujuanPembelajaran, MateriPokok: slot.MateriPokok, CognitiveLevel: slot.CognitiveLevel, IndikatorSoal: slot.IndikatorSoal, QuestionType: slot.QuestionType}
+	return domainblueprints.SlotDraftComparable(slot)
 }
 
 func BuildSlotEditDiff(before, after SlotEditComparable) []SlotEditDiff {
