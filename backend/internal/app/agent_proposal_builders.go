@@ -35,6 +35,16 @@ func (a *App) handleBlueprintSlotsProposalRequest(w http.ResponseWriter, r *http
 		args = repairMemoryBlueprintSlots(args, ctxResp)
 	}
 	args = appendBlueprintSlotQualityWarnings(args)
+	if r.Context().Err() != nil {
+		return true
+	}
+	// ALWAYS check for existing positions BEFORE create validation.
+	// Create validation intentionally rejects duplicate positions, but a save request
+	// for a revised draft over existing slots should become edit_blueprint_slots.
+	if handled := a.handleMixedEditOrCreateBlueprintSlots(w, r, tenantID, userID, sessionID, req, args); handled {
+		a.markLatestBlueprintDraftStatus(r.Context(), tenantID, sessionID, deriveScopeKey(req.Shadow.ActiveEntities), "proposal_created")
+		return true
+	}
 	if fields := a.validateAgentCreateBlueprintSlotsArgs(r.Context(), tenantID, userID, args); len(fields) > 0 {
 		content := a.buildAgentProposalValidationMessageWithLLM(r.Context(), tenantID, userID, fields)
 		if r.Context().Err() != nil {
@@ -42,16 +52,6 @@ func (a *App) handleBlueprintSlotsProposalRequest(w http.ResponseWriter, r *http
 		}
 		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": false, "validation": fields})
-		return true
-	}
-	if r.Context().Err() != nil {
-		return true
-	}
-	// ALWAYS check for existing positions — not just when fromMemory.
-	// If LLM generates slots that overlap existing positions (e.g. audit repair),
-	// split into edit-existing + create-new proposals.
-	if handled := a.handleMixedEditOrCreateBlueprintSlots(w, r, tenantID, userID, sessionID, req, args); handled {
-		a.markLatestBlueprintDraftStatus(r.Context(), tenantID, sessionID, deriveScopeKey(req.Shadow.ActiveEntities), "proposal_created")
 		return true
 	}
 	cleanArgs, _ := json.Marshal(args)
