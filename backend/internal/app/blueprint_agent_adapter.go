@@ -15,7 +15,13 @@ type blueprintAgentStoreAdapter struct {
 
 func (s blueprintAgentStoreAdapter) LoadContext(ctx context.Context, req blueprint.Request) (blueprint.Context, error) {
 	pack := s.app.buildAgentContextPack(ctx, req.TenantID, req.SessionID, map[string]string{"examId": req.ExamID}, req.Message)
-	return blueprintContextFromPack(pack), nil
+	bpCtx := blueprintContextFromPack(pack)
+	if req.ExamID != "" {
+		if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
+			bpCtx.Curriculum = blueprintCurriculumFromApp(curr)
+		}
+	}
+	return bpCtx, nil
 }
 
 func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID, examID string) (blueprint.AuditFacts, error) {
@@ -112,7 +118,10 @@ func errEmptyLLMResponse() error {
 
 func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
 	ctx := blueprint.Context{
-		Exam:      blueprint.ExamContext{ID: pack.ExamID, SubjectName: pack.Exam.SubjectName, GradeLevel: pack.Exam.GradeLevel, Phase: pack.Exam.Phase, CPStatus: pack.Exam.CPStatus, CPSource: pack.Exam.CPSource},
+		Exam: blueprint.ExamContext{ID: pack.ExamID, SubjectName: pack.Exam.SubjectName, GradeLevel: pack.Exam.GradeLevel, Phase: pack.Exam.Phase, CPStatus: pack.Exam.CPStatus, CPSource: pack.Exam.CPSource},
+		Curriculum: blueprint.CurriculumContext{
+			Warnings: pack.Notes,
+		},
 		Blueprint: blueprint.BlueprintContext{ExistingSlotCount: pack.Blueprint.ExistingSlotCount, Slots: blueprintSlotsFromApp(pack.Blueprint.Slots), RequestedSlots: blueprintSlotsFromApp(pack.Blueprint.RequestedSlots)},
 	}
 	if pack.BlueprintAudit.Source != "" {
@@ -120,6 +129,17 @@ func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
 		ctx.Audit = &audit
 	}
 	return ctx
+}
+
+func blueprintCurriculumFromApp(curr examCurriculumContextResponse) blueprint.CurriculumContext {
+	out := blueprint.CurriculumContext{Warnings: curr.Warnings}
+	if curr.Reference != nil {
+		out.Reference = &blueprint.CurriculumReference{GeneralCP: curr.Reference.GeneralCP}
+	}
+	for _, element := range curr.Elements {
+		out.Elements = append(out.Elements, blueprint.CurriculumElement{Name: element.Name, Content: element.Content})
+	}
+	return out
 }
 
 func blueprintSlotsFromApp(slots []agentContextSlotSummary) []blueprint.SlotSummary {

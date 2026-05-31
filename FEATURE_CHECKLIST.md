@@ -71,6 +71,8 @@
   - [x] JSON in existing session memory, or
   - [ ] new DB tables if approved.
 - [x] Draft generation writes structured slots to ledger through JSON-first Blueprint Agent path.
+- [x] Repair/hydrate official CP from curriculum before ledger write.
+- [x] Block draft ledger write when required slot fields or official Elemen CP are invalid.
 - [x] Save/proposal reads ledger first via `latestUsableBlueprintDraft`.
 - [x] `ajukan proposal slot X-Y` / comma slot commands select only requested ledger slots.
 - [ ] Raw assistant prose parser becomes fallback only or is removed.
@@ -90,7 +92,7 @@
 - [ ] Tests:
   - [ ] existing slot request becomes edit proposal
   - [ ] new slot request becomes create proposal
-  - [ ] malformed data blocked by validators
+  - [x] malformed data blocked by validators
   - [ ] no `proposalId` in discussion response
 
 ## Phase 6 — Suggested Actions
