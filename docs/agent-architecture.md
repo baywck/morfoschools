@@ -41,14 +41,16 @@ When `usesKisiKisi=true`, confirmation creates:
 It does not generate blueprint slots, CP/TP, indicators, or questions yet.
 Those are separate future workflows.
 
-## Proposed backend files
+## Backend file boundaries
 
-- `agent_chat.go` — discussion + routing entrypoint
-- `agent_intent.go` — LLM JSON intent extraction
-- `agent_proposals.go` — proposal lifecycle
-- `agent_workflows.go` — explicit workflow dispatch
-- `agent_exam_create.go` — create exam workflow
-- future: `agent_section_create.go`, `agent_group_create.go`, `agent_stimulus_create.go`
+- `agent_chat.go` — generic discussion + routing entrypoint
+- `agent_intent.go` — generic LLM JSON intent extraction fallback
+- `agent_proposals.go` — generic proposal lifecycle
+- `agent_workflows.go` — generic explicit workflow dispatch
+- `exam_agent_create_workflow.go` — app-level create exam workflow executor/validator
+- `exam_agent_section_workflow.go` — app-level section workflow executor/validator
+- `exam_agent_edit_workflow.go` — app-level exam edit workflow executor/validator
+- `backend/internal/app/agents/<module>/` — module-specific agent brain/policy/plans
 
 ## First implementation slice
 

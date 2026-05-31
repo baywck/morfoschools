@@ -91,8 +91,8 @@ exam context + explicit topic -> question draft -> quality gate -> proposal -> c
 ## First Implementation Slices
 
 1. Foundation:
-   - `agent_curriculum_rules.go`
-   - `agent_question_quality.go`
+   - `curriculum_quality_rules.go`
+   - `question_quality_rules.go`
    - tests for hard gates
 2. Curriculum context hydration endpoint.
 3. `create_question_from_slot` workflow.
