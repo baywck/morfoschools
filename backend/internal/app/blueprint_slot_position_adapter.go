@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 func extractBlueprintSlotPositions(message string) []int {

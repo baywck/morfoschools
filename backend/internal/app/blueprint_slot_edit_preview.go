@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 func buildBlueprintSlotAIDiff(before, after slotPayload) []blueprintSlotAIDiff {

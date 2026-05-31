@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"time"
 
-	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 type agentSessionMemory struct {

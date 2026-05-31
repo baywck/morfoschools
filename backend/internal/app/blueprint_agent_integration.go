@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.Request, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) bool {

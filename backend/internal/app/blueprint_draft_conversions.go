@@ -3,7 +3,7 @@ package app
 import (
 	"time"
 
-	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 func appDraftsFromBlueprintSlots(slots []blueprint.SlotDraft) []agentBlueprintSlotDraft {

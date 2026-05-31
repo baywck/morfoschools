@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 type blueprintAgentStoreAdapter struct {
