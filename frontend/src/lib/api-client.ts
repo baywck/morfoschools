@@ -1,5 +1,17 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 
+// In-memory CSRF token to avoid cross-port cookie read issues.
+// Set on login, cleared on logout. Persisted in sessionStorage for page refreshes.
+let _csrfToken: string | null = typeof window !== "undefined" ? sessionStorage.getItem("csrf_token") : null;
+
+export function setCsrfToken(token: string | null) {
+  _csrfToken = token;
+  if (typeof window !== "undefined") {
+    if (token) sessionStorage.setItem("csrf_token", token);
+    else sessionStorage.removeItem("csrf_token");
+  }
+}
+
 export interface ApiError {
   code: string;
   message: string;
@@ -18,8 +30,9 @@ async function request<T>(
 ): Promise<ApiResponse<T>> {
   const url = `${API_BASE}${path}`;
 
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(options.headers as Record<string, string>),
   };
 
@@ -61,9 +74,10 @@ export function get<T>(path: string) {
 }
 
 export function post<T>(path: string, body?: unknown) {
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   return request<T>(path, {
     method: "POST",
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
   });
 }
 
@@ -74,11 +88,21 @@ export function patch<T>(path: string, body?: unknown) {
   });
 }
 
+export function put<T>(path: string, body?: unknown) {
+  return request<T>(path, {
+    method: "PUT",
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+
 export function del<T>(path: string) {
   return request<T>(path, { method: "DELETE" });
 }
 
-function getCsrfToken(): string | null {
+export function getCsrfToken(): string | null {
+  // Prefer in-memory token (set on login via setCsrfToken)
+  if (_csrfToken) return _csrfToken;
+  // Fallback: read from cookie (works when same-origin)
   if (typeof document === "undefined") return null;
   const match = document.cookie.match(/csrf_token=([^;]+)/);
   return match ? match[1] : null;

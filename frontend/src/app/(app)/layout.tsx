@@ -1,7 +1,9 @@
 "use client";
 
 import { AuthProvider, useAuth } from "@/lib/auth-provider";
+import { ThemeProvider } from "@/lib/use-theme";
 import { ToastProvider } from "@/components/ui/toast";
+import { PromptProvider } from "@/components/ui/prompt-dialog";
 import { AppShell } from "@/components/layout/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter } from "next/navigation";
@@ -13,10 +15,13 @@ import {
   GraduationCap,
   BookOpen,
   Briefcase,
-  Heart,
   CalendarRange,
   School2,
   FileText,
+  ClipboardCheck,
+  ClipboardList,
+  LibraryBig,
+  Settings,
 } from "lucide-react";
 import type { NavItem } from "@/components/layout/sidebar";
 
@@ -45,6 +50,30 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function TenantBrandLogo() {
+  const { session } = useAuth();
+  const tenant = session?.effectiveTenant;
+  const logoUrl = tenant?.logoUrl;
+
+  if (!logoUrl) {
+    return <img src="/logo.png" alt="Morfoschools" className="h-7 w-7" />;
+  }
+
+  return (
+    <span className="flex h-9 w-9 items-center justify-center overflow-hidden p-1 ">
+      <img
+        src={logoUrl}
+        alt={tenant?.name ? `${tenant.name} logo` : "Tenant logo"}
+        className="h-full w-full object-contain"
+        onError={(event) => {
+          event.currentTarget.src = "/logo.png";
+          event.currentTarget.className = "h-7 w-7 object-contain";
+        }}
+      />
+    </span>
+  );
+}
+
 function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
 
@@ -55,22 +84,31 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
       : []),
     ...(session?.effectiveTenantId
       ? [
+          { label: "Academic", href: "/app/academic", icon: CalendarRange },
+          { label: "Subjects", href: "/app/subjects", icon: BookOpen },
           { label: "Admin", href: "/app/admin", icon: Users },
           { label: "Teachers", href: "/app/teachers", icon: GraduationCap },
+          { label: "Classes", href: "/app/classes", icon: School2 },
           { label: "Students", href: "/app/students", icon: BookOpen },
           { label: "Staff", href: "/app/staff", icon: Briefcase },
-          { label: "Academic", href: "/app/academic", icon: CalendarRange },
-          { label: "Classes", href: "/app/classes", icon: School2 },
-          { label: "Subjects", href: "/app/subjects", icon: BookOpen },
           { label: "Programs", href: "/app/programs", icon: BookOpen },
           { label: "Courses", href: "/app/courses", icon: FileText },
+          { label: "Exams", href: "/app/exams", icon: ClipboardCheck },
+          { label: "Blueprints", href: "/app/blueprints", icon: ClipboardList },
+          { label: "Master CP", href: "/app/curriculum-cp", icon: LibraryBig },
+          // Stimuli library hidden from sidebar (Opsi B). Stimuli
+          // are inline by default — each one bound to its group via
+          // exam_question_groups snapshots. Power users can still
+          // hit /app/stimuli directly to manage shared library, but
+          // 90% of authoring happens inline so we don't promote it.
         ]
       : []),
+    { label: "Profile Settings", href: "/app/settings", icon: Settings },
   ];
 
   return (
     <AuthGuard>
-      <AppShell navigation={navigation}>
+      <AppShell navigation={navigation} brand={<TenantBrandLogo />}>
         {children}
       </AppShell>
     </AuthGuard>
@@ -79,10 +117,14 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider>
-      <ToastProvider>
-        <AppLayoutInner>{children}</AppLayoutInner>
-      </ToastProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <PromptProvider>
+            <AppLayoutInner>{children}</AppLayoutInner>
+          </PromptProvider>
+        </ToastProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
