@@ -72,11 +72,6 @@ Current supported backend runners:
 
 Current supported plan APIs:
 
-- `GET /api/v1/ai/action-plans/current?examId=...`
-- `GET /api/v1/ai/action-plans/current/summary?examId=...`
-- `GET /api/v1/ai/action-plans/{planId}`
-- `POST /api/v1/ai/action-plans`
-- `POST /api/v1/ai/action-plans/{planId}/run-next`
 
 Behavior:
 

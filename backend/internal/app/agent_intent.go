@@ -36,16 +36,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		return true
 	}
 	if isBlueprintPageRequest(req) && (classifyShortReply(lower) == "affirm" || isBlueprintDraftSaveRequest(lower)) {
-		scopeKey := deriveScopeKey(req.Shadow.ActiveEntities)
-		if draft, ok := a.latestBlueprintDraft(r.Context(), tenantID, sessionID, scopeKey); ok {
-			draftJSON := mustJSON(draft)
-			req.Message = "Buatkan proposal tepat berdasarkan blueprintDraft JSON yang sudah disetujui user ini. Gunakan slots dari JSON sebagai sumber utama; jangan lanjut ke slot lain dan jangan membuat materi baru. blueprintDraft=" + draftJSON
-			return a.handleBlueprintSlotsProposalRequest(w, r, tenantID, userID, sessionID, req, agentTurnClassification{Mode: "proposal_request", Workflow: string(agentWorkflowCreateBlueprintSlots), Reason: "affirmed memory blueprint draft"})
-		}
-		if previousDraft, ok := a.lastAssistantBlueprintDraft(r.Context(), sessionID); ok {
-			req.Message = "Buatkan proposal 5 slot berdasarkan draft yang sudah disetujui user berikut. Pertahankan isi draft, jangan lanjut ke slot lain.\n\n" + previousDraft
-			return a.handleBlueprintSlotsProposalRequest(w, r, tenantID, userID, sessionID, req, agentTurnClassification{Mode: "proposal_request", Workflow: string(agentWorkflowCreateBlueprintSlots), Reason: "affirmed previous blueprint draft"})
-		}
+		return false
 	}
 	auth := AuthFromContext(r.Context())
 	roles := []string{}
@@ -56,7 +47,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	if classErr != nil {
 		a.logger.Error("agent turn classification failed", "error", classErr)
 		if isBlueprintPageRequest(req) && isExplicitBlueprintProposalFallbackCommand(lower) {
-			return a.handleBlueprintSlotsProposalRequest(w, r, tenantID, userID, sessionID, req, agentTurnClassification{Mode: "proposal_request", Workflow: string(agentWorkflowCreateBlueprintSlots), Reason: "classifier unavailable; explicit proposal fallback"})
+			return false
 		}
 		if !isAgentExamMutationCandidate(lower) {
 			return false
@@ -66,10 +57,9 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	} else if classification.Mode != "proposal_request" {
 		return false
 	} else if agentWorkflow(classification.Workflow) == "" && isBlueprintPageRequest(req) {
-		classification.Workflow = string(agentWorkflowCreateBlueprintSlots)
-		return a.handleBlueprintSlotsProposalRequest(w, r, tenantID, userID, sessionID, req, classification)
+		return false
 	} else if agentWorkflow(classification.Workflow) == agentWorkflowCreateBlueprintSlots {
-		return a.handleBlueprintSlotsProposalRequest(w, r, tenantID, userID, sessionID, req, classification)
+		return false
 	} else if classification.Args != nil && string(classification.Args) != "{}" {
 		return a.createAgentProposalFromClassifiedIntent(w, r, tenantID, userID, sessionID, req, classification)
 	}

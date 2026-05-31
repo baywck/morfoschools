@@ -8,13 +8,16 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	blueprint "morfoschools/backend/internal/app/agents/blueprint"
 )
 
 type agentSessionMemory struct {
-	ActiveGoal      string                    `json:"activeGoal,omitempty"`
-	UserPreferences []string                  `json:"userPreferences,omitempty"`
-	Drafts          []agentBlueprintDraftMemo `json:"blueprintDrafts,omitempty"`
-	UpdatedAt       string                    `json:"updatedAt,omitempty"`
+	ActiveGoal           string                    `json:"activeGoal,omitempty"`
+	UserPreferences      []string                  `json:"userPreferences,omitempty"`
+	Drafts               []agentBlueprintDraftMemo `json:"blueprintDrafts,omitempty"`
+	BlueprintDraftLedger blueprint.DraftLedger     `json:"blueprintDraftLedger,omitempty"`
+	UpdatedAt            string                    `json:"updatedAt,omitempty"`
 }
 
 type agentBlueprintDraftMemo struct {
@@ -66,11 +69,15 @@ func (a *App) rememberAssistantBlueprintDraft(ctx context.Context, tenantID, ses
 		return
 	}
 	mem := a.loadAgentSessionMemory(ctx, tenantID, sessionID, scopeKey)
-	draft := agentBlueprintDraftMemo{DraftID: "draft_" + strconv.FormatInt(time.Now().UnixNano(), 36), Range: inferDraftRange(slots), Status: "discussed", Source: "assistant_message", Slots: slots, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
+	now := time.Now().UTC()
+	draft := agentBlueprintDraftMemo{DraftID: "draft_" + strconv.FormatInt(now.UnixNano(), 36), Range: inferDraftRange(slots), Status: "discussed", Source: "assistant_message", Slots: slots, CreatedAt: now.Format(time.RFC3339)}
 	mem.Drafts = append(mem.Drafts, draft)
 	if len(mem.Drafts) > 12 {
 		mem.Drafts = mem.Drafts[len(mem.Drafts)-12:]
 	}
+	ledgerEntry := blueprint.NewDraftEntry(sessionID, examIDFromScopeKey(scopeKey), blueprintSlotsFromAppDrafts(slots), blueprint.DraftSourceAssistant, now)
+	ledgerEntry.ID = draft.DraftID
+	mem.BlueprintDraftLedger = blueprint.AppendDraftEntry(mem.BlueprintDraftLedger, ledgerEntry, 12)
 	a.saveAgentSessionMemory(ctx, tenantID, sessionID, scopeKey, mem)
 }
 
@@ -86,6 +93,9 @@ func (a *App) latestBlueprintDraft(ctx context.Context, tenantID, sessionID, sco
 }
 
 func latestUsableBlueprintDraft(mem agentSessionMemory) (agentBlueprintDraftMemo, bool) {
+	if entry, ok := blueprint.LatestActiveDraft(mem.BlueprintDraftLedger); ok {
+		return agentDraftMemoFromBlueprintEntry(entry), true
+	}
 	for i := len(mem.Drafts) - 1; i >= 0; i-- {
 		if len(mem.Drafts[i].Slots) > 0 && mem.Drafts[i].Status != "saved" && mem.Drafts[i].Status != "rejected" {
 			return mem.Drafts[i], true
@@ -117,12 +127,16 @@ func (a *App) recoverLatestBlueprintDraftFromMessages(ctx context.Context, tenan
 		if len(slots) == 0 {
 			continue
 		}
-		draft := agentBlueprintDraftMemo{DraftID: "draft_" + strconv.FormatInt(time.Now().UnixNano(), 36), Range: inferDraftRange(slots), Status: "discussed", Source: "assistant_message_recovered", Slots: slots, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
+		now := time.Now().UTC()
+		draft := agentBlueprintDraftMemo{DraftID: "draft_" + strconv.FormatInt(now.UnixNano(), 36), Range: inferDraftRange(slots), Status: "discussed", Source: "assistant_message_recovered", Slots: slots, CreatedAt: now.Format(time.RFC3339)}
 		mem := a.loadAgentSessionMemory(ctx, tenantID, sessionID, scopeKey)
 		mem.Drafts = append(mem.Drafts, draft)
 		if len(mem.Drafts) > 12 {
 			mem.Drafts = mem.Drafts[len(mem.Drafts)-12:]
 		}
+		ledgerEntry := blueprint.NewDraftEntry(sessionID, examIDFromScopeKey(scopeKey), blueprintSlotsFromAppDrafts(slots), blueprint.DraftSourceAssistant, now)
+		ledgerEntry.ID = draft.DraftID
+		mem.BlueprintDraftLedger = blueprint.AppendDraftEntry(mem.BlueprintDraftLedger, ledgerEntry, 12)
 		a.saveAgentSessionMemory(ctx, tenantID, sessionID, scopeKey, mem)
 		return draft, true
 	}

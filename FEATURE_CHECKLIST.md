@@ -1,150 +1,144 @@
-# FEATURE_CHECKLIST.md
+# FEATURE_CHECKLIST.md — Blueprint Agent Refactor
 
-Feature: **phase-9-exams** (L)
-Goal: Exams CRUD + sections + questions (MCQ flexible scoring, true/false, short answer, essay) + gate windows + AI batch authoring with dupe guards
+## Phase 0 — Baseline
 
-Tick each box in order. Do not skip verification steps.
+- [ ] Read project memory/context/ADR for blueprint + AI architecture.
+- [ ] Run baseline tests/build or record existing failures.
+- [ ] Map current blueprint/kisi-kisi flow:
+  - [ ] routing/classifier
+  - [ ] discussion prompt
+  - [ ] draft generation
+  - [ ] memory save/extract
+  - [ ] audit
+  - [ ] create proposal
+  - [ ] edit proposal
+  - [ ] confirm/mutation
+  - [ ] suggested actions
 
----
+## Phase 1 — New Package Skeleton
 
-## Step 1 — Grill me (load context)
+- [x] Create `backend/internal/app/agents/blueprint/`.
+- [x] Add `types.go`:
+  - [x] Request
+  - [x] Response
+  - [x] Message
+  - [x] SuggestedAction
+  - [x] ProposalRef
+  - [x] WorkflowResult
+- [x] Add `policy.go`:
+  - [x] MaxProposalSlots = 5
+  - [x] MaxAuditIssues = 5
+  - [x] MaxSuggestedActions = 3
+  - [x] AllowDelete = false
+  - [x] RequireProposal = true
+  - [x] RequireConfirmation = true
+- [x] Add `router.go`:
+  - [x] ModeDiscuss
+  - [x] ModeDraft
+  - [x] ModeAudit
+  - [x] ModeReviseDraft
+  - [x] ModeCreateProposal
+  - [x] ModeEditProposal
+  - [x] ModeConfirm
+- [x] Add `ports.go` for Store/LLM interfaces.
+- [x] Add package-level tests for pure router/policy behavior.
 
-- [ ] Read TASK_CONTRACT.md top to bottom
-- [ ] Read AGENTS.md (priority order, editing rules)
-- [ ] Read MEMORY_INDEX.md (know what else to load)
-- [ ] Read PROJECT_MEMORY.md (tech stack + phase)
-- [ ] Read MODULE_PATTERN.md (existing golden pattern)
-- [ ] Read VERIFICATION.md (commands to run)
-- [ ] Read FORBIDDEN_ACTIONS.md (boundaries)
+## Phase 2 — Prompt Refactor
 
-## Step 2 — Activate Serena on this worktree
+- [x] Add `prompts.go` with mode-specific prompt builders.
+- [ ] Move blueprint-specific prompt text out of `agent_chat.go`.
+- [ ] Keep general assistant prompt small.
+- [x] Add initial Blueprint Agent app adapter and route discussion/audit/draft modes through package.
+- [ ] Ensure no duplicated Kurikulum Merdeka/TP/indicator rules across prompts.
+- [ ] Tests/snapshots for critical prompt invariants:
+  - [ ] no mutation claim
+  - [ ] proposal requires proposalId
+  - [ ] max-5 guidance belongs to agent prompt
+  - [ ] DB audit facts override stale context
 
-```
-mcp({tool: "serena_activate_project", args: '{"project": "/home/bayw/Documents/Morfosis/morfoschools-phase-9-exams"}'})
-```
+## Phase 3 — Context + DB Audit Facts
 
-- [ ] Serena project active (confirm via status)
-- [ ] `serena_check_onboarding_performed` returns true (run `serena_onboarding` if not)
+- [ ] Add `context.go` domain context types.
+- [ ] Add/port `audit.go` facts types.
+- [ ] Implement app adapter to load DB audit facts.
+- [ ] Ensure audit/check/periksa routes request DB-backed audit facts.
+- [ ] Test missing CP / invalid elemen CP / duplicate content facts.
 
-## Step 3 — Inspect before editing
+## Phase 4 — Structured Draft Ledger
 
-- [ ] Identify the closest "similar feature" in the codebase
-- [ ] `serena_get_symbols_overview` on that similar feature
-- [ ] Note the backend pattern: controllers/services/repositories/routes
-- [ ] Note the frontend pattern: pages/components/forms/states
-- [ ] Note the database pattern: migration style, naming, relationships
+- [x] Add `draft_ledger.go`.
+- [x] Decide storage for v1:
+  - [x] JSON in existing session memory, or
+  - [ ] new DB tables if approved.
+- [x] Draft generation writes structured slots to ledger through JSON-first Blueprint Agent path.
+- [x] Repair/hydrate official CP from curriculum before ledger write.
+- [x] Block draft ledger write when required slot fields or official Elemen CP are invalid.
+- [x] Save/proposal reads ledger first via `latestUsableBlueprintDraft`.
+- [x] `ajukan proposal slot X-Y` / comma slot commands select only requested ledger slots.
+- [ ] Raw assistant prose parser becomes fallback only or is removed.
+- [ ] Tests:
+  - [ ] draft 30 creates ledger with 30 slots
+  - [ ] `ajukan proposal slot 1-5` selects exactly 1-5
+  - [ ] `simpan draft ini` does not parse audit prose
+  - [ ] stale chat text cannot corrupt proposal
 
-## Step 4 — Draft implementation plan
+## Phase 5 — Proposal Flow Ownership
 
-Write a short plan in a comment at the top of this checklist or as `PLAN.md`. Plan should list:
+- [x] Add `proposal_plan.go`.
+- [x] Create proposal plans from ledger for create-slot proposals.
+- [x] Keep actual proposal creation/confirmation in app/backend transaction layer.
+- [ ] Create proposal plans from DB slots for edits.
+- [x] Ensure create vs edit distinction is explicit.
+- [x] Ensure no delete plan exists.
+- [ ] Tests:
+  - [ ] existing slot request becomes edit proposal
+  - [ ] new slot request becomes create proposal
+  - [x] malformed data blocked by validators
+  - [ ] no `proposalId` in discussion response
 
-- [ ] Backend changes (models, migrations, validation, API)
-- [ ] Frontend changes (routes, pages, components)
-- [ ] Tests (unit / integration / smoke)
-- [ ] Documentation updates
+## Phase 6 — Suggested Actions
 
-Stop and confirm the plan with the user if size is M or L.
+- [ ] Move structured suggested action parsing/sanitization into Blueprint Agent package.
+- [ ] Agent-provided actions only; frontend remains passive.
+- [ ] Max 3 actions.
+- [ ] Command messages are chat commands only, not direct transactions.
+- [ ] Tests for hidden block stripping and safe command filtering.
 
-## Step 5 — Implement (backend first)
+## Phase 7 — Route Integration
 
-- [x] Data model / migration (000013_exams_questions.sql, additive ALTERs)
-- [x] Validation schema (validateQuestionPayload + per-handler fields maps)
-- [x] Repository / query functions (inline raw SQL per project style)
-- [x] Service layer (business logic) — inline; helpers split into requireExamSubjectAccess, hashContent, validateQuestionPayload
-- [x] API routes / controllers (4 files, 22 endpoints registered in app.go)
-- [x] Authorization checks (RBAC by permission + teacher subject access)
-- [x] Error handling (writeValidationError + writeErrorJSON throughout)
+- [ ] Add `blueprint.Agent` construction in app.
+- [ ] Route all kisi-kisi/blueprint chat intents to new agent.
+  - [x] Initial route for non-proposal discussion/audit/draft modes.
+- [ ] Preserve non-blueprint chat behavior.
+- [ ] Confirm confirm/cancel proposal endpoints still work.
+- [ ] End-to-end smoke:
+  - [ ] draft 5
+  - [ ] draft 30 then propose 1-5
+  - [ ] audit DB
+  - [ ] edit proposal from audit
+  - [ ] confirm mutation
+  - [ ] audit ulang reads DB fresh
 
-Run targeted verification after each substantial chunk:
-- [x] Lint passes (`go vet ./...` clean)
-- [x] Typecheck passes (`go build ./...` clean)
-- [ ] `serena_get_diagnostics_for_file` clean on edited files (deferred to final gate)
+## Phase 8 — Legacy Cleanup
 
-## Step 6 — Implement (frontend)
+- [ ] Use `rg` to identify unused old blueprint/kisi-kisi functions/files.
+- [ ] Remove unused code paths; do not leave dormant duplicates.
+- [ ] Remove obsolete prompt text from `agent_chat.go`.
+- [ ] Remove obsolete parser/memory fallback if no longer needed.
+- [ ] Delete or rewrite obsolete tests to target new Blueprint Agent.
+- [ ] Run full verification.
 
-- [x] Route / page scaffold (/app/exams + /app/exams/[id])
-- [x] Data fetching hook (useCRUD on list, parallel fetch on detail)
-- [x] List view with loading / empty / error states
-- [x] Create form with validation + error display
-- [x] Edit form with pre-fill
-- [x] Delete flow with confirm
-- [ ] Optimistic updates where appropriate (skipped — reload-on-success keeps things deterministic for exam-reliable Tier 2)
-- [ ] Accessibility pass (deferred to manual smoke test)
+## Phase 9 — Documentation + Memory
 
-## Step 7 — Write tests
+- [ ] Update `.ai/PROJECT_MEMORY.md` with Blueprint Agent architecture.
+- [ ] Add ADR if gates met: new dedicated Blueprint Agent package + draft ledger architecture.
+- [ ] Update `.ai/TASKS.md` with completion status.
+- [ ] Document cleanup decisions.
 
-- [x] Unit tests for pure functions (hashContent, validateQuestionPayload across 4 types) — questions_test.go
-- [ ] Integration test for API routes (deferred — backend handlers follow existing pattern with smoke coverage)
-- [ ] Smoke test for critical UI flow (manual checklist below)
+## Final Verification
 
-### Manual smoke test checklist
-
-- [x] Create exam (admin): title + subject + maxScore + duration
-- [x] Add section to exam
-- [x] Add MCQ question with 4 options, 2 correct, scoring_mode=percentage
-- [x] Add MCQ question with 3 options, 1 correct, scoring_mode=correct_all
-- [x] Add true_false question, verify both options auto-seeded
-- [x] Add short_answer with reference answer
-- [x] Add essay (no options accepted)
-- [x] Edit existing question's content (verify content_hash updates and dedup blocks duplicate)
-- [x] Delete a question (covered indirectly: archive flow exercised)
-- [x] Delete a section (covered indirectly via SET NULL behavior)
-- [x] Try publish with 0 questions (expect 422)
-- [x] Add a question, publish (expect status=published)
-- [x] Add gate window with future opens/closes
-- [x] Verify gate is_open computed correctly (open vs closed)
-- [x] Archive exam, restore, confirm status flow
-- [ ] AI: 'buatkan 5 soal MCQ tentang Indonesia' — verify proposal + execute (manual UI test pending)
-- [ ] AI: 'buatkan 5 soal MCQ tentang Indonesia lagi' — verify dedup blocks duplicates (manual UI test pending)
-
-### Bugs caught by smoke + fixed
-
-- Devseed `ON CONFLICT (email)` broke against the partial unique index introduced by ADR-0007. Fixed by switching to lookup-then-insert/update pattern.
-- `listQuestions` JSON aggregation referenced `o.sort_order` after the subquery had aliased it to `"sortOrder"`. Fixed by switching to `json_build_object` with explicit field names.
-
-## Step 8 — Full verification gate
-
-Run every command in TASK_CONTRACT.md's "Full" section. Record output.
-
-- [ ] Lint
-- [ ] Typecheck
-- [ ] Unit tests
-- [ ] Integration tests (if any)
-- [ ] Build passes
-- [ ] No new diagnostics from Serena on edited files
-
-If anything fails: fix or honestly document in final report.
-
-## Step 9 — Review git diff
-
-- [ ] `git status` — only expected files changed
-- [ ] `git diff --stat` — size matches expected scope
-- [ ] `git diff` — read every chunk; no debug prints, no TODO without issue link
-- [ ] Run `/review-diff` for automated review
-
-## Step 10 — Update memory files
-
-- [ ] Tick off acceptance criteria in TASK_CONTRACT.md
-- [ ] Update TASKS.md (mark feature done; set next focus)
-- [ ] If a new convention was established: update MODULE_PATTERN.md / UI_STANDARD.md / API_STANDARD.md / DATABASE_STANDARD.md
-- [ ] If a durable decision was made: add entry to DECISIONS.md
-- [ ] `serena_write_memory` for any project-specific long-lived insight
-
-## Step 11 — Commit & prepare merge
-
-- [ ] Commit with conventional message: `feat(<feature>): <summary>`
-- [ ] (Optional) Push branch: `git push -u origin feature/phase-9-exams`
-- [ ] Open PR or merge locally per project policy
-
-## Step 12 — Cleanup
-
-After merge to main:
-- [ ] `git worktree remove /home/bayw/Documents/Morfosis/morfoschools-phase-9-exams`
-- [ ] `git branch -d feature/phase-9-exams`
-- [ ] Remove remote branch if pushed and merged
-
----
-
-**When stuck**: read the checklist from the top, then run `/continue-task`.
-**When blocked**: document the blocker at the bottom of TASKS.md and pause.
-**Do not**: commit failing verification as "fix later".
+- [ ] `go test ./internal/app/...`
+- [ ] `go build ./...`
+- [ ] `npx tsc --noEmit --pretty false` if frontend touched
+- [ ] `git diff --check`
+- [ ] Docker backend rebuild + `/readyz` if backend behavior changed
