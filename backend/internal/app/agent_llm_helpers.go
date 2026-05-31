@@ -29,20 +29,6 @@ func (a *App) askLLMForMessage(ctx context.Context, tenantID, userID, prompt, us
 	return out
 }
 
-// askLLMForActionPlanMessage generates a user-facing message about an action plan creation/execution.
-func (a *App) askLLMForActionPlanMessage(ctx context.Context, tenantID, userID, sessionID, eventType string, detail agentActionPlanDetail, extra string) string {
-	planSummary := planPreview(detail, 5)
-	prompt := "Kamu adalah AI assistant untuk sistem LMS. Buat pesan singkat dalam Bahasa Indonesia untuk user. " +
-		"Gunakan format yang jelas dan ringkas. Jangan gunakan placeholder atau template yang kosong. " +
-		"Jangan gunakan emoji berlebihan. Maksimal 3-4 kalimat."
-	userCtx := fmt.Sprintf("Event: %s\nPlan goal: %s\nPlan summary:\n%s\n%s", eventType, detail.Goal, planSummary, extra)
-	msg := a.askLLMForMessage(ctx, tenantID, userID, prompt, userCtx)
-	if msg == "" {
-		return planSummary // fallback to structural summary if LLM fails
-	}
-	return msg
-}
-
 // askLLMForErrorMessage generates a user-facing error/helpful message when an operation fails.
 func (a *App) askLLMForErrorMessage(ctx context.Context, tenantID, userID, situation, detail string) string {
 	prompt := "Kamu adalah AI assistant untuk sistem LMS. User mengalami masalah. Buat pesan singkat yang helpful dalam Bahasa Indonesia. " +

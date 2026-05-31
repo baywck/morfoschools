@@ -61,7 +61,7 @@ func hasExplicitBlueprintMutationIntent(lower string) bool {
 	if strings.Contains(lower, "simpan") || strings.Contains(lower, "buat proposal") || strings.Contains(lower, "ajukan proposal") || strings.Contains(lower, "generate") {
 		return true
 	}
-	if requestedBlueprintSlotCount(lower) > 0 {
+	if len(extractBlueprintSlotPositions(lower)) > 0 {
 		return true
 	}
 	if strings.Contains(lower, "tentang") || strings.Contains(lower, "materi") || strings.Contains(lower, "topik") || strings.Contains(lower, "bab") || strings.Contains(lower, "teks ") {
