@@ -1,4 +1,4 @@
-package academic
+package courses
 
 import (
 	"net/http"

@@ -3,29 +3,28 @@ package app
 import (
 	"net/http"
 
-	academicmodule "morfoschools/backend/internal/modules/academic"
+	programmodule "morfoschools/backend/internal/modules/programs"
 )
 
 func (a *App) registerProgramRoutes(mux *http.ServeMux) {
-	academicmodule.NewHandler(academicmodule.Deps{
+	programmodule.NewHandler(programmodule.Deps{
 		DB:                     a.db,
 		Logger:                 a.logger,
 		RequirePermission:      a.RequirePermission,
 		RequireEffectiveTenant: a.RequireEffectiveTenant,
 		RequireCSRF:            a.RequireCSRF,
-		AuthFromContext: func(r *http.Request) academicmodule.AuthContext {
+		AuthFromContext: func(r *http.Request) programmodule.AuthContext {
 			auth := AuthFromContext(r.Context())
 			if auth == nil {
-				return academicmodule.AuthContext{}
+				return programmodule.AuthContext{}
 			}
-			return academicmodule.AuthContext{UserID: auth.UserID}
+			return programmodule.AuthContext{UserID: auth.UserID}
 		},
 		Audit: func(r *http.Request, tenantID *string, userID, action, resourceType, resourceID string) {
 			a.audit(r.Context(), tenantID, userID, action, resourceType, resourceID, r)
 		},
-		WriteJSON:          writeJSON,
-		WriteError:         writeErrorJSON,
-		WriteValidation:    writeValidationError,
-		ValidateGradeLevel: a.validateTenantGradeLevel,
+		WriteJSON:       writeJSON,
+		WriteError:      writeErrorJSON,
+		WriteValidation: writeValidationError,
 	}).RegisterProgramRoutes(mux)
 }
