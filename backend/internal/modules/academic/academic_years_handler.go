@@ -31,6 +31,7 @@ type Handler struct {
 	classSectionService   *ClassSectionService
 	teacherSubjectService *TeacherSubjectService
 	courseService         *CourseService
+	programService        *ProgramService
 }
 
 func NewHandler(deps Deps) *Handler {
@@ -40,6 +41,7 @@ func NewHandler(deps Deps) *Handler {
 		classSectionService:   NewClassSectionService(NewClassSectionRepository(deps.DB), deps.ValidateGradeLevel),
 		teacherSubjectService: NewTeacherSubjectService(NewTeacherSubjectRepository(deps.DB)),
 		courseService:         NewCourseService(NewCourseRepository(deps.DB)),
+		programService:        NewProgramService(NewProgramRepository(deps.DB)),
 	}
 }
 

@@ -3,7 +3,6 @@ package academic
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"morfoschools/backend/internal/platform/httpx"
@@ -40,75 +39,16 @@ func (h *Handler) handleListPrograms(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := httpx.ParsePagination(r)
-	search := httpx.QueryString(r, "search", "")
-	status := httpx.QueryString(r, "status", "")
-
-	countQuery := `SELECT COUNT(*) FROM programs WHERE tenant_id = $1`
-	countArgs := []any{tenantID}
-	argIdx := 2
-
-	if search != "" {
-		countQuery += ` AND (title ILIKE $` + strconv.Itoa(argIdx) + `)`
-		countArgs = append(countArgs, "%"+search+"%")
-		argIdx++
-	}
-	if status != "" {
-		countQuery += ` AND status = $` + strconv.Itoa(argIdx)
-		countArgs = append(countArgs, status)
-		argIdx++
-	}
-
-	var total int
-	if err := h.deps.DB.QueryRowContext(r.Context(), countQuery, countArgs...).Scan(&total); err != nil {
-		h.deps.Logger.Error("count programs failed", "error", err)
-		h.deps.WriteError(w, http.StatusInternalServerError, "programs_lookup_failed", "Could not load programs", r)
-		return
-	}
-
-	query := `SELECT id, title, description, kind, status, grade_level, published_at, created_at FROM programs WHERE tenant_id = $1`
-	args := []any{tenantID}
-	argIdx = 2
-
-	if search != "" {
-		query += ` AND (title ILIKE $` + strconv.Itoa(argIdx) + `)`
-		args = append(args, "%"+search+"%")
-		argIdx++
-	}
-	if status != "" {
-		query += ` AND status = $` + strconv.Itoa(argIdx)
-		args = append(args, status)
-		argIdx++
-	}
-
-	query += ` ORDER BY created_at DESC LIMIT $` + strconv.Itoa(argIdx) + ` OFFSET $` + strconv.Itoa(argIdx+1)
-	args = append(args, p.PageSize, p.Offset)
-
-	rows, err := h.deps.DB.QueryContext(r.Context(), query, args...)
+	programs, total, err := h.programService.List(r.Context(), tenantID, ProgramListFilter{
+		Search: httpx.QueryString(r, "search", ""),
+		Status: httpx.QueryString(r, "status", ""),
+		Limit:  p.PageSize,
+		Offset: p.Offset,
+	})
 	if err != nil {
 		h.deps.Logger.Error("list programs failed", "error", err)
 		h.deps.WriteError(w, http.StatusInternalServerError, "programs_lookup_failed", "Could not load programs", r)
 		return
-	}
-	defer rows.Close()
-
-	type ProgramRow struct {
-		ID          string  `json:"id"`
-		Title       string  `json:"title"`
-		Description *string `json:"description"`
-		Kind        string  `json:"kind"`
-		Status      string  `json:"status"`
-		GradeLevel  *string `json:"gradeLevel"`
-		PublishedAt *string `json:"publishedAt"`
-		CreatedAt   string  `json:"createdAt"`
-	}
-
-	var programs []ProgramRow
-	for rows.Next() {
-		var p ProgramRow
-		if err := rows.Scan(&p.ID, &p.Title, &p.Description, &p.Kind, &p.Status, &p.GradeLevel, &p.PublishedAt, &p.CreatedAt); err != nil {
-			continue
-		}
-		programs = append(programs, p)
 	}
 
 	h.deps.WriteJSON(w, http.StatusOK, httpx.NewPaginatedResponse(programs, p, total))
@@ -140,39 +80,31 @@ func (h *Handler) handleCreateProgram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fields := map[string]string{}
-	req.Title = strings.TrimSpace(req.Title)
-	if req.Title == "" {
-		fields["title"] = "Title is required"
-	}
-	if req.Kind == "" {
-		req.Kind = "regular"
-	}
-	if len(fields) > 0 {
-		h.deps.WriteValidation(w, fields, r)
-		return
-	}
-
 	auth := h.deps.AuthFromContext(r)
-	var programID string
-	err := h.deps.DB.QueryRowContext(r.Context(),
-		`INSERT INTO programs (tenant_id, title, description, kind, status, grade_level, subject_id, created_by)
-		 VALUES ($1, $2, NULLIF($3,''), $4, 'draft', NULLIF($5,''), NULLIF($6,'')::uuid, $7) RETURNING id`,
-		tenantID, req.Title, strings.TrimSpace(req.Description), req.Kind, strings.TrimSpace(req.GradeLevel), req.SubjectID, auth.UserID,
-	).Scan(&programID)
+	program, err := h.programService.Create(r.Context(), tenantID, CreateProgramInput{
+		Title:       req.Title,
+		Description: req.Description,
+		Kind:        req.Kind,
+		GradeLevel:  req.GradeLevel,
+		SubjectID:   req.SubjectID,
+		UserID:      auth.UserID,
+	})
 	if err != nil {
+		if h.writeServiceError(w, r, err, "Program not found") {
+			return
+		}
 		h.deps.Logger.Error("insert program failed", "error", err)
 		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create program", r)
 		return
 	}
 
-	h.deps.Audit(r, &tenantID, auth.UserID, "programs.create", "program", programID)
+	h.deps.Audit(r, &tenantID, auth.UserID, "programs.create", "program", program.ID)
 
 	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{
-		"id":     programID,
-		"title":  req.Title,
-		"kind":   req.Kind,
-		"status": "draft",
+		"id":     program.ID,
+		"title":  program.Title,
+		"kind":   program.Kind,
+		"status": program.Status,
 	})
 }
 
@@ -191,13 +123,6 @@ func (h *Handler) handleUpdateProgram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	programID := r.PathValue("id")
-	var exists bool
-	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM programs WHERE id = $1 AND tenant_id = $2)`, programID, tenantID).Scan(&exists)
-	if !exists {
-		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Program not found", r)
-		return
-	}
-
 	var req struct {
 		Title       *string `json:"title"`
 		Description *string `json:"description"`
@@ -209,17 +134,13 @@ func (h *Handler) handleUpdateProgram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Title != nil {
-		_, _ = h.deps.DB.ExecContext(r.Context(), `UPDATE programs SET title = $1, updated_at = now() WHERE id = $2`, strings.TrimSpace(*req.Title), programID)
-	}
-	if req.Description != nil {
-		_, _ = h.deps.DB.ExecContext(r.Context(), `UPDATE programs SET description = NULLIF($1,''), updated_at = now() WHERE id = $2`, strings.TrimSpace(*req.Description), programID)
-	}
-	if req.Kind != nil {
-		_, _ = h.deps.DB.ExecContext(r.Context(), `UPDATE programs SET kind = $1, updated_at = now() WHERE id = $2`, *req.Kind, programID)
-	}
-	if req.GradeLevel != nil {
-		_, _ = h.deps.DB.ExecContext(r.Context(), `UPDATE programs SET grade_level = NULLIF($1,''), updated_at = now() WHERE id = $2`, strings.TrimSpace(*req.GradeLevel), programID)
+	if err := h.programService.Update(r.Context(), tenantID, programID, UpdateProgramInput(req)); err != nil {
+		if h.writeServiceError(w, r, err, "Program not found") {
+			return
+		}
+		h.deps.Logger.Error("update program failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update program", r)
+		return
 	}
 
 	auth := h.deps.AuthFromContext(r)
@@ -243,15 +164,10 @@ func (h *Handler) handlePublishProgram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	programID := r.PathValue("id")
-	var exists bool
-	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM programs WHERE id = $1 AND tenant_id = $2)`, programID, tenantID).Scan(&exists)
-	if !exists {
-		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Program not found", r)
-		return
-	}
-
-	_, err := h.deps.DB.ExecContext(r.Context(), `UPDATE programs SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1`, programID)
-	if err != nil {
+	if err := h.programService.Publish(r.Context(), tenantID, programID); err != nil {
+		if h.writeServiceError(w, r, err, "Program not found") {
+			return
+		}
 		h.deps.WriteError(w, http.StatusInternalServerError, "publish_failed", "Could not publish program", r)
 		return
 	}
@@ -277,14 +193,13 @@ func (h *Handler) handleArchiveProgram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	programID := r.PathValue("id")
-	var exists bool
-	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM programs WHERE id = $1 AND tenant_id = $2)`, programID, tenantID).Scan(&exists)
-	if !exists {
-		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Program not found", r)
+	if err := h.programService.Archive(r.Context(), tenantID, programID); err != nil {
+		if h.writeServiceError(w, r, err, "Program not found") {
+			return
+		}
+		h.deps.WriteError(w, http.StatusInternalServerError, "archive_failed", "Could not archive program", r)
 		return
 	}
-
-	_, _ = h.deps.DB.ExecContext(r.Context(), `UPDATE programs SET status = 'archived', archived_at = now(), updated_at = now() WHERE id = $1`, programID)
 
 	auth := h.deps.AuthFromContext(r)
 	h.deps.Audit(r, &tenantID, auth.UserID, "programs.archive", "program", programID)
