@@ -52,7 +52,7 @@ After backend changes that affect API:
 1. Rebuild: `docker compose up -d --build backend`
 2. Check: `curl http://127.0.0.1:8080/readyz`
 3. Test endpoint with authenticated session
-4. For kisi-kisi execution planner smoke test: run `backend/scripts/action-plan-smoke.sh`
+4. For kisi-kisi AI smoke test: use the browser chat flow on an exam page: draft (`buatkan 5 slot kisi-kisi`), proposal (`ajukan proposal slot 1-5`), confirm (`simpan`), audit (`audit semua kisi-kisi`).
 
 After frontend changes:
 1. Check typecheck: `npx tsc --noEmit`

@@ -83,21 +83,14 @@ Reviewer audit (2026-05-19) flagged BLOCKERS in both. Neither is merge-ready.
 - [ ] AI Phase 3: task states for long workflows (50 exam questions)
 
 ## In Progress
-- [ ] Execution planner kisi-kisi-first: universal action plan, kisi-kisi audit/repair/completion runners, plan progress summary, retry-friendly batch runner, smoke tests, frontend progress surface, integration test scaffold, deeper legacy cleanup (partial)
-  - [x] universal action plan tables + plan loader
-  - [x] kisi-kisi audit runner
-  - [x] kisi-kisi repair runner
-  - [x] kisi-kisi completion runner
-  - [x] plan progress summary API
-  - [x] retry-friendly next-batch runner
-  - [x] integration smoke script for kisi-kisi action plan
-  - [x] fail + retry smoke script for batch recovery
-  - [x] frontend kisi-kisi plan progress banner
-  - [x] frontend API helpers for action plan summary + run-next
-  - [x] Go integration test scaffold for action plan endpoints
-  - [x] explicit frontend trigger for audit semua kisi-kisi action plan
-  - [x] smoke script for explicit audit semua kisi-kisi flow
-  - [x] unused legacy agent code cleanup (partial)
+- [ ] Blueprint Agent cleanup and production smoke
+  - [x] Deprecated action-plan runtime from normal kisi-kisi flow
+  - [x] Removed action-plan backend runtime files and smoke scripts
+  - [x] Removed legacy prose-based kisi-kisi draft/proposal builders
+  - [x] Added JSON-first Blueprint Agent draft ledger + create proposal flow
+  - [x] Merged into active existing project worktree and rebuilt on default dev ports
+  - [ ] Browser smoke: draft → proposal → confirm → audit on `http://localhost:1666`
+  - [ ] Move or simplify remaining active blueprint edit/audit app helpers after smoke confirms behavior
 
 ## Completed
 - [x] Phase 0: .ai/ memory files, ADRs, AGENTS.md, standards
