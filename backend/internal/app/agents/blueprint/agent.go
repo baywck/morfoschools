@@ -45,6 +45,9 @@ func (a *Agent) Handle(ctx context.Context, req Request) (Response, error) {
 		}
 		bpCtx.Audit = &audit
 	}
+	if mode == ModeDraft {
+		return a.handleDraft(ctx, req, bpCtx)
+	}
 	prompt := a.promptForMode(mode)
 	llmResp, err := a.llm.Complete(ctx, LLMRequest{SystemPrompt: prompt, UserPrompt: req.Message, Context: bpCtx, Mode: mode})
 	if err != nil {

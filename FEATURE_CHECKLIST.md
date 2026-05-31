@@ -70,7 +70,7 @@
 - [x] Decide storage for v1:
   - [x] JSON in existing session memory, or
   - [ ] new DB tables if approved.
-- [x] Draft generation writes structured slots to ledger through existing memory write path.
+- [x] Draft generation writes structured slots to ledger through JSON-first Blueprint Agent path.
 - [x] Save/proposal reads ledger first via `latestUsableBlueprintDraft`.
 - [x] `ajukan proposal slot X-Y` / comma slot commands select only requested ledger slots.
 - [ ] Raw assistant prose parser becomes fallback only or is removed.

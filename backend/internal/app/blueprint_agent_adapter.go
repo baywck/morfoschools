@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 
 	blueprint "morfoschools/backend/internal/app/agents/blueprint"
 )
@@ -75,7 +77,33 @@ func (l blueprintAgentLLMAdapter) Complete(ctx context.Context, req blueprint.LL
 }
 
 func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprint.LLMRequest, out any) error {
-	return nil
+	provider, err := l.app.resolveAIProvider(ctx, &AuthContext{UserID: l.userID, Roles: l.roles, EffectiveTenantID: &l.tenantID}, l.tenantID)
+	if err != nil {
+		return err
+	}
+	messages := []llmMessage{
+		{Role: "system", Content: req.SystemPrompt},
+		{Role: "system", Content: "BlueprintAgentContext JSON: " + mustJSON(req.Context)},
+		{Role: "user", Content: req.UserPrompt},
+	}
+	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.25, 12000, map[string]any{"type": "json_object"})
+	if err != nil {
+		return err
+	}
+	if len(resp.Choices) == 0 {
+		return errEmptyLLMResponse()
+	}
+	content := strings.TrimSpace(resp.Choices[0].Message.Content)
+	content = strings.TrimPrefix(content, "```json")
+	content = strings.TrimPrefix(content, "```")
+	content = strings.TrimSuffix(content, "```")
+	content = strings.TrimSpace(content)
+	if start := strings.Index(content, "{"); start >= 0 {
+		if end := strings.LastIndex(content, "}"); end > start {
+			content = content[start : end+1]
+		}
+	}
+	return json.Unmarshal([]byte(content), out)
 }
 
 func errEmptyLLMResponse() error {
