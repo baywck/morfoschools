@@ -97,38 +97,48 @@ func (a *App) tryCreateChatBlueprintSlotEditProposal(w http.ResponseWriter, r *h
 
 func isBlueprintSlotEditChatRequest(req aiChatRequest) bool {
 	lower := strings.ToLower(req.Message)
-	if !strings.Contains(req.Shadow.Route, "/kisi-kisi") {
+	isBlueprintContext := strings.Contains(req.Shadow.Route, "/kisi-kisi") || strings.TrimSpace(req.Shadow.ActiveEntities["examId"]) != ""
+	if !isBlueprintContext {
 		return false
 	}
 	if !(strings.Contains(lower, "slot") || strings.Contains(lower, "nomor") || strings.Contains(lower, "nomer") || strings.Contains(lower, "no ") || strings.Contains(lower, "no.")) {
 		return false
 	}
-	return strings.Contains(lower, "ubah") || strings.Contains(lower, "perbaiki") || strings.Contains(lower, "edit") || strings.Contains(lower, "revisi") || strings.Contains(lower, "tp") || strings.Contains(lower, "tujuan pembelajaran") || strings.Contains(lower, "indikator") || strings.Contains(lower, "condition") || strings.Contains(lower, "degree")
+	return strings.Contains(lower, "ubah") || strings.Contains(lower, "ganti") || strings.Contains(lower, "perbaiki") || strings.Contains(lower, "edit") || strings.Contains(lower, "revisi") || strings.Contains(lower, "proposal perbaikan") || strings.Contains(lower, "tp") || strings.Contains(lower, "tujuan pembelajaran") || strings.Contains(lower, "indikator") || strings.Contains(lower, "condition") || strings.Contains(lower, "degree")
 }
 
 func extractBlueprintSlotPositions(message string) []int {
-	match := chatBlueprintSlotEditRe.FindStringSubmatch(message)
-	if len(match) < 2 {
+	matches := chatBlueprintSlotEditRe.FindAllStringSubmatch(message, -1)
+	if len(matches) == 0 {
 		return nil
 	}
-	var start, end int
-	_, _ = fmt.Sscanf(match[1], "%d", &start)
-	end = start
-	if len(match) > 2 && strings.TrimSpace(match[2]) != "" {
-		_, _ = fmt.Sscanf(match[2], "%d", &end)
-	}
-	if start <= 0 || end <= 0 {
-		return nil
-	}
-	if end < start {
-		start, end = end, start
-	}
-	if end-start > 20 {
-		end = start + 20
-	}
-	out := make([]int, 0, end-start+1)
-	for i := start; i <= end; i++ {
-		out = append(out, i)
+	seen := map[int]bool{}
+	out := []int{}
+	for _, match := range matches {
+		if len(match) < 2 {
+			continue
+		}
+		var start, end int
+		_, _ = fmt.Sscanf(match[1], "%d", &start)
+		end = start
+		if len(match) > 2 && strings.TrimSpace(match[2]) != "" {
+			_, _ = fmt.Sscanf(match[2], "%d", &end)
+		}
+		if start <= 0 || end <= 0 {
+			continue
+		}
+		if end < start {
+			start, end = end, start
+		}
+		for i := start; i <= end && len(out) < 5; i++ {
+			if !seen[i] {
+				seen[i] = true
+				out = append(out, i)
+			}
+		}
+		if len(out) >= 5 {
+			break
+		}
 	}
 	return out
 }
