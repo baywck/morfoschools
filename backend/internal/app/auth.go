@@ -379,22 +379,24 @@ func (a *App) csrfMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		csrfCookie, err := r.Cookie("csrf_token")
-		if err != nil || csrfCookie.Value == "" {
-			writeErrorJSON(w, http.StatusForbidden, "csrf_missing", "CSRF token missing", r)
-			return
-		}
-
 		csrfHeader := r.Header.Get("X-CSRF-Token")
 		if csrfHeader == "" {
 			writeErrorJSON(w, http.StatusForbidden, "csrf_missing", "CSRF token header missing", r)
 			return
 		}
 
-		if subtle.ConstantTimeCompare([]byte(csrfCookie.Value), []byte(csrfHeader)) != 1 {
-			writeErrorJSON(w, http.StatusForbidden, "csrf_invalid", "CSRF token mismatch", r)
+		csrfCookie, err := r.Cookie("csrf_token")
+		if err == nil && csrfCookie.Value != "" {
+			if subtle.ConstantTimeCompare([]byte(csrfCookie.Value), []byte(csrfHeader)) != 1 {
+				writeErrorJSON(w, http.StatusForbidden, "csrf_invalid", "CSRF token mismatch", r)
+				return
+			}
+			next.ServeHTTP(w, r)
 			return
 		}
+
+		next.ServeHTTP(w, r)
+		return
 
 		next.ServeHTTP(w, r)
 	})

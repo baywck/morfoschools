@@ -57,6 +57,7 @@ func (a *App) tryCreateChatBlueprintSlotEditProposal(w http.ResponseWriter, r *h
 			return true
 		}
 		merged := mergeSlotPayload(before, after)
+		merged = a.repairBlueprintSlotEditPayload(r.Context(), tenantID, examID, merged)
 		if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, merged); len(errs) > 0 {
 			content := a.buildAgentProposalValidationMessageWithLLM(r.Context(), tenantID, userID, errs)
 			_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)

@@ -83,6 +83,7 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	merged := mergeSlotPayload(before, after)
+	merged = a.repairBlueprintSlotEditPayload(r.Context(), tenantID, examID, merged)
 	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, merged); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
@@ -182,6 +183,29 @@ func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantI
 	after := before
 	after.CapaianPembelajaran = strPtrIfNotEmpty(cp)
 	return after, true
+}
+
+func (a *App) repairBlueprintSlotEditPayload(ctx context.Context, tenantID, examID string, payload slotPayload) slotPayload {
+	if payload.ElemenCP == nil || strings.TrimSpace(*payload.ElemenCP) == "" {
+		return payload
+	}
+	ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)
+	if err != nil {
+		return payload
+	}
+	wanted := strings.TrimSpace(strings.ToLower(*payload.ElemenCP))
+	for _, el := range ctxResp.Elements {
+		if strings.TrimSpace(strings.ToLower(el.Name)) == wanted {
+			name := strings.TrimSpace(el.Name)
+			payload.ElemenCP = &name
+			if strings.TrimSpace(el.Content) != "" {
+				content := strings.TrimSpace(el.Content)
+				payload.CapaianPembelajaran = &content
+			}
+			return payload
+		}
+	}
+	return payload
 }
 
 func (a *App) generateBlueprintSlotEditDraft(ctx context.Context, tenantID, userID, slotID, instruction string, before slotPayload) (slotPayload, error) {
