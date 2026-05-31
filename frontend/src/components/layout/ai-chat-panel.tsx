@@ -717,7 +717,7 @@ function extractSuggestedChatCommands(content: string): string[] {
   const quotedRe = /["“`]([^"”`]{3,140})["”`]/g;
   for (const match of content.matchAll(quotedRe)) add(match[1]);
 
-  return commands.slice(0, 3);
+  return commands.slice(0, 1);
 }
 
 const MessageBubble = memo(function MessageBubble({
