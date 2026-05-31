@@ -1,9 +1,13 @@
-package app
+package questions
 
-import "testing"
+import (
+	"testing"
+
+	"morfoschools/backend/internal/domain/curriculum"
+)
 
 func TestValidateKurikulumMerdekaBlueprintSlotRejectsKDAndMissingStimulus(t *testing.T) {
-	slot := agentBlueprintSlotDraft{
+	slot := curriculum.BlueprintSlot{
 		CapaianPembelajaran: "KD 3.2 Menganalisis hak asasi manusia",
 		ElemenCP:            "UUD NRI 1945",
 		TujuanPembelajaran:  "Peserta didik dapat menganalisis mekanisme penegakan HAM di Indonesia berdasarkan kasus nyata dengan tepat",
@@ -12,8 +16,8 @@ func TestValidateKurikulumMerdekaBlueprintSlotRejectsKDAndMissingStimulus(t *tes
 		IndikatorSoal:       "Peserta didik dapat menganalisis pelanggaran HAM",
 		QuestionType:        "multiple_choice",
 	}
-	issues := validateKurikulumMerdekaBlueprintSlot(slot)
-	if !hasBlockingCurriculumIssues(issues) {
+	issues := curriculum.ValidateKurikulumMerdekaBlueprintSlot(slot)
+	if !curriculum.HasBlockingIssues(issues) {
 		t.Fatalf("expected blocking issues, got %#v", issues)
 	}
 	if !hasCurriculumIssue(issues, "forbidden_kd_sk") || !hasCurriculumIssue(issues, "indicator_missing_stimulus") {
@@ -22,7 +26,7 @@ func TestValidateKurikulumMerdekaBlueprintSlotRejectsKDAndMissingStimulus(t *tes
 }
 
 func TestValidateKurikulumMerdekaBlueprintSlotAcceptsAlignedStimulusIndicator(t *testing.T) {
-	slot := agentBlueprintSlotDraft{
+	slot := curriculum.BlueprintSlot{
 		CapaianPembelajaran: "Peserta didik mampu menganalisis dinamika pelaksanaan hak dan kewajiban warga negara dalam kehidupan demokratis.",
 		ElemenCP:            "UUD NRI 1945",
 		TujuanPembelajaran:  "Peserta didik dapat menganalisis mekanisme penegakan HAM di Indonesia berdasarkan kasus nyata dengan tepat",
@@ -31,14 +35,14 @@ func TestValidateKurikulumMerdekaBlueprintSlotAcceptsAlignedStimulusIndicator(t 
 		IndikatorSoal:       "Disajikan wacana tentang kasus pelanggaran HAM, peserta didik dapat menganalisis bentuk pelanggaran dan upaya penyelesaiannya.",
 		QuestionType:        "multiple_choice",
 	}
-	issues := validateKurikulumMerdekaBlueprintSlot(slot)
-	if hasBlockingCurriculumIssues(issues) {
+	issues := curriculum.ValidateKurikulumMerdekaBlueprintSlot(slot)
+	if curriculum.HasBlockingIssues(issues) {
 		t.Fatalf("did not expect blocking issues, got %#v", issues)
 	}
 }
 
 func TestValidateKurikulumMerdekaBlueprintSlotWarnsDegreeAndKKOMismatch(t *testing.T) {
-	slot := agentBlueprintSlotDraft{
+	slot := curriculum.BlueprintSlot{
 		CapaianPembelajaran: "Peserta didik mampu menganalisis fenomena sesuai konteks pembelajaran.",
 		ElemenCP:            "Elemen CP",
 		TujuanPembelajaran:  "Peserta didik dapat merumuskan solusi berdasarkan studi kasus",
@@ -47,8 +51,8 @@ func TestValidateKurikulumMerdekaBlueprintSlotWarnsDegreeAndKKOMismatch(t *testi
 		IndikatorSoal:       "Disajikan studi kasus, peserta didik dapat merumuskan solusi berdasarkan data yang tersedia.",
 		QuestionType:        "essay",
 	}
-	issues := validateKurikulumMerdekaBlueprintSlot(slot)
-	if hasBlockingCurriculumIssues(issues) {
+	issues := curriculum.ValidateKurikulumMerdekaBlueprintSlot(slot)
+	if curriculum.HasBlockingIssues(issues) {
 		t.Fatalf("did not expect pedagogical warnings to block proposal, got %#v", issues)
 	}
 	if !hasCurriculumIssue(issues, "tp_kko_mismatch") || !hasCurriculumIssue(issues, "indicator_kko_mismatch") || !hasCurriculumIssue(issues, "tp_missing_degree") {
@@ -56,19 +60,19 @@ func TestValidateKurikulumMerdekaBlueprintSlotWarnsDegreeAndKKOMismatch(t *testi
 	}
 }
 
-func TestValidateAgentQuestionQualityBlocksHOTSWithoutStimulus(t *testing.T) {
-	slot := agentBlueprintSlotDraft{CognitiveLevel: "C4", QuestionType: "multiple_choice", IndikatorSoal: "Peserta didik dapat menganalisis pelanggaran HAM"}
-	q := agentQuestionDraft{Content: "Apa pengertian HAM?", QuestionType: "multiple_choice", Options: []agentQuestionOptionDraft{{Text: "Hak dasar", IsCorrect: true}, {Text: "Kewajiban", IsCorrect: false}}}
-	issues := validateAgentQuestionQuality(q, &slot)
-	if !hasBlockingQuestionQualityIssues(issues) || !hasQIssue(issues, "hots_missing_stimulus") {
+func TestValidateQuestionQualityBlocksHOTSWithoutStimulus(t *testing.T) {
+	slot := BlueprintSlotDraft{CognitiveLevel: "C4", QuestionType: "multiple_choice", IndikatorSoal: "Peserta didik dapat menganalisis pelanggaran HAM"}
+	q := QuestionDraft{Content: "Apa pengertian HAM?", QuestionType: "multiple_choice", Options: []OptionDraft{{Text: "Hak dasar", IsCorrect: true}, {Text: "Kewajiban", IsCorrect: false}}}
+	issues := ValidateQuestionQuality(q, &slot)
+	if !HasBlockingQualityIssues(issues) || !hasQIssue(issues, "hots_missing_stimulus") {
 		t.Fatalf("expected HOTS missing stimulus block, got %#v", issues)
 	}
 }
 
-func TestValidateAgentQuestionQualityBlocksDuplicateOptionsAndMultipleCorrect(t *testing.T) {
-	q := agentQuestionDraft{Content: "Disajikan kasus, peserta didik dapat menganalisis tindakan yang tepat.", QuestionType: "multiple_choice", CognitiveLevel: "C4", Options: []agentQuestionOptionDraft{{Text: "Melapor ke Komnas HAM", IsCorrect: true}, {Text: "Melapor ke Komnas HAM", IsCorrect: true}, {Text: "Membiarkan", IsCorrect: false}}}
-	issues := validateAgentQuestionQuality(q, nil)
-	if !hasBlockingQuestionQualityIssues(issues) {
+func TestValidateQuestionQualityBlocksDuplicateOptionsAndMultipleCorrect(t *testing.T) {
+	q := QuestionDraft{Content: "Disajikan kasus, peserta didik dapat menganalisis tindakan yang tepat.", QuestionType: "multiple_choice", CognitiveLevel: "C4", Options: []OptionDraft{{Text: "Melapor ke Komnas HAM", IsCorrect: true}, {Text: "Melapor ke Komnas HAM", IsCorrect: true}, {Text: "Membiarkan", IsCorrect: false}}}
+	issues := ValidateQuestionQuality(q, nil)
+	if !HasBlockingQualityIssues(issues) {
 		t.Fatalf("expected blocking issues, got %#v", issues)
 	}
 	if !hasQIssue(issues, "mcq_duplicate_option") || !hasQIssue(issues, "mcq_one_correct") {
@@ -76,7 +80,7 @@ func TestValidateAgentQuestionQualityBlocksDuplicateOptionsAndMultipleCorrect(t 
 	}
 }
 
-func hasCurriculumIssue(issues []curriculumIssue, code string) bool {
+func hasCurriculumIssue(issues []curriculum.Issue, code string) bool {
 	for _, issue := range issues {
 		if issue.Code == code {
 			return true
@@ -85,7 +89,7 @@ func hasCurriculumIssue(issues []curriculumIssue, code string) bool {
 	return false
 }
 
-func hasQIssue(issues []questionQualityIssue, code string) bool {
+func hasQIssue(issues []QualityIssue, code string) bool {
 	for _, issue := range issues {
 		if issue.Code == code {
 			return true
