@@ -40,3 +40,52 @@ type UpdateProgramInput struct {
 	Kind        *string
 	GradeLevel  *string
 }
+
+type ProgramSectionRow struct {
+	ID         string
+	Title      string
+	SortOrder  int
+	UnlockMode string
+	IsRequired bool
+	ItemsJSON  *string
+}
+
+type CreateProgramSectionInput struct {
+	Title      string
+	UnlockMode string
+	IsRequired *bool
+}
+
+type CreatedProgramSection struct {
+	ID        string
+	Title     string
+	SortOrder int
+}
+
+type UpdateProgramSectionInput struct {
+	Title      *string
+	SortOrder  *int
+	UnlockMode *string
+	IsRequired *bool
+}
+
+type CreateProgramItemInput struct {
+	ItemType     string
+	ItemID       string
+	IsRequired   *bool
+	PassingGrade *int
+	MaxAttempts  *int
+}
+
+type CreatedProgramItem struct {
+	ID        string
+	ItemType  string
+	SortOrder int
+}
+
+type UpdateProgramItemInput struct {
+	SortOrder    *int
+	IsRequired   *bool
+	PassingGrade *int
+	MaxAttempts  *int
+}
