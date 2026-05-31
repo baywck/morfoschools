@@ -68,7 +68,19 @@ func actionID(id string, index int) string {
 	if id != "" {
 		return id
 	}
-	return "action-" + string(rune('0'+index))
+	return "action-" + intString(index)
+}
+
+func intString(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	digits := []byte{}
+	for n > 0 {
+		digits = append([]byte{byte('0' + n%10)}, digits...)
+		n /= 10
+	}
+	return string(digits)
 }
 
 func minInt(a, b int) int {

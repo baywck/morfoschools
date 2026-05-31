@@ -1,0 +1,97 @@
+package app
+
+import (
+	"context"
+	"fmt"
+
+	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+)
+
+type blueprintAgentStoreAdapter struct {
+	app *App
+}
+
+func (s blueprintAgentStoreAdapter) LoadContext(ctx context.Context, req blueprint.Request) (blueprint.Context, error) {
+	pack := s.app.buildAgentContextPack(ctx, req.TenantID, req.SessionID, map[string]string{"examId": req.ExamID}, req.Message)
+	return blueprintContextFromPack(pack), nil
+}
+
+func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID, examID string) (blueprint.AuditFacts, error) {
+	facts := s.app.auditAgentBlueprintSlots(ctx, tenantID, examID)
+	return blueprint.AuditFacts{Source: facts.Source, TotalSlots: facts.TotalSlots, TopIssues: blueprintIssuesFromApp(facts.TopIssues)}, nil
+}
+
+func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
+	return blueprint.DraftLedger{Version: 1}, nil
+}
+
+func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry blueprint.DraftEntry) error {
+	return nil
+}
+
+func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
+	return blueprint.ProposalRef{}, nil
+}
+
+type blueprintAgentLLMAdapter struct {
+	app      *App
+	tenantID string
+	userID   string
+	roles    []string
+}
+
+func (l blueprintAgentLLMAdapter) Complete(ctx context.Context, req blueprint.LLMRequest) (blueprint.LLMResponse, error) {
+	provider, err := l.app.resolveAIProvider(ctx, &AuthContext{UserID: l.userID, Roles: l.roles, EffectiveTenantID: &l.tenantID}, l.tenantID)
+	if err != nil {
+		return blueprint.LLMResponse{}, err
+	}
+	messages := []llmMessage{
+		{Role: "system", Content: req.SystemPrompt},
+		{Role: "system", Content: "BlueprintAgentContext JSON: " + mustJSON(req.Context)},
+		{Role: "user", Content: req.UserPrompt},
+	}
+	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.35, 12000, nil)
+	if err != nil {
+		return blueprint.LLMResponse{}, err
+	}
+	if len(resp.Choices) == 0 {
+		return blueprint.LLMResponse{}, errEmptyLLMResponse()
+	}
+	return blueprint.LLMResponse{Content: resp.Choices[0].Message.Content, Tokens: resp.Usage.TotalTokens}, nil
+}
+
+func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprint.LLMRequest, out any) error {
+	return nil
+}
+
+func errEmptyLLMResponse() error {
+	return fmt.Errorf("empty LLM response")
+}
+
+func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
+	ctx := blueprint.Context{
+		Exam:      blueprint.ExamContext{ID: pack.ExamID, SubjectName: pack.Exam.SubjectName, GradeLevel: pack.Exam.GradeLevel, Phase: pack.Exam.Phase, CPStatus: pack.Exam.CPStatus, CPSource: pack.Exam.CPSource},
+		Blueprint: blueprint.BlueprintContext{ExistingSlotCount: pack.Blueprint.ExistingSlotCount, Slots: blueprintSlotsFromApp(pack.Blueprint.Slots), RequestedSlots: blueprintSlotsFromApp(pack.Blueprint.RequestedSlots)},
+	}
+	if pack.BlueprintAudit.Source != "" {
+		audit := blueprint.AuditFacts{Source: pack.BlueprintAudit.Source, TotalSlots: pack.BlueprintAudit.TotalSlots, TopIssues: blueprintIssuesFromApp(pack.BlueprintAudit.TopIssues)}
+		ctx.Audit = &audit
+	}
+	return ctx
+}
+
+func blueprintSlotsFromApp(slots []agentContextSlotSummary) []blueprint.SlotSummary {
+	out := make([]blueprint.SlotSummary, 0, len(slots))
+	for _, slot := range slots {
+		out = append(out, blueprint.SlotSummary{Position: slot.Position, ElemenCP: slot.ElemenCP, CapaianPembelajaran: slot.CapaianPembelajaran, TujuanPembelajaran: slot.TujuanPembelajaran, MateriPokok: slot.MateriPokok, CognitiveLevel: slot.CognitiveLevel, IndikatorSoal: slot.IndikatorSoal, QuestionType: slot.QuestionType, Connected: slot.Connected})
+	}
+	return out
+}
+
+func blueprintIssuesFromApp(issues []agentContextBlueprintIssue) []blueprint.AuditIssue {
+	out := make([]blueprint.AuditIssue, 0, len(issues))
+	for _, issue := range issues {
+		out = append(out, blueprint.AuditIssue{Severity: blueprint.Severity(issue.Severity), Code: issue.Code, Field: issue.Field, Positions: issue.Positions, Message: issue.Message})
+	}
+	return out
+}

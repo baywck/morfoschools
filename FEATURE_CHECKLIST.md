@@ -48,6 +48,7 @@
 - [x] Add `prompts.go` with mode-specific prompt builders.
 - [ ] Move blueprint-specific prompt text out of `agent_chat.go`.
 - [ ] Keep general assistant prompt small.
+- [x] Add initial Blueprint Agent app adapter and route discussion/audit/draft modes through package.
 - [ ] Ensure no duplicated Kurikulum Merdeka/TP/indicator rules across prompts.
 - [ ] Tests/snapshots for critical prompt invariants:
   - [ ] no mutation claim
@@ -103,6 +104,7 @@
 
 - [ ] Add `blueprint.Agent` construction in app.
 - [ ] Route all kisi-kisi/blueprint chat intents to new agent.
+  - [x] Initial route for non-proposal discussion/audit/draft modes.
 - [ ] Preserve non-blueprint chat behavior.
 - [ ] Confirm confirm/cancel proposal endpoints still work.
 - [ ] End-to-end smoke:
