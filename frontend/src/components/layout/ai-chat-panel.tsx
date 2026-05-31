@@ -421,35 +421,32 @@ function BlueprintSlotCards({ header, blocks, footer }: { header?: string; block
 }
 
 function BlueprintSlotCard({ slot }: { slot: BlueprintSlotBlock }) {
+  const rows = [
+    ["Elemen", slot.element],
+    ["Level", slot.level],
+    ["Bentuk", slot.questionType],
+    ["Materi", slot.materi],
+    ["TP", slot.tp],
+    ["Indikator", slot.indikator],
+    ...(slot.misc.length > 0 ? [["Catatan", slot.misc.join(" ")]] : []),
+  ].filter(([, value]) => Boolean(value));
+
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--shell-input-border)] bg-[var(--shell-elevated,var(--card))]/75 shadow-sm">
-      <div className="flex items-start gap-2.5 border-b border-[var(--shell-input-border)] bg-[var(--shell-input-bg)]/55 px-3 py-2.5">
+      <div className="flex items-center gap-2 border-b border-[var(--shell-input-border)] bg-[var(--shell-input-bg)]/65 px-3 py-2">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-[10px] font-bold text-white">
           {slot.number || "•"}
         </span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full bg-[var(--brand)]/10 px-2 py-0.5 text-[9px] font-bold text-[var(--brand)]">{slot.element}</span>
-            {slot.level && <span className="rounded-full border border-[var(--shell-input-border)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--shell-foreground)]">{slot.level}</span>}
-            {slot.questionType && <span className="rounded-full border border-[var(--shell-input-border)] bg-[var(--shell-input-bg)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--shell-muted)]">{slot.questionType}</span>}
+        <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--shell-foreground)]">Slot Kisi-kisi</div>
+      </div>
+      <div className="divide-y divide-[var(--shell-input-border)]/80">
+        {rows.map(([label, value]) => (
+          <div key={label} className="grid grid-cols-[74px_minmax(0,1fr)] gap-2 px-3 py-2">
+            <div className="text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--shell-muted)]">{label}</div>
+            <div className="text-[11px] leading-relaxed text-[var(--shell-foreground)]">{renderInline(value || "-")}</div>
           </div>
-          {slot.materi && <div className="text-[11px] font-semibold leading-snug text-[var(--shell-foreground)]">{slot.materi}</div>}
-        </div>
+        ))}
       </div>
-      <div className="space-y-2 px-3 py-2.5">
-        {slot.tp && <BlueprintField label="TP" value={slot.tp} tone="brand" />}
-        {slot.indikator && <BlueprintField label="Indikator" value={slot.indikator} tone="success" />}
-        {slot.misc.length > 0 && <div className="text-[10px] leading-relaxed text-[var(--shell-muted)]">{slot.misc.join(" ")}</div>}
-      </div>
-    </div>
-  );
-}
-
-function BlueprintField({ label, value, tone }: { label: string; value: string; tone: "brand" | "success" }) {
-  return (
-    <div className="rounded-xl border border-[var(--shell-input-border)] bg-[var(--shell-input-bg)]/45 p-2">
-      <div className={cn("mb-1 text-[9px] font-bold uppercase tracking-[0.16em]", tone === "brand" ? "text-[var(--brand)]" : "text-[var(--success)]")}>{label}</div>
-      <div className="text-[11px] leading-relaxed text-[var(--shell-foreground)]">{renderInline(value)}</div>
     </div>
   );
 }
