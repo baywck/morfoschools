@@ -167,25 +167,14 @@ const (
 	SeverityLow      Severity = "low"
 )
 
-type ProposalPlan struct {
-	Workflow string
-	Source   ProposalSource
-	Slots    []SlotDraft
-	Items    []SlotEdit
-	Notes    string
-}
+type ProposalPlan = domainblueprints.ProposalPlan
 
-type ProposalSource string
+type ProposalSource = domainblueprints.ProposalSource
 
 const (
-	ProposalSourceDraftLedger ProposalSource = "draft_ledger"
-	ProposalSourceDB          ProposalSource = "db"
-	ProposalSourceUserMessage ProposalSource = "user_message"
+	ProposalSourceDraftLedger ProposalSource = domainblueprints.ProposalSourceDraftLedger
+	ProposalSourceDB          ProposalSource = domainblueprints.ProposalSourceDB
+	ProposalSourceUserMessage ProposalSource = domainblueprints.ProposalSourceUserMessage
 )
 
-type SlotEdit struct {
-	SlotID string
-	Before SlotSummary
-	After  SlotDraft
-	Diff   []SlotEditDiff
-}
+type SlotEdit = domainblueprints.SlotEdit
