@@ -694,13 +694,19 @@ function ScopeBadge({ scopeKey }: { scopeKey: string }) {
 // + re-parse markdown for each. With 20+ messages and complex
 // markdown rendering, the unmemoized version was the main source of
 // keystroke lag.
-function extractSuggestedChatCommand(content: string): string | null {
-  const match = content.match(/(?:ketik|balas|klik)\s+["“`]([^"”`]{3,120})["”`]/i);
-  if (!match) return null;
-  const command = match[1].trim();
-  if (!command) return null;
-  if (/^(simpan|konfirmasi|ya|iya|ok|oke)$/i.test(command)) return null;
-  return command;
+function extractSuggestedChatCommands(content: string): string[] {
+  const commands: string[] = [];
+  const seen = new Set<string>();
+  const re = /(?:ketik|balas|klik|ketuk|tekan|pilih)(?:\s+atau)?\s*:?\s*["“`]([^"”`]{3,120})["”`]/gi;
+  for (const match of content.matchAll(re)) {
+    const command = match[1]?.trim();
+    if (!command || /^(simpan|konfirmasi|ya|iya|ok|oke)$/i.test(command)) continue;
+    const key = command.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    commands.push(command);
+  }
+  return commands.slice(0, 3);
 }
 
 const MessageBubble = memo(function MessageBubble({
@@ -716,7 +722,7 @@ const MessageBubble = memo(function MessageBubble({
   onCancel: (proposalId: string, index: number) => void;
   onQuickSend: (content: string) => void;
 }) {
-  const suggestedCommand = msg.role === "assistant" && !msg.proposal ? extractSuggestedChatCommand(msg.content) : null;
+  const suggestedCommands = msg.role === "assistant" && !msg.proposal ? extractSuggestedChatCommands(msg.content) : [];
 
   return (
     <div className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
@@ -757,16 +763,19 @@ const MessageBubble = memo(function MessageBubble({
             <span className="text-[10px] font-medium text-[var(--success)]">✓ Dikonfirmasi</span>
           </div>
         )}
-        {suggestedCommand && (
-          <div className="mt-2.5 border-t border-[var(--shell-input-border)] pt-2.5">
-            <button
-              type="button"
-              onClick={() => onQuickSend(suggestedCommand)}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-3 py-2 text-[11px] font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {suggestedCommand}
-            </button>
+        {suggestedCommands.length > 0 && (
+          <div className="mt-2.5 space-y-1.5 border-t border-[var(--shell-input-border)] pt-2.5">
+            {suggestedCommands.map((command) => (
+              <button
+                key={command}
+                type="button"
+                onClick={() => onQuickSend(command)}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-3 py-2 text-[11px] font-semibold text-white shadow-sm transition-all hover:opacity-90 active:scale-[0.98]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {command}
+              </button>
+            ))}
           </div>
         )}
         {msg.proposalStatus === "cancelled" && (
