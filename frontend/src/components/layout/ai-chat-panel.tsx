@@ -1054,6 +1054,10 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
 
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.message?.content) {
+        const errorCode = data?.error?.code;
+        if (response.status === 401 || errorCode === "unauthenticated" || errorCode === "session_expired") {
+          throw new Error("Sesi login tidak aktif atau sudah kedaluwarsa. Silakan login ulang, lalu coba lagi.");
+        }
         const serverMessage = data?.error?.message || data?.error || "AI agent belum bisa merespons.";
         throw new Error(`AI backend merespons error: ${serverMessage}`);
       }
