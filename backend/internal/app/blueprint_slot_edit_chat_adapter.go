@@ -5,12 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strings"
-)
 
-var chatBlueprintSlotEditRe = regexp.MustCompile(`(?i)\b(?:slot|nomor|nomer|no\.?)\s*(\d+)(?:\s*[-–]\s*(\d+))?\b`)
-var chatBlueprintSlotListRe = regexp.MustCompile(`(?i)\b(?:slot|nomor|nomer|no\.?)\s+([\d\s,dan&\-–]+)`)
+	blueprint "morfoschools/backend/internal/app/agents/blueprint"
+)
 
 func (a *App) tryCreateChatBlueprintSlotEditProposal(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest) bool {
 	if !isBlueprintSlotEditChatRequest(req) {
@@ -110,65 +108,7 @@ func isBlueprintSlotEditChatRequest(req aiChatRequest) bool {
 }
 
 func extractBlueprintSlotPositions(message string) []int {
-	seen := map[int]bool{}
-	out := []int{}
-	addRange := func(start, end int) {
-		if start <= 0 || end <= 0 {
-			return
-		}
-		if end < start {
-			start, end = end, start
-		}
-		for i := start; i <= end && len(out) < 5; i++ {
-			if !seen[i] {
-				seen[i] = true
-				out = append(out, i)
-			}
-		}
-	}
-	for _, listMatch := range chatBlueprintSlotListRe.FindAllStringSubmatch(message, -1) {
-		if len(listMatch) < 2 {
-			continue
-		}
-		segment := strings.NewReplacer("dan", ",", "&", ",", "–", "-").Replace(strings.ToLower(listMatch[1]))
-		for _, part := range strings.Split(segment, ",") {
-			part = strings.TrimSpace(part)
-			if part == "" {
-				continue
-			}
-			var start, end int
-			if strings.Contains(part, "-") {
-				_, _ = fmt.Sscanf(part, "%d-%d", &start, &end)
-			} else {
-				_, _ = fmt.Sscanf(part, "%d", &start)
-				end = start
-			}
-			addRange(start, end)
-			if len(out) >= 5 {
-				return out
-			}
-		}
-	}
-	if len(out) > 0 {
-		return out
-	}
-	matches := chatBlueprintSlotEditRe.FindAllStringSubmatch(message, -1)
-	for _, match := range matches {
-		if len(match) < 2 {
-			continue
-		}
-		var start, end int
-		_, _ = fmt.Sscanf(match[1], "%d", &start)
-		end = start
-		if len(match) > 2 && strings.TrimSpace(match[2]) != "" {
-			_, _ = fmt.Sscanf(match[2], "%d", &end)
-		}
-		addRange(start, end)
-		if len(out) >= 5 {
-			break
-		}
-	}
-	return out
+	return blueprint.ExtractSlotPositions(message)
 }
 
 func (a *App) findExamBlueprintSlotIDByPosition(ctx context.Context, tenantID, examID string, position int) (string, error) {

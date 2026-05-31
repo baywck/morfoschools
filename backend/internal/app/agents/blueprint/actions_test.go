@@ -32,6 +32,10 @@ func TestExtractSlotPositions(t *testing.T) {
 		"slot 12-15":          {12, 13, 14, 15},
 		"slot 11 dan 12":      {11, 12},
 		"slot 11 & 12":        {11, 12},
+		"slot 3":              {3},
+		"nomor16":             {16},
+		"no. 7-9":             {7, 8, 9},
+		"slot 1-9":            {1, 2, 3, 4, 5},
 	}
 	for input, want := range cases {
 		got := ExtractSlotPositions(input)
