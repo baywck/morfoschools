@@ -25,7 +25,7 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 		return false
 	}
 	mode := blueprint.Classify(bpReq)
-	if mode == blueprint.ModeEditProposal || mode == blueprint.ModeConfirm {
+	if mode == blueprint.ModeConfirm {
 		return false
 	}
 	agent := blueprint.New(blueprint.Deps{

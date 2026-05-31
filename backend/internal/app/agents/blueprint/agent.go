@@ -51,6 +51,9 @@ func (a *Agent) Handle(ctx context.Context, req Request) (Response, error) {
 	if mode == ModeCreateProposal {
 		return a.handleCreateProposal(ctx, req)
 	}
+	if mode == ModeEditProposal {
+		return a.handleEditProposal(ctx, req)
+	}
 	prompt := a.promptForMode(mode)
 	llmResp, err := a.llm.Complete(ctx, LLMRequest{SystemPrompt: prompt, UserPrompt: req.Message, Context: bpCtx, Mode: mode})
 	if err != nil {

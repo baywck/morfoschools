@@ -37,6 +37,45 @@ func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, session
 	return mem.BlueprintDraftLedger, nil
 }
 
+func (s blueprintAgentStoreAdapter) LoadSlotsByPosition(ctx context.Context, tenantID, examID string, positions []int) ([]blueprint.SlotSummary, error) {
+	out := make([]blueprint.SlotSummary, 0, len(positions))
+	for _, position := range positions {
+		slotID, err := s.app.findExamBlueprintSlotIDByPosition(ctx, tenantID, examID, position)
+		if err != nil || slotID == "" {
+			continue
+		}
+		payload, err := s.app.loadSlotPayload(ctx, "exam_blueprint_slots", slotID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, slotPayloadSummary(slotID, position, payload))
+	}
+	return out, nil
+}
+
+func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blueprint.Request, slots []blueprint.SlotSummary) ([]blueprint.SlotEdit, error) {
+	edits := make([]blueprint.SlotEdit, 0, len(slots))
+	for _, slot := range slots {
+		before := slotPayloadFromSummary(slot)
+		after, handled := s.app.buildDeterministicBlueprintSlotRepair(ctx, req.TenantID, req.ExamID, req.Message, before)
+		var err error
+		if !handled {
+			after, err = s.app.generateBlueprintSlotEditDraft(ctx, req.TenantID, req.UserID, slot.ID, req.Message, before)
+		}
+		if err != nil {
+			return nil, err
+		}
+		merged := mergeSlotPayload(before, after)
+		merged = s.app.repairBlueprintSlotEditPayload(ctx, req.TenantID, req.ExamID, merged)
+		if errs := s.app.validateTenantKisiKisiPayload(ctx, req.TenantID, merged); len(errs) > 0 {
+			return nil, fmt.Errorf("invalid blueprint slot edit: %s", mustJSON(errs))
+		}
+		diff := buildBlueprintSlotAIDiff(before, merged)
+		edits = append(edits, blueprint.SlotEdit{SlotID: slot.ID, Before: slot, After: blueprintDraftFromSlotPayload(slot.Position, merged), Diff: blueprintDiffsFromApp(diff)})
+	}
+	return edits, nil
+}
+
 func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry blueprint.DraftEntry) error {
 	if entry.SessionID == "" {
 		return nil
@@ -54,6 +93,9 @@ func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry bl
 func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
 	if err := blueprint.ValidateProposalPlan(plan, blueprint.DefaultPolicy); err != nil {
 		return blueprint.ProposalRef{}, err
+	}
+	if plan.Workflow == blueprint.WorkflowEditBlueprintSlots {
+		return s.createEditBlueprintSlotsProposal(ctx, req, plan)
 	}
 	if plan.Workflow != blueprint.WorkflowCreateBlueprintSlots {
 		return blueprint.ProposalRef{}, fmt.Errorf("blueprint proposal workflow %q is not wired yet", plan.Workflow)
@@ -154,6 +196,44 @@ func errEmptyLLMResponse() error {
 	return fmt.Errorf("empty LLM response")
 }
 
+func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
+	items := make([]agentEditBlueprintSlotArgs, 0, len(plan.Items))
+	previews := make([]string, 0, len(plan.Items))
+	for _, item := range plan.Items {
+		before := slotPayloadFromSummary(item.Before)
+		after := slotPayloadFromDraft(item.After)
+		items = append(items, agentEditBlueprintSlotArgs{SlotID: item.SlotID, Instruction: req.Message, Before: before, After: after})
+		warnings := s.app.blueprintSlotEditWarnings(ctx, item.SlotID)
+		previews = append(previews, fmt.Sprintf("Slot %d\n%s", item.Before.Position, blueprint.RenderSlotEditPreview(item.Diff, warnings)))
+	}
+	workflow := agentWorkflowEditBlueprintSlot
+	var raw []byte
+	if len(items) == 1 {
+		raw, _ = json.Marshal(items[0])
+	} else {
+		workflow = agentWorkflowEditBlueprintSlots
+		raw, _ = json.Marshal(agentEditBlueprintSlotsArgs{Items: items})
+	}
+	preview := strings.Join(previews, "\n\n---\n\n")
+	var proposalID string
+	var nullableSession any = nil
+	if req.SessionID != "" {
+		nullableSession = req.SessionID
+	}
+	if err := s.app.db.QueryRowContext(ctx, `
+		INSERT INTO agent_proposals (tenant_id, user_id, session_id, workflow, args, preview, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, now() + interval '30 minutes')
+		RETURNING id::text`, req.TenantID, req.UserID, nullableSession, string(workflow), raw, preview).Scan(&proposalID); err != nil {
+		return blueprint.ProposalRef{}, err
+	}
+	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(workflow), ToolName: string(workflow), Preview: preview, ConfirmationText: preview}, nil
+}
+
+func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
+	points := slot.Points
+	return slotPayload{CapaianPembelajaran: strPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: strPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: strPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: strPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: strPtrIfNotEmpty(slot.CognitiveLevel), IndikatorSoal: strPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: strPtrIfNotEmpty(slot.QuestionType), Points: &points}
+}
+
 func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
 	ctx := blueprint.Context{
 		Exam: blueprint.ExamContext{ID: pack.ExamID, SubjectName: pack.Exam.SubjectName, GradeLevel: pack.Exam.GradeLevel, Phase: pack.Exam.Phase, CPStatus: pack.Exam.CPStatus, CPSource: pack.Exam.CPSource},
@@ -184,6 +264,30 @@ func blueprintSlotsFromApp(slots []agentContextSlotSummary) []blueprint.SlotSumm
 	out := make([]blueprint.SlotSummary, 0, len(slots))
 	for _, slot := range slots {
 		out = append(out, blueprint.SlotSummary{Position: slot.Position, ElemenCP: slot.ElemenCP, CapaianPembelajaran: slot.CapaianPembelajaran, TujuanPembelajaran: slot.TujuanPembelajaran, MateriPokok: slot.MateriPokok, CognitiveLevel: slot.CognitiveLevel, IndikatorSoal: slot.IndikatorSoal, QuestionType: slot.QuestionType, Connected: slot.Connected})
+	}
+	return out
+}
+
+func slotPayloadSummary(slotID string, position int, payload slotPayload) blueprint.SlotSummary {
+	return blueprint.SlotSummary{ID: slotID, Position: position, ElemenCP: strPtrValue(payload.ElemenCP), CapaianPembelajaran: strPtrValue(payload.CapaianPembelajaran), TujuanPembelajaran: strPtrValue(payload.TujuanPembelajaran), MateriPokok: strPtrValue(payload.MateriPokok), CognitiveLevel: strPtrValue(payload.CognitiveLevel), Difficulty: strPtrValue(payload.Difficulty), IndikatorSoal: strPtrValue(payload.IndikatorSoal), QuestionType: strPtrValue(payload.QuestionType)}
+}
+
+func slotPayloadFromSummary(slot blueprint.SlotSummary) slotPayload {
+	return slotPayload{CapaianPembelajaran: strPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: strPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: strPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: strPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: strPtrIfNotEmpty(slot.CognitiveLevel), Difficulty: strPtrIfNotEmpty(slot.Difficulty), IndikatorSoal: strPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: strPtrIfNotEmpty(slot.QuestionType)}
+}
+
+func blueprintDraftFromSlotPayload(position int, payload slotPayload) blueprint.SlotDraft {
+	points := 0.0
+	if payload.Points != nil {
+		points = *payload.Points
+	}
+	return blueprint.SlotDraft{Position: position, CapaianPembelajaran: strPtrValue(payload.CapaianPembelajaran), ElemenCP: strPtrValue(payload.ElemenCP), TujuanPembelajaran: strPtrValue(payload.TujuanPembelajaran), MateriPokok: strPtrValue(payload.MateriPokok), CognitiveLevel: strPtrValue(payload.CognitiveLevel), IndikatorSoal: strPtrValue(payload.IndikatorSoal), QuestionType: strPtrValue(payload.QuestionType), Points: points}
+}
+
+func blueprintDiffsFromApp(diff []blueprintSlotAIDiff) []blueprint.SlotEditDiff {
+	out := make([]blueprint.SlotEditDiff, 0, len(diff))
+	for _, item := range diff {
+		out = append(out, blueprint.SlotEditDiff{Field: item.Field, Label: item.Label, Before: item.Before, After: item.After})
 	}
 	return out
 }

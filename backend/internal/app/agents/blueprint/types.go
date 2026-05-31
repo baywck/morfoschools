@@ -104,12 +104,14 @@ type BlueprintContext struct {
 }
 
 type SlotSummary struct {
+	ID                  string
 	Position            int
 	ElemenCP            string
 	CapaianPembelajaran string
 	TujuanPembelajaran  string
 	MateriPokok         string
 	CognitiveLevel      string
+	Difficulty          string
 	IndikatorSoal       string
 	QuestionType        string
 	Connected           bool
@@ -204,4 +206,5 @@ type SlotEdit struct {
 	SlotID string
 	Before SlotSummary
 	After  SlotDraft
+	Diff   []SlotEditDiff
 }

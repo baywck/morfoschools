@@ -25,7 +25,7 @@ func TestBuildCreateProposalPlanFromDraftRejectsTooManySlots(t *testing.T) {
 }
 
 func TestBuildEditProposalPlanHasNoDeletePath(t *testing.T) {
-	plan, err := BuildEditProposalPlanFromRequestedSlots([]SlotSummary{{Position: 1}}, []SlotDraft{{Position: 1}}, DefaultPolicy)
+	plan, err := BuildEditProposalPlanFromRequestedSlots([]SlotSummary{{ID: "slot-1", Position: 1}}, []SlotDraft{{Position: 1, TujuanPembelajaran: "TP baru"}}, DefaultPolicy)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,6 +16,12 @@ func (s *draftTestStore) LoadAuditFacts(ctx context.Context, tenantID, examID st
 func (s *draftTestStore) LoadDraftLedger(ctx context.Context, sessionID, examID string) (DraftLedger, error) {
 	return DraftLedger{}, nil
 }
+func (s *draftTestStore) LoadSlotsByPosition(ctx context.Context, tenantID, examID string, positions []int) ([]SlotSummary, error) {
+	return nil, nil
+}
+func (s *draftTestStore) BuildSlotEdits(ctx context.Context, req Request, slots []SlotSummary) ([]SlotEdit, error) {
+	return nil, nil
+}
 func (s *draftTestStore) SaveDraftEntry(ctx context.Context, entry DraftEntry) error {
 	s.saved = entry
 	return nil

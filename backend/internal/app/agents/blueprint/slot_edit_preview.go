@@ -20,6 +20,14 @@ type SlotEditComparable struct {
 	QuestionType        string
 }
 
+func SlotSummaryComparable(slot SlotSummary) SlotEditComparable {
+	return SlotEditComparable{CapaianPembelajaran: slot.CapaianPembelajaran, ElemenCP: slot.ElemenCP, TujuanPembelajaran: slot.TujuanPembelajaran, MateriPokok: slot.MateriPokok, CognitiveLevel: slot.CognitiveLevel, Difficulty: slot.Difficulty, IndikatorSoal: slot.IndikatorSoal, QuestionType: slot.QuestionType}
+}
+
+func SlotDraftComparable(slot SlotDraft) SlotEditComparable {
+	return SlotEditComparable{CapaianPembelajaran: slot.CapaianPembelajaran, ElemenCP: slot.ElemenCP, TujuanPembelajaran: slot.TujuanPembelajaran, MateriPokok: slot.MateriPokok, CognitiveLevel: slot.CognitiveLevel, IndikatorSoal: slot.IndikatorSoal, QuestionType: slot.QuestionType}
+}
+
 func BuildSlotEditDiff(before, after SlotEditComparable) []SlotEditDiff {
 	fields := []struct {
 		key, label string

@@ -30,12 +30,28 @@ func BuildEditProposalPlanFromRequestedSlots(before []SlotSummary, after []SlotD
 	if len(before) != len(after) {
 		return ProposalPlan{}, fmt.Errorf("edit proposal before/after slot count mismatch")
 	}
-	if policy.MaxProposalSlots > 0 && len(after) > policy.MaxProposalSlots {
-		return ProposalPlan{}, fmt.Errorf("proposal slot count %d exceeds max %d", len(after), policy.MaxProposalSlots)
-	}
 	items := make([]SlotEdit, 0, len(after))
 	for i := range after {
-		items = append(items, SlotEdit{Before: before[i], After: after[i]})
+		diff := BuildSlotEditDiff(SlotSummaryComparable(before[i]), SlotDraftComparable(after[i]))
+		items = append(items, SlotEdit{SlotID: before[i].ID, Before: before[i], After: after[i], Diff: diff})
+	}
+	return BuildEditProposalPlanFromSlotEdits(items, policy)
+}
+
+func BuildEditProposalPlanFromSlotEdits(items []SlotEdit, policy Policy) (ProposalPlan, error) {
+	if len(items) == 0 {
+		return ProposalPlan{}, fmt.Errorf("edit proposal requires at least one slot edit")
+	}
+	if policy.MaxProposalSlots > 0 && len(items) > policy.MaxProposalSlots {
+		return ProposalPlan{}, fmt.Errorf("proposal slot count %d exceeds max %d", len(items), policy.MaxProposalSlots)
+	}
+	for i, item := range items {
+		if item.SlotID == "" {
+			return ProposalPlan{}, fmt.Errorf("slot edit %d missing slot id", i+1)
+		}
+		if len(item.Diff) == 0 {
+			return ProposalPlan{}, fmt.Errorf("slot edit %d has no meaningful changes", i+1)
+		}
 	}
 	return ProposalPlan{Workflow: WorkflowEditBlueprintSlots, Source: ProposalSourceDB, Items: items}, nil
 }
