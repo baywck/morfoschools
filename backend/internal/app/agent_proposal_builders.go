@@ -30,7 +30,9 @@ func (a *App) handleBlueprintSlotsProposalRequest(w http.ResponseWriter, r *http
 		return true
 	}
 	if fromMemory {
-		args = repairMemoryBlueprintSlots(args)
+		examID := strings.TrimSpace(req.Shadow.ActiveEntities["examId"])
+		ctxResp, _ := a.ensureExamCurriculumContext(r.Context(), tenantID, examID)
+		args = repairMemoryBlueprintSlots(args, ctxResp)
 	}
 	args = appendBlueprintSlotQualityWarnings(args)
 	if fields := a.validateAgentCreateBlueprintSlotsArgs(r.Context(), tenantID, userID, args); len(fields) > 0 {
@@ -108,13 +110,13 @@ func (a *App) handleLargeBlueprintSlotsRequest(w http.ResponseWriter, r *http.Re
 
 	// Build planned batches
 	type plannedBatch struct {
-		BatchIndex  int             `json:"batchIndex"`
-		ActionType  string          `json:"actionType"`
-		Workflow    string          `json:"workflow"`
-		TargetType  string          `json:"targetType"`
-		TargetIDs   []string        `json:"targetIds"`
-		ArgsJSON    json.RawMessage `json:"argsJson"`
-		Preview     string          `json:"preview"`
+		BatchIndex int             `json:"batchIndex"`
+		ActionType string          `json:"actionType"`
+		Workflow   string          `json:"workflow"`
+		TargetType string          `json:"targetType"`
+		TargetIDs  []string        `json:"targetIds"`
+		ArgsJSON   json.RawMessage `json:"argsJson"`
+		Preview    string          `json:"preview"`
 	}
 	batches := make([]plannedBatch, 0, batchCount)
 	for i := 0; i < batchCount; i++ {
@@ -125,9 +127,9 @@ func (a *App) handleLargeBlueprintSlotsRequest(w http.ResponseWriter, r *http.Re
 		}
 		count := endPos - startPos + 1
 		batchArgs, _ := json.Marshal(map[string]any{
-			"examId": examID,
-			"count":  count,
-			"offset": startPos,
+			"examId":  examID,
+			"count":   count,
+			"offset":  startPos,
 			"message": fmt.Sprintf("Buat %d slot kisi-kisi posisi %d-%d", count, startPos, endPos),
 		})
 		batches = append(batches, plannedBatch{
@@ -241,7 +243,7 @@ func safeGradeLevelPtr(value string) *string {
 	return &v
 }
 
-func repairMemoryBlueprintSlots(args agentCreateBlueprintSlotsArgs) agentCreateBlueprintSlotsArgs {
+func repairMemoryBlueprintSlots(args agentCreateBlueprintSlotsArgs, ctxResp examCurriculumContextResponse) agentCreateBlueprintSlotsArgs {
 	for i := range args.Slots {
 		if args.Slots[i].Position <= 0 {
 			args.Slots[i].Position = i + 1
@@ -257,8 +259,24 @@ func repairMemoryBlueprintSlots(args agentCreateBlueprintSlotsArgs) agentCreateB
 		if strings.TrimSpace(args.Slots[i].KelasSemester) == "" {
 			args.Slots[i].KelasSemester = "Sesuai exam aktif"
 		}
+		if strings.TrimSpace(args.Slots[i].CapaianPembelajaran) == "" {
+			args.Slots[i].CapaianPembelajaran = curriculumCPForElement(ctxResp, args.Slots[i].ElemenCP)
+		}
 	}
 	return args
+}
+
+func curriculumCPForElement(ctxResp examCurriculumContextResponse, elemen string) string {
+	elemen = strings.TrimSpace(strings.ToLower(elemen))
+	for _, el := range ctxResp.Elements {
+		if strings.TrimSpace(strings.ToLower(el.Name)) == elemen && strings.TrimSpace(el.Content) != "" {
+			return strings.TrimSpace(el.Content)
+		}
+	}
+	if ctxResp.Reference != nil && strings.TrimSpace(ctxResp.Reference.GeneralCP) != "" {
+		return strings.TrimSpace(ctxResp.Reference.GeneralCP)
+	}
+	return ""
 }
 
 // handleMixedEditOrCreateBlueprintSlots checks ALL generated slots against existing

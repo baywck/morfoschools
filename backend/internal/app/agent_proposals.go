@@ -117,7 +117,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		return true
 	}
 	if fields := a.validateAgentProposalBeforeConfirm(r.Context(), tenantID, userID, agentWorkflow(workflow), args); len(fields) > 0 {
-		content := buildAgentProposalValidationMessage(fields)
+		content := a.buildAgentProposalValidationMessageWithLLM(r.Context(), tenantID, userID, fields)
 		b, _ := json.Marshal(map[string]any{"fields": fields})
 		_, _ = a.db.ExecContext(r.Context(), `UPDATE agent_proposals SET status='failed', error=$2, result=$3 WHERE id=$1`, proposalID, "validation failed", b)
 		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)

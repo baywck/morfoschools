@@ -31,6 +31,47 @@ func (a *App) validateAgentCreateBlueprintSlotsArgs(ctx context.Context, tenantI
 	if len(args.Slots) > 100 {
 		fields["slots"] = "Maksimal 100 slot dalam satu proposal"
 	}
+	existingPositions := map[int]bool{}
+	if strings.TrimSpace(args.ExamID) != "" {
+		rows, err := a.db.QueryContext(ctx, `
+			SELECT s.position
+			  FROM exam_blueprint_slots s
+			  JOIN exam_blueprints b ON b.id=s.exam_blueprint_id
+			 WHERE b.tenant_id=$1 AND b.exam_id=$2`, tenantID, args.ExamID)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var position int
+				if rows.Scan(&position) == nil && position > 0 {
+					existingPositions[position] = true
+				}
+			}
+		}
+	}
+	for i, slot := range args.Slots {
+		n := slot.Position
+		if n <= 0 {
+			n = i + 1
+		}
+		if existingPositions[n] {
+			fields[fmt.Sprintf("slots.%d.position", n)] = "Posisi slot sudah ada; gunakan proposal edit, bukan create"
+		}
+		if strings.TrimSpace(slot.CapaianPembelajaran) == "" {
+			fields[fmt.Sprintf("slots.%d.capaianPembelajaran", n)] = "CP wajib terisi; proposal kisi-kisi tidak boleh menyimpan CP kosong"
+		}
+		if strings.TrimSpace(slot.ElemenCP) == "" {
+			fields[fmt.Sprintf("slots.%d.elemenCp", n)] = "Elemen CP wajib terisi"
+		}
+		if strings.TrimSpace(slot.TujuanPembelajaran) == "" {
+			fields[fmt.Sprintf("slots.%d.tujuanPembelajaran", n)] = "TP wajib terisi"
+		}
+		if strings.TrimSpace(slot.MateriPokok) == "" {
+			fields[fmt.Sprintf("slots.%d.materiPokok", n)] = "Materi wajib terisi"
+		}
+		if strings.TrimSpace(slot.IndikatorSoal) == "" {
+			fields[fmt.Sprintf("slots.%d.indikatorSoal", n)] = "Indikator soal wajib terisi"
+		}
+	}
 	return fields
 }
 
