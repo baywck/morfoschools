@@ -66,12 +66,12 @@
 
 ## Phase 4 — Structured Draft Ledger
 
-- [ ] Add `draft_ledger.go`.
-- [ ] Decide storage for v1:
-  - [ ] JSON in existing session memory, or
+- [x] Add `draft_ledger.go`.
+- [x] Decide storage for v1:
+  - [x] JSON in existing session memory, or
   - [ ] new DB tables if approved.
-- [ ] Draft generation writes structured slots to ledger.
-- [ ] Save/proposal reads ledger first.
+- [x] Draft generation writes structured slots to ledger through existing memory write path.
+- [x] Save/proposal reads ledger first via `latestUsableBlueprintDraft`.
 - [ ] Raw assistant prose parser becomes fallback only or is removed.
 - [ ] Tests:
   - [ ] draft 30 creates ledger with 30 slots

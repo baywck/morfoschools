@@ -22,10 +22,24 @@ func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID
 }
 
 func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
-	return blueprint.DraftLedger{Version: 1}, nil
+	mem := s.app.loadAgentSessionMemory(ctx, "", sessionID, "exam:"+examID)
+	if mem.BlueprintDraftLedger.Version == 0 {
+		mem.BlueprintDraftLedger.Version = 1
+	}
+	return mem.BlueprintDraftLedger, nil
 }
 
 func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry blueprint.DraftEntry) error {
+	if entry.SessionID == "" {
+		return nil
+	}
+	scopeKey := "global"
+	if entry.ExamID != "" {
+		scopeKey = "exam:" + entry.ExamID
+	}
+	mem := s.app.loadAgentSessionMemory(ctx, "", entry.SessionID, scopeKey)
+	mem.BlueprintDraftLedger = blueprint.AppendDraftEntry(mem.BlueprintDraftLedger, entry, 12)
+	s.app.saveAgentSessionMemory(ctx, "", entry.SessionID, scopeKey, mem)
 	return nil
 }
 
