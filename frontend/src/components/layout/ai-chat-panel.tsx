@@ -26,9 +26,17 @@ function redirectUrlFromAgentResult(result: AgentWorkflowResult | undefined): st
   return typeof redirectUrl === "string" && redirectUrl.startsWith("/app/") ? redirectUrl : null;
 }
 
+type SuggestedAction = {
+  id: string;
+  label: string;
+  type: "send_message";
+  message: string;
+};
+
 type ChatMessage = {
   role: "user" | "assistant";
   content: string;
+  suggestedActions?: SuggestedAction[];
   proposal?: {
     id?: string;
     proposalId?: string;
@@ -735,7 +743,9 @@ const MessageBubble = memo(function MessageBubble({
   onCancel: (proposalId: string, index: number) => void;
   onQuickSend: (content: string) => void;
 }) {
-  const suggestedCommands = isLastMessage && msg.role === "assistant" && !msg.proposal ? extractSuggestedChatCommands(msg.content) : [];
+  const suggestedCommands = isLastMessage && msg.role === "assistant" && !msg.proposal
+    ? (msg.suggestedActions?.map((action) => action.message) ?? extractSuggestedChatCommands(msg.content))
+    : [];
 
   return (
     <div className={cn("flex", msg.role === "user" ? "justify-end" : "justify-start")}>
@@ -1063,7 +1073,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
       }
 
       if (proposals.length === 0) {
-        setMessages((curr) => [...curr, { role: "assistant", content }]);
+        setMessages((curr) => [...curr, { role: "assistant", content, suggestedActions: data.suggestedActions }]);
         // If the response indicates a successful mutation (no proposal = direct execution),
         // trigger data refresh so the app shell updates
         if (data.mutated) {
@@ -1077,7 +1087,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
         }
       } else {
         // First proposal attached to main message
-        setMessages((curr) => [...curr, { role: "assistant", content, proposal: proposals[0], proposalStatus: "pending" }]);
+        setMessages((curr) => [...curr, { role: "assistant", content, suggestedActions: data.suggestedActions, proposal: proposals[0], proposalStatus: "pending" }]);
         // Additional proposals as separate messages
         for (let i = 1; i < proposals.length; i++) {
           setMessages((curr) => [...curr, { role: "assistant", content: proposals[i].confirmationText ?? proposals[i].preview ?? content, proposal: proposals[i], proposalStatus: "pending" }]);

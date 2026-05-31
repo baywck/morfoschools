@@ -31,6 +31,13 @@ type llmMessage struct {
 	Content string `json:"content,omitempty"`
 }
 
+type agentSuggestedAction struct {
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Type    string `json:"type"`
+	Message string `json:"message"`
+}
+
 // deriveScopeKey returns a stable scope identifier for the active page.
 func deriveScopeKey(active map[string]string) string {
 	if len(active) == 0 {
@@ -131,9 +138,10 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	a.rememberAssistantBlueprintDraft(r.Context(), tenantID, sessionID, scopeKey, content)
 	_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"message":   map[string]string{"role": "assistant", "content": content},
-		"sessionId": sessionID,
-		"tokens":    totalTokens,
+		"message":          map[string]string{"role": "assistant", "content": content},
+		"sessionId":        sessionID,
+		"tokens":           totalTokens,
+		"suggestedActions": extractAgentSuggestedActions(content),
 	})
 }
 
