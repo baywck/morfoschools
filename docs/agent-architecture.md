@@ -44,7 +44,8 @@ Those are separate future workflows.
 ## Backend file boundaries
 
 - `agent_chat.go` — generic discussion + routing entrypoint
-- `agent_intent.go` — generic LLM JSON intent extraction fallback
+- `agent_intent_router.go` — generic proposal-intent routing fallback
+- `agent_intent_extractor.go` — generic LLM JSON intent extraction fallback
 - `agent_proposals.go` — generic proposal lifecycle
 - `agent_workflows.go` — generic explicit workflow dispatch
 - `exam_agent_create_workflow.go` — app-level create exam workflow executor/validator
