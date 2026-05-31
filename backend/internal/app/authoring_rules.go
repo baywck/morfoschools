@@ -138,20 +138,25 @@ func nullableFloatPtr(nf sql.NullFloat64) *float64 {
 
 func (a *App) loadSlotPayload(ctx context.Context, table, slotID string) (slotPayload, error) {
 	var p slotPayload
+	var position sql.NullInt64
 	var competencyID, competencyCode, competencyDescription, materi, indikator sql.NullString
 	var cognitiveLevel, difficulty, questionType, stimulusID, cpElementID sql.NullString
 	var capaian, elemen, tp, materiPokok, kelas, semester, indikatorSoal sql.NullString
 	var points sql.NullFloat64
-	err := a.db.QueryRowContext(ctx, `SELECT competency_id::text, competency_code, competency_description, materi, indikator,
+	err := a.db.QueryRowContext(ctx, `SELECT position, competency_id::text, competency_code, competency_description, materi, indikator,
 		cognitive_level, difficulty, question_type, points, stimulus_id::text, cp_element_id::text,
 		capaian_pembelajaran, elemen_cp, tujuan_pembelajaran, materi_pokok, kelas, semester, indikator_soal
 		FROM `+table+` WHERE id=$1`, slotID).Scan(
-		&competencyID, &competencyCode, &competencyDescription, &materi, &indikator,
+		&position, &competencyID, &competencyCode, &competencyDescription, &materi, &indikator,
 		&cognitiveLevel, &difficulty, &questionType, &points, &stimulusID, &cpElementID,
 		&capaian, &elemen, &tp, &materiPokok, &kelas, &semester, &indikatorSoal,
 	)
 	if err != nil {
 		return p, err
+	}
+	if position.Valid {
+		v := int(position.Int64)
+		p.Position = &v
 	}
 	p.CompetencyID = nullableStringPtr(competencyID)
 	p.CompetencyCode = nullableStringPtr(competencyCode)
@@ -183,6 +188,12 @@ func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string
 			}
 		}
 	}
+	if p.ElemenCP != nil && strings.TrimSpace(*p.ElemenCP) != "" {
+		fields := a.validateElemenCPNameForTenant(ctx, tenantID, strings.TrimSpace(*p.ElemenCP))
+		for k, v := range fields {
+			errs[k] = v
+		}
+	}
 	if p.CPElementID != nil && strings.TrimSpace(*p.CPElementID) != "" {
 		phaseFromKelas := ""
 		if p.Kelas != nil {
@@ -194,6 +205,25 @@ func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string
 		}
 	}
 	return errs
+}
+
+func (a *App) validateElemenCPNameForTenant(ctx context.Context, tenantID, elemen string) map[string]string {
+	elemen = strings.TrimSpace(strings.ToLower(elemen))
+	if elemen == "" {
+		return nil
+	}
+	var exists bool
+	err := a.db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			  FROM curriculum_cp_elements e
+			  JOIN curriculum_cp_references r ON r.id = e.reference_id
+			 WHERE r.status='active' AND lower(trim(e.name)) = $1
+		)`, elemen).Scan(&exists)
+	if err != nil || !exists {
+		return map[string]string{"elemenCp": "Elemen CP harus cocok dengan elemen kurikulum resmi"}
+	}
+	return nil
 }
 
 func (a *App) validateCPElementForTenantPhase(ctx context.Context, tenantID, cpElementID, expectedPhase string) map[string]string {
