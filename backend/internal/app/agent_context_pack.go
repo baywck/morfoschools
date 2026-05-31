@@ -8,14 +8,15 @@ import (
 )
 
 type agentContextPack struct {
-	SessionID     string                `json:"sessionId,omitempty"`
-	ExamID        string                `json:"examId,omitempty"`
-	Exam          agentContextExam      `json:"exam,omitempty"`
-	Blueprint     agentContextBlueprint `json:"blueprint,omitempty"`
-	Memory        agentSessionMemory    `json:"memory,omitempty"`
-	QualityRubric []string              `json:"qualityRubric,omitempty"`
-	Recent        []agentContextMessage `json:"recentMessages,omitempty"`
-	Notes         []string              `json:"notes,omitempty"`
+	SessionID      string                     `json:"sessionId,omitempty"`
+	ExamID         string                     `json:"examId,omitempty"`
+	Exam           agentContextExam           `json:"exam,omitempty"`
+	Blueprint      agentContextBlueprint      `json:"blueprint,omitempty"`
+	BlueprintAudit agentContextBlueprintAudit `json:"blueprintAudit,omitempty"`
+	Memory         agentSessionMemory         `json:"memory,omitempty"`
+	QualityRubric  []string                   `json:"qualityRubric,omitempty"`
+	Recent         []agentContextMessage      `json:"recentMessages,omitempty"`
+	Notes          []string                   `json:"notes,omitempty"`
 }
 
 type agentContextExam struct {
@@ -36,6 +37,20 @@ type agentContextBlueprint struct {
 	RecentMaterials        []string                  `json:"recentMaterials,omitempty"`
 	RecentIndicators       []string                  `json:"recentIndicators,omitempty"`
 	PotentialDuplicateHint []string                  `json:"potentialDuplicateHints,omitempty"`
+}
+
+type agentContextBlueprintAudit struct {
+	Source     string                       `json:"source,omitempty"`
+	TotalSlots int                          `json:"totalSlots,omitempty"`
+	TopIssues  []agentContextBlueprintIssue `json:"topIssues,omitempty"`
+}
+
+type agentContextBlueprintIssue struct {
+	Severity  string `json:"severity"`
+	Code      string `json:"code"`
+	Field     string `json:"field,omitempty"`
+	Positions []int  `json:"positions"`
+	Message   string `json:"message"`
 }
 
 type agentContextSlotSummary struct {
@@ -80,6 +95,9 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 			}
 		}
 		pack.Blueprint = a.loadAgentBlueprintContext(ctx, tenantID, pack.ExamID)
+		if isBlueprintAuditRequest(userMessage...) {
+			pack.BlueprintAudit = a.auditAgentBlueprintSlots(ctx, tenantID, pack.ExamID)
+		}
 		if len(userMessage) > 0 {
 			pack.Blueprint.RequestedSlots = a.loadRequestedBlueprintSlots(ctx, tenantID, pack.ExamID, userMessage[0])
 		}
