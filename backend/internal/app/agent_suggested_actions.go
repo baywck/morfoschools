@@ -105,9 +105,6 @@ func sanitizeAgentSuggestedCommand(command string) string {
 	if len(positions) > 5 {
 		return ""
 	}
-	if strings.Contains(lower, "1-30") || strings.Contains(lower, "1 sampai 30") || strings.Contains(lower, "1–30") {
-		return ""
-	}
 	return command
 }
 

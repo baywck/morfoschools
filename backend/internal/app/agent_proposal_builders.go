@@ -10,21 +10,7 @@ import (
 )
 
 func (a *App) handleBlueprintSlotsProposalRequest(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, classification agentTurnClassification) bool {
-	totalRequested := requestedBlueprintSlotTotal(strings.ToLower(req.Message))
-	if totalRequested > 5 {
-		content := "Agar kualitas kisi-kisi tetap terjaga, proposal hanya boleh maksimal 5 slot per request. Pilih range kecil, misalnya `ajukan proposal slot 1-5`, lalu setelah dikonfirmasi lanjut `ajukan proposal slot 6-10`."
-		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
-		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
-		return true
-	}
-
 	args, fromMemory := a.blueprintSlotsArgsFromApprovedMemory(r.Context(), tenantID, sessionID, req)
-	if len(args.Slots) > 5 {
-		content := "Draft berisi lebih dari 5 slot. Saya tidak akan membuat proposal besar sekaligus. Pilih maksimal 5 slot, misalnya `ajukan proposal slot 1-5`."
-		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
-		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
-		return true
-	}
 	var err error
 	if !fromMemory {
 		args, err = a.generateBlueprintSlotsDraft(r.Context(), tenantID, userID, req, req.Message)
