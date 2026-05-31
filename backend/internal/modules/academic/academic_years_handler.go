@@ -26,16 +26,18 @@ type Deps struct {
 }
 
 type Handler struct {
-	deps                Deps
-	academicYearService *AcademicYearService
-	classSectionService *ClassSectionService
+	deps                  Deps
+	academicYearService   *AcademicYearService
+	classSectionService   *ClassSectionService
+	teacherSubjectService *TeacherSubjectService
 }
 
 func NewHandler(deps Deps) *Handler {
 	return &Handler{
-		deps:                deps,
-		academicYearService: NewAcademicYearService(NewAcademicYearRepository(deps.DB)),
-		classSectionService: NewClassSectionService(NewClassSectionRepository(deps.DB), deps.ValidateGradeLevel),
+		deps:                  deps,
+		academicYearService:   NewAcademicYearService(NewAcademicYearRepository(deps.DB)),
+		classSectionService:   NewClassSectionService(NewClassSectionRepository(deps.DB), deps.ValidateGradeLevel),
+		teacherSubjectService: NewTeacherSubjectService(NewTeacherSubjectRepository(deps.DB)),
 	}
 }
 

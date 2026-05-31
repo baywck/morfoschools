@@ -81,3 +81,9 @@ type UpdateClassSectionInput struct {
 	Capacity          *int
 	Status            *string
 }
+
+type SubjectRef struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
