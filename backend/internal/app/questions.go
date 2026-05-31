@@ -750,8 +750,8 @@ func validateQuestionPayload(qType, content, scoringMode string, options []quest
 	}
 	switch qType {
 	case "multiple_choice":
-		if len(options) < 2 {
-			errs["options"] = "Multiple choice requires at least 2 options"
+		if len(options) != 5 {
+			errs["options"] = "Multiple choice requires exactly 5 options"
 		}
 		correct := 0
 		for _, o := range options {
