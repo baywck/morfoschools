@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	blueprint "morfoschools/backend/internal/app/agents/blueprint"
 )
 
 func (a *App) handleBlueprintSlotsProposalRequest(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, classification agentTurnClassification) bool {
@@ -81,8 +83,44 @@ func (a *App) blueprintSlotsArgsFromApprovedMemory(ctx context.Context, tenantID
 	if ctxResp.Status != "ready" {
 		warnings = append(warnings, "CP resmi belum siap; kisi-kisi wajib diverifikasi manual sebelum dipakai.")
 	}
-	slots := append([]agentBlueprintSlotDraft(nil), draft.Slots...)
-	return agentCreateBlueprintSlotsArgs{ExamID: examID, Topic: "Draft kisi-kisi yang sudah disetujui", Slots: slots, Warnings: warnings, CPStatus: ctxResp.Status, CPSource: ctxResp.Source, Confirmable: true}, true
+	slots := selectApprovedBlueprintDraftSlots(draft, req.Message)
+	if len(slots) == 0 {
+		return agentCreateBlueprintSlotsArgs{}, false
+	}
+	topic := "Draft kisi-kisi yang sudah disetujui"
+	if positions := blueprint.ExtractSlotPositions(req.Message); len(positions) > 0 {
+		topic = fmt.Sprintf("Draft kisi-kisi slot %s yang sudah disetujui", slotPositionsLabel(positions))
+	}
+	return agentCreateBlueprintSlotsArgs{ExamID: examID, Topic: topic, Slots: slots, Warnings: warnings, CPStatus: ctxResp.Status, CPSource: ctxResp.Source, Confirmable: true}, true
+}
+
+func selectApprovedBlueprintDraftSlots(draft agentBlueprintDraftMemo, message string) []agentBlueprintSlotDraft {
+	positions := blueprint.ExtractSlotPositions(message)
+	if len(positions) == 0 {
+		return append([]agentBlueprintSlotDraft(nil), draft.Slots...)
+	}
+	wanted := map[int]bool{}
+	for _, position := range positions {
+		wanted[position] = true
+	}
+	out := []agentBlueprintSlotDraft{}
+	for _, slot := range draft.Slots {
+		if wanted[slot.Position] {
+			out = append(out, slot)
+		}
+	}
+	return out
+}
+
+func slotPositionsLabel(positions []int) string {
+	if len(positions) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(positions))
+	for _, position := range positions {
+		parts = append(parts, strconv.Itoa(position))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func ptrIntVal(p *int) int {
