@@ -1,37 +1,10 @@
 package app
 
 import (
-	"strings"
 	"time"
 
 	blueprint "morfoschools/backend/internal/app/agents/blueprint"
 )
-
-func examIDFromScopeKey(scopeKey string) string {
-	scopeKey = strings.TrimSpace(scopeKey)
-	if strings.HasPrefix(scopeKey, "exam:") {
-		return strings.TrimSpace(strings.TrimPrefix(scopeKey, "exam:"))
-	}
-	return ""
-}
-
-func blueprintSlotsFromAppDrafts(slots []agentBlueprintSlotDraft) []blueprint.SlotDraft {
-	out := make([]blueprint.SlotDraft, 0, len(slots))
-	for _, slot := range slots {
-		out = append(out, blueprint.SlotDraft{
-			Position:            slot.Position,
-			CapaianPembelajaran: slot.CapaianPembelajaran,
-			ElemenCP:            slot.ElemenCP,
-			TujuanPembelajaran:  slot.TujuanPembelajaran,
-			MateriPokok:         slot.MateriPokok,
-			CognitiveLevel:      slot.CognitiveLevel,
-			IndikatorSoal:       slot.IndikatorSoal,
-			QuestionType:        slot.QuestionType,
-			Points:              float64(slot.Points),
-		})
-	}
-	return out
-}
 
 func appDraftsFromBlueprintSlots(slots []blueprint.SlotDraft) []agentBlueprintSlotDraft {
 	out := make([]agentBlueprintSlotDraft, 0, len(slots))
@@ -58,10 +31,39 @@ func agentDraftMemoFromBlueprintEntry(entry blueprint.DraftEntry) agentBlueprint
 	}
 	return agentBlueprintDraftMemo{
 		DraftID:   entry.ID,
-		Range:     inferDraftRange(appDraftsFromBlueprintSlots(entry.Slots)),
+		Range:     blueprintEntryRange(entry),
 		Status:    string(entry.Status),
 		Source:    string(entry.Source),
 		Slots:     appDraftsFromBlueprintSlots(entry.Slots),
 		CreatedAt: createdAt,
 	}
+}
+
+func blueprintEntryRange(entry blueprint.DraftEntry) string {
+	if len(entry.Slots) == 0 {
+		return ""
+	}
+	return intString(entry.Slots[0].Position) + "-" + intString(entry.Slots[len(entry.Slots)-1].Position)
+}
+
+func intString(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	buf := [20]byte{}
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
 }
