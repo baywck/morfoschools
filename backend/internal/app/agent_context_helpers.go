@@ -11,8 +11,11 @@ func isBlueprintPageRequest(req aiChatRequest) bool {
 
 func isBlueprintDraftSaveRequest(lower string) bool {
 	lower = strings.ToLower(strings.TrimSpace(lower))
-	if !(strings.Contains(lower, "simpan") || strings.Contains(lower, "save") || strings.Contains(lower, "buatkan proposal")) {
+	if !(strings.Contains(lower, "simpan") || strings.Contains(lower, "save") || strings.Contains(lower, "proposal") || strings.Contains(lower, "ajukan")) {
 		return false
+	}
+	if strings.Contains(lower, "draft ini") || strings.Contains(lower, "draft perbaikan") || strings.Contains(lower, "perbaikan") || strings.Contains(lower, "revisi") {
+		return true
 	}
 	return strings.Contains(lower, "slot") || strings.Contains(lower, "kisi-kisi") || strings.Contains(lower, "kisi kisi")
 }

@@ -58,6 +58,9 @@ func (a *App) saveAgentSessionMemory(ctx context.Context, tenantID, sessionID, s
 }
 
 func (a *App) rememberAssistantBlueprintDraft(ctx context.Context, tenantID, sessionID, scopeKey, content string) {
+	if looksLikeBlueprintAuditOrNonDraft(content) {
+		return
+	}
 	slots := extractBlueprintDraftSlotsFromText(content)
 	if len(slots) == 0 {
 		return
@@ -139,6 +142,17 @@ func (a *App) markLatestBlueprintDraftStatus(ctx context.Context, tenantID, sess
 
 var blueprintSlotHeaderRe = regexp.MustCompile(`(?i)^\s*(?:slot\s*)?(\d+)\s*[\).:-]?\s*$`)
 var blueprintSlotInlineHeaderRe = regexp.MustCompile(`(?i)^\s*\*{0,2}(?:slot\s*)?(\d+)\*{0,2}\s*[·\-–—:]\s*(.+)$`)
+
+func looksLikeBlueprintAuditOrNonDraft(content string) bool {
+	lower := strings.ToLower(content)
+	if strings.Contains(lower, "laporan audit") || strings.Contains(lower, "hasil audit") || strings.Contains(lower, "temuan audit") || strings.Contains(lower, "ringkasan temuan") || strings.Contains(lower, "rekomendasi prioritas") {
+		return true
+	}
+	if strings.Contains(lower, "hapus duplikasi") || strings.Contains(lower, "hapus (") || strings.Contains(lower, "dihapus") || strings.Contains(lower, "hapus slot") {
+		return true
+	}
+	return false
+}
 
 func extractBlueprintDraftSlotsFromText(content string) []agentBlueprintSlotDraft {
 	lines := strings.Split(content, "\n")

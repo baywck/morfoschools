@@ -36,6 +36,12 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	if a.tryCreateChatBlueprintSlotEditProposal(w, r, tenantID, userID, sessionID, req) {
 		return true
 	}
+	if isBlueprintPageRequest(req) && strings.Contains(lower, "hapus") {
+		content := "Saya tidak bisa menghapus slot kisi-kisi lewat chat. Untuk duplikasi, hapus slot langsung dari UI atau minta saya membuat proposal edit agar slot duplikat diganti menjadi konten baru."
+		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
+		return true
+	}
 	if isBlueprintPageRequest(req) && (classifyShortReply(lower) == "affirm" || isBlueprintDraftSaveRequest(lower)) {
 		scopeKey := deriveScopeKey(req.Shadow.ActiveEntities)
 		if draft, ok := a.latestBlueprintDraft(r.Context(), tenantID, sessionID, scopeKey); ok {
