@@ -84,11 +84,12 @@
 
 ## Phase 5 — Proposal Flow Ownership
 
-- [ ] Add `proposal_plan.go`.
-- [ ] Create proposal plans from ledger or DB slots.
-- [ ] Keep actual proposal creation/confirmation in app/backend transaction layer.
-- [ ] Ensure create vs edit distinction is explicit.
-- [ ] Ensure no delete plan exists.
+- [x] Add `proposal_plan.go`.
+- [x] Create proposal plans from ledger for create-slot proposals.
+- [x] Keep actual proposal creation/confirmation in app/backend transaction layer.
+- [ ] Create proposal plans from DB slots for edits.
+- [x] Ensure create vs edit distinction is explicit.
+- [x] Ensure no delete plan exists.
 - [ ] Tests:
   - [ ] existing slot request becomes edit proposal
   - [ ] new slot request becomes create proposal

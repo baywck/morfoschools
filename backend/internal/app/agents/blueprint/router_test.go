@@ -29,7 +29,7 @@ func TestClassifyBlueprintModes(t *testing.T) {
 	}{
 		{"buatkan 5 slot kisi-kisi", ModeDraft},
 		{"audit semua kisi-kisi", ModeAudit},
-		{"ajukan proposal slot 1-5", ModeEditProposal},
+		{"ajukan proposal slot 1-5", ModeCreateProposal},
 		{"simpan draft ini", ModeCreateProposal},
 		{"perbaiki slot 7", ModeReviseDraft},
 		{"hapus slot 1", ModeDiscuss},

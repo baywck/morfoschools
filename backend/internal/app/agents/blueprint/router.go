@@ -28,7 +28,7 @@ func Classify(req Request) Mode {
 		return ModeAudit
 	}
 	if isProposalRequest(lower) {
-		if isEditRequest(lower) || mentionsExistingSlot(lower) {
+		if isEditRequest(lower) {
 			return ModeEditProposal
 		}
 		return ModeCreateProposal

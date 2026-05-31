@@ -52,7 +52,45 @@ func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry bl
 }
 
 func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
-	return blueprint.ProposalRef{}, nil
+	if err := blueprint.ValidateProposalPlan(plan, blueprint.DefaultPolicy); err != nil {
+		return blueprint.ProposalRef{}, err
+	}
+	if plan.Workflow != blueprint.WorkflowCreateBlueprintSlots {
+		return blueprint.ProposalRef{}, fmt.Errorf("blueprint proposal workflow %q is not wired yet", plan.Workflow)
+	}
+	args := agentCreateBlueprintSlotsArgs{
+		ExamID:      req.ExamID,
+		Topic:       "Draft kisi-kisi yang sudah disetujui",
+		Slots:       appDraftsFromBlueprintSlots(plan.Slots),
+		Confirmable: true,
+	}
+	if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
+		args.Warnings = append(args.Warnings, curr.Warnings...)
+		args.CPStatus = curr.Status
+		args.CPSource = curr.Source
+		args = repairMemoryBlueprintSlots(args, curr)
+		if curr.Status != "ready" {
+			args.Warnings = append(args.Warnings, "CP resmi belum siap; kisi-kisi wajib diverifikasi manual sebelum dipakai.")
+		}
+	}
+	args = appendBlueprintSlotQualityWarnings(args)
+	if fields := s.app.validateAgentCreateBlueprintSlotsArgs(ctx, req.TenantID, req.UserID, args); len(fields) > 0 {
+		return blueprint.ProposalRef{}, fmt.Errorf("invalid blueprint proposal: %s", mustJSON(fields))
+	}
+	raw, _ := json.Marshal(args)
+	preview := s.app.buildAgentCreateBlueprintSlotsPreview(ctx, req.TenantID, args)
+	var proposalID string
+	var nullableSession any = nil
+	if req.SessionID != "" {
+		nullableSession = req.SessionID
+	}
+	if err := s.app.db.QueryRowContext(ctx, `
+		INSERT INTO agent_proposals (tenant_id, user_id, session_id, workflow, args, preview, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, now() + interval '30 minutes')
+		RETURNING id::text`, req.TenantID, req.UserID, nullableSession, string(agentWorkflowCreateBlueprintSlots), raw, preview).Scan(&proposalID); err != nil {
+		return blueprint.ProposalRef{}, err
+	}
+	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(agentWorkflowCreateBlueprintSlots), ToolName: string(agentWorkflowCreateBlueprintSlots), Preview: preview, ConfirmationText: preview}, nil
 }
 
 type blueprintAgentLLMAdapter struct {
