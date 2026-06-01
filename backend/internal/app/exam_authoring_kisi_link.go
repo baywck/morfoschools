@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
-	"strings"
+	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 )
 
 type ensureQuestionKisiKisiResult struct {
@@ -16,7 +16,7 @@ func ensureQuestionKisiKisiLink(ctx context.Context, tx *sql.Tx, tenantID string
 		return ensureQuestionKisiKisiResult{}, nil
 	}
 	item := kisiItemFromQuestionMap(questionID, draft, position)
-	if stringsHasKOMPPrefix(item.CompetencyCode) {
+	if blueprintdomain.HasKOMPPrefix(item.CompetencyCode) {
 		item.CompetencyCode = inferNextCompetencyCodeTx(ctx, tx, blueprintID, position)
 	}
 	var slotID string
@@ -49,8 +49,4 @@ func updateExamBlueprintTotals(ctx context.Context, tx *sql.Tx, blueprintID stri
 		    updated_at = now()
 		WHERE id=$1`, blueprintID)
 	return err
-}
-
-func stringsHasKOMPPrefix(s string) bool {
-	return strings.HasPrefix(s, "KOMP-")
 }
