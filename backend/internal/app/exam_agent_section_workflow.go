@@ -2,10 +2,11 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 type agentCreateExamSectionArgs struct {
@@ -32,8 +33,7 @@ func (a *App) validateAgentCreateExamSectionArgs(ctx context.Context, tenantID, 
 }
 
 func (a *App) buildAgentCreateExamSectionPreview(ctx context.Context, tenantID string, args agentCreateExamSectionArgs) string {
-	examTitle := "exam aktif"
-	_ = a.db.QueryRowContext(ctx, `SELECT title FROM exams WHERE id=$1 AND tenant_id=$2`, strings.TrimSpace(args.ExamID), tenantID).Scan(&examTitle)
+	examTitle := examsmodule.LoadExamTitle(ctx, a.db, tenantID, args.ExamID, "exam aktif")
 	lines := []string{
 		"Saya akan membuat section baru di Questions Manager:",
 		"",
@@ -66,16 +66,14 @@ func (a *App) executeAgentCreateExamSection(ctx context.Context, tenantID, userI
 	if args.SortOrder != nil {
 		sortOrder = *args.SortOrder
 	} else {
-		err := a.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), -1) + 1 FROM exam_sections WHERE exam_id=$1 AND tenant_id=$2`, examID, tenantID).Scan(&sortOrder)
-		if err != nil && err != sql.ErrNoRows {
+		var err error
+		sortOrder, err = examsmodule.NextSectionSortOrder(ctx, a.db, tenantID, examID)
+		if err != nil {
 			return agentWorkflowResult{}, err
 		}
 	}
-	var id string
-	if err := a.db.QueryRowContext(ctx, `
-		INSERT INTO exam_sections (tenant_id, exam_id, title, description, sort_order)
-		VALUES ($1, $2, $3, NULLIF($4,''), $5)
-		RETURNING id::text`, tenantID, examID, strings.TrimSpace(args.Title), strings.TrimSpace(args.Description), sortOrder).Scan(&id); err != nil {
+	id, err := examsmodule.CreateAgentExamSection(ctx, a.db, tenantID, examID, args.Title, args.Description, sortOrder)
+	if err != nil {
 		return agentWorkflowResult{}, err
 	}
 	return agentWorkflowResult{Workflow: agentWorkflowCreateExamSection, Data: map[string]any{
