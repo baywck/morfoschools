@@ -961,39 +961,16 @@ func (a *App) handleAssignQuestionToSlot(w http.ResponseWriter, r *http.Request)
 	}
 	defer tx.Rollback()
 
-	// Always clear any existing link to this slot first.
-	if _, err := tx.ExecContext(r.Context(),
-		`UPDATE exam_questions SET blueprint_slot_id = NULL WHERE blueprint_slot_id = $1`,
-		slotID,
-	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "assign_failed",
-			"Could not clear existing link", r)
+	if err := blueprintsmodule.AssignQuestionToSlot(r.Context(), tx, examID, slotID, req.QuestionID); err != nil {
+		switch {
+		case errors.Is(err, blueprintsmodule.ErrQuestionNotFound):
+			writeErrorJSON(w, http.StatusNotFound, "not_found", "Question not found", r)
+		case errors.Is(err, blueprintsmodule.ErrQuestionDifferentExam):
+			writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Question belongs to a different exam", r)
+		default:
+			writeErrorJSON(w, http.StatusInternalServerError, "assign_failed", "Could not assign question to slot", r)
+		}
 		return
-	}
-
-	if req.QuestionID != nil && *req.QuestionID != "" {
-		// Verify the question belongs to the same exam
-		var qExamID string
-		if err := tx.QueryRowContext(r.Context(),
-			`SELECT exam_id::text FROM exam_questions WHERE id = $1`, *req.QuestionID,
-		).Scan(&qExamID); err != nil {
-			writeErrorJSON(w, http.StatusNotFound, "not_found",
-				"Question not found", r)
-			return
-		}
-		if qExamID != examID {
-			writeErrorJSON(w, http.StatusBadRequest, "invalid_request",
-				"Question belongs to a different exam", r)
-			return
-		}
-		if _, err := tx.ExecContext(r.Context(),
-			`UPDATE exam_questions SET blueprint_slot_id = $1 WHERE id = $2`,
-			slotID, *req.QuestionID,
-		); err != nil {
-			writeErrorJSON(w, http.StatusInternalServerError, "assign_failed",
-				"Could not link question to slot", r)
-			return
-		}
 	}
 	if err := tx.Commit(); err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "assign_failed",
