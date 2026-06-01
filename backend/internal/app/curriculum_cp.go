@@ -298,8 +298,8 @@ func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string)
 }
 
 func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, subjectCode, phase string) (cpReferenceRow, map[string]string, error) {
-	levelCode = normalizeCPToken(levelCode)
-	subjectCode = normalizeCPToken(subjectCode)
+	levelCode = curriculummodule.NormalizeCPToken(levelCode)
+	subjectCode = curriculummodule.NormalizeCPToken(subjectCode)
 	phase = strings.ToLower(strings.TrimSpace(phase))
 	fields := map[string]string{}
 	if levelCode == "" {
@@ -341,7 +341,7 @@ func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, 
 	for i, el := range payload.Compiled.Elements {
 		elements = append(elements, curriculummodule.SaveCPReferenceElement{Name: el.Name, Content: el.Content, SortOrder: i + 1})
 	}
-	refID, vfields, err := a.saveCPReferenceWithElements(ctx, payload.Compiled.Params.Level, cpLevelName(payload.Compiled.Params.Level), payload.Compiled.Params.Subject, payload.Subject, payload.Compiled.Params.Phase, payload.Compiled.GeneralInfo, url, compiled, true, elements)
+	refID, vfields, err := a.saveCPReferenceWithElements(ctx, payload.Compiled.Params.Level, curriculummodule.CPLevelName(payload.Compiled.Params.Level), payload.Compiled.Params.Subject, payload.Subject, payload.Compiled.Params.Phase, payload.Compiled.GeneralInfo, url, compiled, true, elements)
 	if len(vfields) > 0 || err != nil {
 		return cpReferenceRow{}, vfields, err
 	}
@@ -349,8 +349,8 @@ func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, 
 }
 
 func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelName, subjectCode, subjectName, phase, generalCP, sourceURL string, compiled any, fromSeed bool, elements []curriculummodule.SaveCPReferenceElement) (string, map[string]string, error) {
-	levelCode = normalizeCPToken(levelCode)
-	subjectCode = normalizeCPToken(subjectCode)
+	levelCode = curriculummodule.NormalizeCPToken(levelCode)
+	subjectCode = curriculummodule.NormalizeCPToken(subjectCode)
 	phase = strings.ToLower(strings.TrimSpace(phase))
 	subjectName = strings.TrimSpace(subjectName)
 	generalCP = curriculummodule.NormalizeCPText(generalCP)
@@ -421,17 +421,6 @@ func fromModuleCPReferenceRow(row curriculummodule.CPReferenceRow) cpReferenceRo
 	return cpReferenceRow{ID: row.ID, CurriculumCode: row.CurriculumCode, LevelCode: row.LevelCode, LevelName: row.LevelName, SubjectCode: row.SubjectCode, SubjectName: row.SubjectName, Phase: row.Phase, GeneralCP: row.GeneralCP, SourceName: row.SourceName, SourceURL: row.SourceURL, Status: row.Status, ElementsCount: row.ElementsCount, Elements: elements, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
-func normalizeCPToken(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
-func cpLevelName(code string) string {
-	switch code {
-	case "sd-sma":
-		return "SD-SMA/Sederajat"
-	case "smk":
-		return "SMK/Sederajat"
-	default:
-		return code
-	}
-}
 func ptrString(p *string) string {
 	if p == nil {
 		return ""

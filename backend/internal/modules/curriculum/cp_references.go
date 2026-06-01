@@ -290,3 +290,18 @@ func NormalizeCPText(s string) string {
 func normalizeCPText(s string) string {
 	return NormalizeCPText(s)
 }
+
+func NormalizeCPToken(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func CPLevelName(code string) string {
+	switch code {
+	case "sd-sma":
+		return "SD-SMA/Sederajat"
+	case "smk":
+		return "SMK/Sederajat"
+	default:
+		return code
+	}
+}
