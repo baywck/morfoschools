@@ -4,6 +4,7 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"net/http"
 )
 
@@ -120,13 +121,13 @@ type questionSlotRef struct {
 func HashContent(s string) string { return hashContent(s) }
 
 // hashContent normalizes question text before hashing using
-// normalizeQuestionContent() (Phase 9.13). The normalize step strips
+// questionsdomain.NormalizeQuestionContent() (Phase 9.13). The normalize step strips
 // HTML, LaTeX wrappers, punctuation, polite prefixes, and collapses
 // whitespace so paraphrase duplicates collide on hash. The hash is
 // stored in content_hash; the same normalized form is also stored
 // in content_normalized for trigram similarity.
 func hashContent(s string) string {
-	s = normalizeQuestionContent(s)
+	s = questionsdomain.NormalizeQuestionContent(s)
 	if s == "" {
 		return ""
 	}

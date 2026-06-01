@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
@@ -24,7 +25,7 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		ValidateStimulusForExam:  a.validateStimulusForExam,
 		ValidateSlotForExam:      a.validateSlotForExam,
 		HashContent:              hashContent,
-		NormalizeQuestionContent: normalizeQuestionContent,
+		NormalizeQuestionContent: questionsdomain.NormalizeQuestionContent,
 		NextSectionPosition: func(ctx context.Context, db examsmodule.Queryer, sectionID string) int {
 			return nextSectionPosition(ctx, a.db, sectionID)
 		},

@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"net/http"
 
 	examsmodule "morfoschools/backend/internal/modules/exams"
@@ -31,7 +32,7 @@ func normalizeQuestionContentValue(content *string) string {
 	if content == nil {
 		return ""
 	}
-	return normalizeQuestionContent(*content)
+	return questionsdomain.NormalizeQuestionContent(*content)
 }
 
 func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {

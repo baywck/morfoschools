@@ -237,7 +237,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		TenantID: tenantID, ExamID: examID, SectionID: ptrToString(req.SectionID), QuestionType: req.QuestionType,
 		Content: req.Content, Explanation: req.Explanation, CorrectAnswer: req.CorrectAnswer, Rubric: string(req.Rubric),
 		Points: points, SortOrder: sortOrder, ScoringMode: scoringMode, WrongPenaltyPct: req.WrongPenaltyPct,
-		ShuffleOpts: req.ShuffleOpts, ContentHash: contentHash, ContentNorm: normalizeQuestionContent(req.Content),
+		ShuffleOpts: req.ShuffleOpts, ContentHash: contentHash, ContentNorm: questionsdomain.NormalizeQuestionContent(req.Content),
 		CreatedBy: auth.UserID, BlueprintSlotID: slotIDForInsert, StimulusID: ptrToString(req.StimulusID), GroupID: ptrToString(req.GroupID),
 	})
 	if err != nil {
