@@ -213,9 +213,8 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pos := defaultInt(p.Position, a.nextSlotPosition(r, "blueprint_template_slots", "template_id", templateID))
-	q, args := buildSlotInsertSQL("blueprint_template_slots", "template_id", templateID, pos, p)
-	var id string
-	if err := a.db.QueryRowContext(r.Context(), q, args...).Scan(&id); err != nil {
+	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID, pos, toDomainSlotPayload(p))
+	if err != nil {
 		a.logger.Error("create template slot failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
 			"Could not create slot", r)
@@ -305,9 +304,8 @@ func (a *App) handleBulkAddTemplateSlots(w http.ResponseWriter, r *http.Request)
 	for _, p := range req.Slots {
 		pos := defaultInt(p.Position, nextPos)
 		nextPos = pos + 1
-		q, args := buildSlotInsertSQL("blueprint_template_slots", "template_id", templateID, pos, p)
-		var id string
-		if err := tx.QueryRowContext(r.Context(), q, args...).Scan(&id); err != nil {
+		id, err := blueprintsmodule.InsertSlot(r.Context(), tx, "blueprint_template_slots", "template_id", templateID, pos, toDomainSlotPayload(p))
+		if err != nil {
 			a.logger.Error("bulk slot insert failed", "error", err)
 			writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
 				"Could not insert slot at position "+strconv.Itoa(pos), r)
@@ -336,18 +334,12 @@ func (a *App) handleUpdateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 	slotID := r.PathValue("slotId")
 
 	// Resolve parent template + tenant for access check
-	var templateID, tenantID string
-	err := a.db.QueryRowContext(r.Context(), `
-		SELECT t.id::text, t.tenant_id::text
-		  FROM blueprint_template_slots s
-		  JOIN blueprint_templates t ON t.id = s.template_id
-		 WHERE s.id = $1`, slotID,
-	).Scan(&templateID, &tenantID)
+	parent, err := blueprintsmodule.ResolveTemplateSlotParent(r.Context(), a.db, slotID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return
 	}
-	if !a.requireBlueprintAccess(w, r, templateID, ActionWrite) {
+	if !a.requireBlueprintAccess(w, r, parent.TemplateID, ActionWrite) {
 		return
 	}
 	if !a.RequireCSRF(w, r) {
@@ -364,25 +356,25 @@ func (a *App) handleUpdateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return
 	}
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, mergeSlotPayload(current, p)); len(errs) > 0 {
+	if errs := a.validateTenantKisiKisiPayload(r.Context(), parent.TenantID, mergeSlotPayload(current, p)); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}
 
-	q, args := buildSlotUpdateSQL("blueprint_template_slots", slotID, p)
-	if q == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
-		return
-	}
-	if _, err := a.db.ExecContext(r.Context(), q, args...); err != nil {
+	updated, err := blueprintsmodule.UpdateSlot(r.Context(), a.db, "blueprint_template_slots", slotID, toDomainSlotPayload(p))
+	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
 			"Could not update slot", r)
 		return
 	}
+	if !updated {
+		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
+		return
+	}
 	a.recomputeBlueprintTotals(r, "blueprint_templates", "blueprint_template_slots",
-		"template_id", templateID)
+		"template_id", parent.TemplateID)
 	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID,
+	a.audit(r.Context(), &parent.TenantID, auth.UserID,
 		"blueprint_templates.slot_updated", "blueprint_template_slot", slotID, r)
 	writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "updated"})
 }
@@ -393,35 +385,27 @@ func (a *App) handleDeleteTemplateSlot(w http.ResponseWriter, r *http.Request) {
 	}
 	slotID := r.PathValue("slotId")
 
-	var templateID, tenantID string
-	err := a.db.QueryRowContext(r.Context(), `
-		SELECT t.id::text, t.tenant_id::text
-		  FROM blueprint_template_slots s
-		  JOIN blueprint_templates t ON t.id = s.template_id
-		 WHERE s.id = $1`, slotID,
-	).Scan(&templateID, &tenantID)
+	parent, err := blueprintsmodule.ResolveTemplateSlotParent(r.Context(), a.db, slotID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return
 	}
-	if !a.requireBlueprintAccess(w, r, templateID, ActionWrite) {
+	if !a.requireBlueprintAccess(w, r, parent.TemplateID, ActionWrite) {
 		return
 	}
 	if !a.RequireCSRF(w, r) {
 		return
 	}
 
-	if _, err := a.db.ExecContext(r.Context(),
-		`DELETE FROM blueprint_template_slots WHERE id = $1`, slotID,
-	); err != nil {
+	if err := blueprintsmodule.DeleteTemplateSlot(r.Context(), a.db, slotID); err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed",
 			"Could not delete slot", r)
 		return
 	}
 	a.recomputeBlueprintTotals(r, "blueprint_templates", "blueprint_template_slots",
-		"template_id", templateID)
+		"template_id", parent.TemplateID)
 	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID,
+	a.audit(r.Context(), &parent.TenantID, auth.UserID,
 		"blueprint_templates.slot_deleted", "blueprint_template_slot", slotID, r)
 	writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "deleted"})
 }
