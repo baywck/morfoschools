@@ -1,14 +1,19 @@
 package app
 
-import "strings"
+import (
+	"strings"
+
+	curriculumdomain "morfoschools/backend/internal/domain/curriculum"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
+)
 
 func repairMemoryBlueprintSlots(args agentCreateBlueprintSlotsArgs, ctxResp examCurriculumContextResponse) agentCreateBlueprintSlotsArgs {
 	for i := range args.Slots {
 		if args.Slots[i].Position <= 0 {
 			args.Slots[i].Position = i + 1
 		}
-		args.Slots[i].CognitiveLevel = normalizeCognitiveLevel(args.Slots[i].CognitiveLevel)
-		args.Slots[i].QuestionType = normalizeQuestionType(args.Slots[i].QuestionType)
+		args.Slots[i].CognitiveLevel = curriculumdomain.NormalizeCognitiveLevel(args.Slots[i].CognitiveLevel)
+		args.Slots[i].QuestionType = questionsdomain.NormalizeQuestionType(args.Slots[i].QuestionType)
 		if strings.TrimSpace(args.Slots[i].QuestionType) == "" {
 			args.Slots[i].QuestionType = "multiple_choice"
 		}

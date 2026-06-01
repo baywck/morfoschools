@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	curriculumdomain "morfoschools/backend/internal/domain/curriculum"
 )
 
 func (a *App) buildAgentCreateBlueprintSlotsPreview(ctx context.Context, tenantID string, args agentCreateBlueprintSlotsArgs) string {
@@ -41,7 +43,7 @@ func (a *App) buildAgentCreateBlueprintSlotsPreview(ctx context.Context, tenantI
 	}
 	b.WriteString("\nSlot yang akan dibuat:\n")
 	for _, slot := range args.Slots {
-		b.WriteString(fmt.Sprintf("%d. %s · %s · %s · %s\n", slot.Position, slot.MateriPokok, normalizeCognitiveLevel(slot.CognitiveLevel), slot.QuestionType, slot.IndikatorSoal))
+		b.WriteString(fmt.Sprintf("%d. %s · %s · %s · %s\n", slot.Position, slot.MateriPokok, curriculumdomain.NormalizeCognitiveLevel(slot.CognitiveLevel), slot.QuestionType, slot.IndikatorSoal))
 	}
 	b.WriteString("\nKonfirmasi untuk menyimpan kisi-kisi ini.")
 	return b.String()
