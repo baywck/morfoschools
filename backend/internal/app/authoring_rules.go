@@ -16,21 +16,7 @@ import (
 // forms, AI tools, inline magic actions, and slot executors all converge on
 // the same rule set.
 func validateMerdekaKisiKisiPayload(p slotPayload) map[string]string {
-	errs := blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
-	if p.Kelas != nil {
-		v := strings.TrimSpace(*p.Kelas)
-		if v != "" && tenantdomain.GradeLevelToPhase(v) == "" {
-			errs["kelas"] = "Kelas harus 1-12"
-		}
-	}
-	if p.Semester != nil {
-		switch strings.TrimSpace(*p.Semester) {
-		case "", "1", "2", "ganjil", "genap", "Ganjil", "Genap":
-		default:
-			errs["semester"] = "Semester harus 1/2 atau ganjil/genap"
-		}
-	}
-	return errs
+	return blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
 }
 
 func mergeSlotPayload(current, patch slotPayload) slotPayload {

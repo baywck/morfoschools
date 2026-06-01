@@ -80,7 +80,29 @@ func ValidateMerdekaSlotPayload(p SlotPayload) map[string]string {
 			errs["indikatorSoal"] = "Indikator Soal harus diawali 'Disajikan ...'"
 		}
 	}
+	if p.Kelas != nil {
+		v := strings.TrimSpace(*p.Kelas)
+		if v != "" && !isValidGradeLevel(v) {
+			errs["kelas"] = "Kelas harus 1-12"
+		}
+	}
+	if p.Semester != nil {
+		switch strings.TrimSpace(*p.Semester) {
+		case "", "1", "2", "ganjil", "genap", "Ganjil", "Genap":
+		default:
+			errs["semester"] = "Semester harus 1/2 atau ganjil/genap"
+		}
+	}
 	return errs
+}
+
+func isValidGradeLevel(value string) bool {
+	switch strings.TrimSpace(value) {
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12":
+		return true
+	default:
+		return false
+	}
 }
 
 func QualityWarnings(slots []questions.BlueprintSlotDraft, existing []string) []string {
