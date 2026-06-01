@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantID, examID, instruction string, before slotPayload) (slotPayload, bool) {
@@ -22,7 +24,7 @@ func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantI
 	if err != nil {
 		return slotPayload{}, false
 	}
-	cp := curriculumCPForElement(ctxResp, *before.ElemenCP)
+	cp := blueprint.CPForElement(blueprintCurriculumFromApp(ctxResp), *before.ElemenCP)
 	if strings.TrimSpace(cp) == "" {
 		return slotPayload{}, false
 	}
