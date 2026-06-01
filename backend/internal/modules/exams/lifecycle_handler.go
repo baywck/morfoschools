@@ -23,7 +23,7 @@ func (h *Handler) HandlePublishExam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	auth := h.deps.AuthFromContext(r)
-	if _, ok := h.deps.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
+	if _, ok := h.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
 		return
 	}
 
@@ -132,7 +132,7 @@ func (h *Handler) HandleArchiveExam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	auth := h.deps.AuthFromContext(r)
-	if _, ok := h.deps.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
+	if _, ok := h.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
 		return
 	}
 
@@ -171,7 +171,7 @@ func (h *Handler) HandleHardDeleteExam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	auth := h.deps.AuthFromContext(r)
-	if _, ok := h.deps.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
+	if _, ok := h.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
 		return
 	}
 
@@ -210,7 +210,7 @@ func (h *Handler) HandleRestoreExam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	auth := h.deps.AuthFromContext(r)
-	if _, ok := h.deps.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
+	if _, ok := h.RequireExamWriteAccess(w, r, tenantID, auth, examID); !ok {
 		return
 	}
 

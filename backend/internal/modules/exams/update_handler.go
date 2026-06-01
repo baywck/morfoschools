@@ -148,7 +148,7 @@ func (h *Handler) HandleUpdateExam(w http.ResponseWriter, r *http.Request) {
 			curSubject = *current.SubjectID
 		}
 		if *req.SubjectID != curSubject {
-			if !h.deps.RequireSubjectAccess(w, r, tenantID, auth, *req.SubjectID) {
+			if !h.RequireSubjectAccess(w, r, tenantID, auth, *req.SubjectID) {
 				return
 			}
 		}
