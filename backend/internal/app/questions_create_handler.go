@@ -172,7 +172,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	if req.SortOrder != nil {
 		sortOrder = *req.SortOrder
 	} else {
-		sortOrder = resolveQuestionPosition(
+		sortOrder = examsmodule.ResolveQuestionPosition(
 			r.Context(), a.db,
 			examID,
 			ptrToString(req.SectionID),

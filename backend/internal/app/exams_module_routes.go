@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"net/http"
 
 	questionsdomain "morfoschools/backend/internal/domain/questions"
@@ -26,9 +25,7 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		ValidateSlotForExam:      a.validateSlotForExam,
 		HashContent:              hashContent,
 		NormalizeQuestionContent: questionsdomain.NormalizeQuestionContent,
-		NextSectionPosition: func(ctx context.Context, db examsmodule.Queryer, sectionID string) int {
-			return nextSectionPosition(ctx, a.db, sectionID)
-		},
+		NextSectionPosition:      examsmodule.NextSectionPosition,
 		IsAdminOverrideRole: func(auth examsmodule.AuthContext) bool {
 			return isAdminOverrideRole(&AuthContext{UserID: auth.UserID, Roles: auth.Roles})
 		},
