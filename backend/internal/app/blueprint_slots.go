@@ -281,11 +281,12 @@ func (a *App) handleUpdateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
 		return
 	}
-	current, err := a.loadSlotPayload(r.Context(), "blueprint_template_slots", slotID)
+	currentPayload, err := blueprintsmodule.LoadSlotPayload(r.Context(), a.db, "blueprint_template_slots", slotID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return
 	}
+	current := fromDomainSlotPayload(currentPayload)
 	if errs := a.validateTenantKisiKisiPayload(r.Context(), parent.TenantID, mergeSlotPayload(current, p)); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
@@ -510,11 +511,12 @@ func (a *App) handleUpdateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
 		return
 	}
-	current, err := a.loadSlotPayload(r.Context(), "exam_blueprint_slots", slotID)
+	currentPayload, err := blueprintsmodule.LoadSlotPayload(r.Context(), a.db, "exam_blueprint_slots", slotID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return
 	}
+	current := fromDomainSlotPayload(currentPayload)
 	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, mergeSlotPayload(current, p)); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return

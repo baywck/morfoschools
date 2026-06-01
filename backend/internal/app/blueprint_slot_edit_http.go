@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 func (a *App) registerBlueprintSlotAIRoutes(mux *http.ServeMux) {
@@ -41,11 +43,12 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, map[string]string{"instruction": "Instruksi perubahan wajib diisi"}, r)
 		return
 	}
-	before, err := a.loadSlotPayload(r.Context(), "exam_blueprint_slots", slotID)
+	beforePayload, err := blueprintsmodule.LoadSlotPayload(r.Context(), a.db, "exam_blueprint_slots", slotID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return
 	}
+	before := fromDomainSlotPayload(beforePayload)
 	after, handled := a.buildDeterministicBlueprintSlotRepair(r.Context(), tenantID, examID, req.Instruction, before)
 	if !handled {
 		after, err = a.generateBlueprintSlotEditDraft(r.Context(), tenantID, auth.UserID, slotID, req.Instruction, before)

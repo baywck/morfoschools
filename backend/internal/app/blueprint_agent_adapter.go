@@ -45,11 +45,11 @@ func (s blueprintAgentStoreAdapter) LoadSlotsByPosition(ctx context.Context, ten
 		if err != nil || slotID == "" {
 			continue
 		}
-		payload, err := s.app.loadSlotPayload(ctx, "exam_blueprint_slots", slotID)
+		payload, err := blueprintsmodule.LoadSlotPayload(ctx, s.app.db, "exam_blueprint_slots", slotID)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, slotPayloadSummary(slotID, position, payload))
+		out = append(out, slotPayloadSummary(slotID, position, fromDomainSlotPayload(payload)))
 	}
 	return out, nil
 }

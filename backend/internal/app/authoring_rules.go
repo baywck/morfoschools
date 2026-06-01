@@ -22,14 +22,6 @@ func mergeSlotPayload(current, patch slotPayload) slotPayload {
 	return fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(patch)))
 }
 
-func (a *App) loadSlotPayload(ctx context.Context, table, slotID string) (slotPayload, error) {
-	p, err := blueprintsmodule.LoadSlotPayload(ctx, a.db, table, slotID)
-	if err != nil {
-		return slotPayload{}, err
-	}
-	return fromDomainSlotPayload(p), nil
-}
-
 func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string, p slotPayload) map[string]string {
 	errs := validateMerdekaKisiKisiPayload(p)
 	if p.Kelas != nil {
