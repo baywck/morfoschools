@@ -391,50 +391,6 @@ func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelN
 	return id, nil, err
 }
 
-func (a *App) upsertCPReference(ctx context.Context, levelCode, levelName, subjectCode, subjectName, phase, generalCP, sourceURL string, compiled any, fromSeed bool) (string, map[string]string, error) {
-	levelCode = normalizeCPToken(levelCode)
-	subjectCode = normalizeCPToken(subjectCode)
-	phase = strings.ToLower(strings.TrimSpace(phase))
-	subjectName = strings.TrimSpace(subjectName)
-	generalCP = normalizeCPText(generalCP)
-	fields := map[string]string{}
-	if levelCode == "" {
-		fields["levelCode"] = "Level is required"
-	}
-	if subjectCode == "" {
-		fields["subjectCode"] = "Subject is required"
-	}
-	if subjectName == "" {
-		fields["subjectName"] = "Subject name is required"
-	}
-	if phase == "" {
-		fields["phase"] = "Phase is required"
-	}
-	if generalCP == "" {
-		fields["generalCp"] = "General CP is required"
-	}
-	if len(fields) > 0 {
-		return "", fields, nil
-	}
-	b, _ := json.Marshal(compiled)
-	if compiled == nil {
-		b = []byte(`{}`)
-	}
-	id, err := curriculummodule.UpsertCPReference(ctx, a.db, curriculummodule.UpsertCPReferenceCommand{
-		LevelCode:   levelCode,
-		LevelName:   levelName,
-		SubjectCode: subjectCode,
-		SubjectName: subjectName,
-		Phase:       phase,
-		GeneralCP:   generalCP,
-		SourceName:  cpSourceName,
-		SourceURL:   sourceURL,
-		Compiled:    b,
-		FromSeed:    fromSeed,
-	})
-	return id, nil, err
-}
-
 func (a *App) upsertCPElement(ctx context.Context, refID, name, content string, sortOrder int) (string, error) {
 	name = normalizeCPText(name)
 	content = normalizeCPText(content)
