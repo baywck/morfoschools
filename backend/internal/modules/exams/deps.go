@@ -36,6 +36,11 @@ type Execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
+type DBTX interface {
+	Queryer
+	Execer
+}
+
 type AuthContext struct {
 	UserID string
 	Roles  []string

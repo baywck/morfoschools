@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 type agentCreateExamArgs struct {
@@ -40,14 +42,11 @@ func (a *App) validateAgentCreateExamArgs(ctx context.Context, tenantID string, 
 		}
 	}
 	if args.SubjectID != nil && strings.TrimSpace(*args.SubjectID) != "" {
-		var exists bool
-		_ = a.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM subjects WHERE id=$1 AND tenant_id=$2)`, *args.SubjectID, tenantID).Scan(&exists)
-		if !exists {
+		if !examsmodule.SubjectExists(ctx, a.db, tenantID, *args.SubjectID) {
 			fields["subjectId"] = "Subject not found in this tenant"
 		}
 	} else if strings.TrimSpace(args.SubjectName) != "" {
-		var count int
-		_ = a.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM subjects WHERE tenant_id=$1 AND lower(name)=lower($2)`, tenantID, strings.TrimSpace(args.SubjectName)).Scan(&count)
+		count := examsmodule.CountSubjectsByName(ctx, a.db, tenantID, args.SubjectName)
 		if count == 0 {
 			fields["subjectName"] = "Subject not found in this tenant"
 		}
@@ -102,8 +101,8 @@ func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID strin
 		args.ExamType = "quiz"
 	}
 	if (args.SubjectID == nil || strings.TrimSpace(*args.SubjectID) == "") && strings.TrimSpace(args.SubjectName) != "" {
-		var subjectID string
-		if err := a.db.QueryRowContext(ctx, `SELECT id::text FROM subjects WHERE tenant_id=$1 AND lower(name)=lower($2) LIMIT 1`, tenantID, strings.TrimSpace(args.SubjectName)).Scan(&subjectID); err != nil {
+		subjectID, err := examsmodule.ResolveSubjectIDByName(ctx, a.db, tenantID, args.SubjectName)
+		if err != nil {
 			return agentWorkflowResult{}, err
 		}
 		args.SubjectID = &subjectID
@@ -121,29 +120,27 @@ func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID strin
 		return agentWorkflowResult{}, err
 	}
 	defer tx.Rollback()
-	var examID string
-	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO exams (
-		    tenant_id, title, description, subject_id, grade_level, exam_type,
-		    duration_minutes, max_score, passing_score,
-		    shuffle_questions, shuffle_options, show_result_immediately,
-		    created_by, owner_user_id, status, uses_kisi_kisi
-		) VALUES ($1, $2, NULLIF($3,''), NULLIF($4,'')::uuid, NULLIF($5,''), $6,
-		          $7, $8, $9, $10, $11, $12, $13, $13, 'draft', $14)
-		RETURNING id::text`,
-		tenantID, strings.TrimSpace(args.Title), args.Description, ptrToString(args.SubjectID), ptrToString(args.GradeLevel), args.ExamType,
-		args.DurationMinutes, maxScore, passingScore, args.ShuffleQuestions, args.ShuffleOptions, args.ShowResultImmediately,
-		userID, args.UsesKisiKisi,
-	).Scan(&examID); err != nil {
+	created, err := examsmodule.CreateExamWithDefaultSection(ctx, tx, examsmodule.AgentCreateExamCommand{
+		TenantID:              tenantID,
+		UserID:                userID,
+		Title:                 args.Title,
+		Description:           args.Description,
+		SubjectID:             args.SubjectID,
+		GradeLevel:            args.GradeLevel,
+		ExamType:              args.ExamType,
+		DurationMinutes:       args.DurationMinutes,
+		MaxScore:              maxScore,
+		PassingScore:          passingScore,
+		ShuffleQuestions:      args.ShuffleQuestions,
+		ShuffleOptions:        args.ShuffleOptions,
+		ShowResultImmediately: args.ShowResultImmediately,
+		UsesKisiKisi:          args.UsesKisiKisi,
+	})
+	if err != nil {
 		return agentWorkflowResult{}, err
 	}
-	var sectionID string
-	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO exam_sections (tenant_id, exam_id, title, sort_order)
-		VALUES ($1, $2, 'Section 1', 0)
-		RETURNING id::text`, tenantID, examID).Scan(&sectionID); err != nil {
-		return agentWorkflowResult{}, err
-	}
+	examID := created.ExamID
+	sectionID := created.DefaultSectionID
 	blueprintID := ""
 	if args.UsesKisiKisi {
 		blueprintID, err = a.ensureExamBlueprintContainer(ctx, tx, tenantID, examID, strings.TrimSpace(args.Title))
