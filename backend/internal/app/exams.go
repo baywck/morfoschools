@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	"morfoschools/backend/internal/platform/httpx"
 )
 
@@ -66,15 +67,7 @@ func isAdminOverrideRole(auth *AuthContext) bool {
 	if auth == nil {
 		return false
 	}
-	if auth.IsPlatformAdmin {
-		return true
-	}
-	for _, r := range auth.Roles {
-		if r == "master_admin" || r == "platform_admin" {
-			return true
-		}
-	}
-	return false
+	return collabdomain.IsAdminOverrideRole(auth.IsPlatformAdmin, auth.Roles)
 }
 
 func (a *App) handleListExams(w http.ResponseWriter, r *http.Request) {
