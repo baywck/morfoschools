@@ -167,14 +167,8 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// (unless cleared). Without this check, a malicious caller can move a
 	// question into an unrelated section by guessing UUIDs.
 	if req.SectionID != nil && *req.SectionID != "" {
-		var sectionExamID string
-		if err := a.db.QueryRowContext(r.Context(),
-			`SELECT exam_id FROM exam_sections WHERE id = $1 AND tenant_id = $2`,
-			*req.SectionID, tenantID,
-		).Scan(&sectionExamID); err != nil || sectionExamID != examID {
-			writeValidationError(w, map[string]string{
-				"sectionId": "Section does not belong to this exam",
-			}, r)
+		if errs := a.validateSectionForExam(r.Context(), tenantID, examID, *req.SectionID); len(errs) > 0 {
+			writeValidationError(w, errs, r)
 			return
 		}
 	}
@@ -243,21 +237,11 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// in this exam has the same content_hash.
 	if req.Content != nil {
 		newHash := hashContent(*req.Content)
-		if newHash != "" {
-			var dupExists bool
-			_ = a.db.QueryRowContext(r.Context(),
-				`SELECT EXISTS(
-				    SELECT 1 FROM exam_questions
-				     WHERE exam_id = $1 AND tenant_id = $2 AND content_hash = $3 AND id <> $4
-				)`,
-				examID, tenantID, newHash, qid,
-			).Scan(&dupExists)
-			if dupExists {
-				writeValidationError(w, map[string]string{
-					"content": "Another question with the same text already exists in this exam",
-				}, r)
-				return
-			}
+		if a.questionContentDuplicateExists(r.Context(), tenantID, examID, newHash, qid) {
+			writeValidationError(w, map[string]string{
+				"content": "Another question with the same text already exists in this exam",
+			}, r)
+			return
 		}
 	}
 

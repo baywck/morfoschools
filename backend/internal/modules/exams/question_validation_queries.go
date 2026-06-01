@@ -83,3 +83,29 @@ func ValidateSlotForExam(ctx context.Context, db Queryer, tenantID, examID, slot
 	}
 	return errs
 }
+
+func ValidateSectionForExam(ctx context.Context, db Queryer, tenantID, examID, sectionID string) map[string]string {
+	var sectionExamID string
+	if err := db.QueryRowContext(ctx,
+		`SELECT exam_id FROM exam_sections WHERE id = $1 AND tenant_id = $2`,
+		sectionID, tenantID,
+	).Scan(&sectionExamID); err != nil || sectionExamID != examID {
+		return map[string]string{"sectionId": "Section does not belong to this exam"}
+	}
+	return nil
+}
+
+func QuestionContentDuplicateExists(ctx context.Context, db Queryer, tenantID, examID, contentHash, excludeQuestionID string) bool {
+	if contentHash == "" {
+		return false
+	}
+	var dupExists bool
+	_ = db.QueryRowContext(ctx,
+		`SELECT EXISTS(
+		    SELECT 1 FROM exam_questions
+		     WHERE exam_id = $1 AND tenant_id = $2 AND content_hash = $3 AND id <> $4
+		)`,
+		examID, tenantID, contentHash, excludeQuestionID,
+	).Scan(&dupExists)
+	return dupExists
+}

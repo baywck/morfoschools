@@ -404,6 +404,15 @@ func slotPayloadHasMeta(p slotPayload) bool {
 // validateStimulusForExam ensures the stimulus exists in the tenant
 // and is reachable from this exam (lifecycle=shared OR exam_scoped
 // belonging to this exam). Returns a fields map (empty when valid).
+
+func (a *App) validateSectionForExam(ctx context.Context, tenantID, examID, sectionID string) map[string]string {
+	return examsmodule.ValidateSectionForExam(ctx, a.db, tenantID, examID, sectionID)
+}
+
+func (a *App) questionContentDuplicateExists(ctx context.Context, tenantID, examID, contentHash, excludeQuestionID string) bool {
+	return examsmodule.QuestionContentDuplicateExists(ctx, a.db, tenantID, examID, contentHash, excludeQuestionID)
+}
+
 func (a *App) validateStimulusForExam(ctx context.Context, tenantID, examID, stimulusID string) map[string]string {
 	return examsmodule.ValidateStimulusForExam(ctx, a.db, tenantID, examID, stimulusID)
 }
