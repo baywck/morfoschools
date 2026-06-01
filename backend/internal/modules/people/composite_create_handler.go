@@ -1,4 +1,4 @@
-package app
+package people
 
 import (
 	"net/http"
@@ -8,15 +8,15 @@ import (
 // Composite create endpoints — create user + profile + assignments in one request
 
 // POST /api/v1/teachers/create-full
-func (a *App) handleCreateTeacherFull(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "users:write") {
+func (h *Handler) HandleCreateTeacherFull(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "users:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
@@ -29,7 +29,7 @@ func (a *App) handleCreateTeacherFull(w http.ResponseWriter, r *http.Request) {
 		SubjectIDs     []string `json:"subjectIds"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
@@ -49,48 +49,48 @@ func (a *App) handleCreateTeacherFull(w http.ResponseWriter, r *http.Request) {
 		fields["password"] = "Password must be at least 6 characters"
 	}
 	if len(fields) > 0 {
-		writeValidationError(w, fields, r)
+		h.deps.WriteValidation(w, fields, r)
 		return
 	}
 
 	// Check email uniqueness
 	var exists bool
-	_ = a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, req.Email).Scan(&exists)
+	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, req.Email).Scan(&exists)
 	if exists {
-		writeValidationError(w, map[string]string{"email": "Email already in use"}, r)
+		h.deps.WriteValidation(w, map[string]string{"email": "Email already in use"}, r)
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
+	tx, err := h.deps.DB.BeginTx(r.Context(), nil)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create teacher", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create teacher", r)
 		return
 	}
 	defer tx.Rollback()
 
 	// Create user
-	hash := hashPassword(req.Password)
+	hash := h.deps.HashPassword(req.Password)
 	var userID string
 	err = tx.QueryRowContext(r.Context(),
 		`INSERT INTO users (email, display_name, status) VALUES ($1, $2, 'active') RETURNING id`,
 		req.Email, req.DisplayName,
 	).Scan(&userID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create user", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create user", r)
 		return
 	}
 
 	// Password
 	_, err = tx.ExecContext(r.Context(), `INSERT INTO password_credentials (user_id, password_hash) VALUES ($1, $2)`, userID, hash)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not set password", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not set password", r)
 		return
 	}
 
 	// Tenant membership
 	_, err = tx.ExecContext(r.Context(), `INSERT INTO tenant_memberships (tenant_id, user_id, status, is_primary) VALUES ($1, $2, 'active', true)`, tenantID, userID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create membership", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create membership", r)
 		return
 	}
 
@@ -107,18 +107,18 @@ func (a *App) handleCreateTeacherFull(w http.ResponseWriter, r *http.Request) {
 		tenantID, userID, strings.TrimSpace(req.EmployeeID), strings.TrimSpace(req.Specialization),
 	).Scan(&teacherID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create teacher profile", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create teacher profile", r)
 		return
 	}
 
 	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not complete creation", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not complete creation", r)
 		return
 	}
 
 	// Assign subjects (outside transaction, non-critical)
 	for _, subjectID := range req.SubjectIDs {
-		_, _ = a.db.ExecContext(r.Context(),
+		_, _ = h.deps.DB.ExecContext(r.Context(),
 			`INSERT INTO teacher_subjects (tenant_id, teacher_id, subject_id, status)
 			 VALUES ($1, $2, $3, 'active')
 			 ON CONFLICT (tenant_id, teacher_id, subject_id) DO UPDATE SET status = 'active'`,
@@ -126,10 +126,10 @@ func (a *App) handleCreateTeacherFull(w http.ResponseWriter, r *http.Request) {
 		)
 	}
 
-	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID, "teachers.create_full", "teacher", teacherID, r)
+	auth := h.deps.AuthFromContext(r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "teachers.create_full", "teacher", teacherID)
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{
 		"id":          teacherID,
 		"userId":      userID,
 		"email":       req.Email,
@@ -139,15 +139,15 @@ func (a *App) handleCreateTeacherFull(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/v1/students/create-full
-func (a *App) handleCreateStudentFull(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "users:write") {
+func (h *Handler) HandleCreateStudentFull(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "users:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
@@ -160,7 +160,7 @@ func (a *App) handleCreateStudentFull(w http.ResponseWriter, r *http.Request) {
 		ClassSectionID  *string `json:"classSectionId"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
@@ -180,32 +180,32 @@ func (a *App) handleCreateStudentFull(w http.ResponseWriter, r *http.Request) {
 		fields["password"] = "Password must be at least 6 characters"
 	}
 	if len(fields) > 0 {
-		writeValidationError(w, fields, r)
+		h.deps.WriteValidation(w, fields, r)
 		return
 	}
 
 	var exists bool
-	_ = a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, req.Email).Scan(&exists)
+	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, req.Email).Scan(&exists)
 	if exists {
-		writeValidationError(w, map[string]string{"email": "Email already in use"}, r)
+		h.deps.WriteValidation(w, map[string]string{"email": "Email already in use"}, r)
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
+	tx, err := h.deps.DB.BeginTx(r.Context(), nil)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create student", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create student", r)
 		return
 	}
 	defer tx.Rollback()
 
-	hash := hashPassword(req.Password)
+	hash := h.deps.HashPassword(req.Password)
 	var userID string
 	err = tx.QueryRowContext(r.Context(),
 		`INSERT INTO users (email, display_name, status) VALUES ($1, $2, 'active') RETURNING id`,
 		req.Email, req.DisplayName,
 	).Scan(&userID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create user", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create user", r)
 		return
 	}
 
@@ -222,19 +222,19 @@ func (a *App) handleCreateStudentFull(w http.ResponseWriter, r *http.Request) {
 		tenantID, userID, strings.TrimSpace(req.StudentIDNumber), strings.TrimSpace(req.GradeLevel), ptrToString(req.ClassSectionID),
 	).Scan(&studentID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create student profile", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create student profile", r)
 		return
 	}
 
 	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not complete creation", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not complete creation", r)
 		return
 	}
 
-	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID, "students.create_full", "student", studentID, r)
+	auth := h.deps.AuthFromContext(r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "students.create_full", "student", studentID)
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{
 		"id":          studentID,
 		"userId":      userID,
 		"email":       req.Email,
@@ -244,15 +244,15 @@ func (a *App) handleCreateStudentFull(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/v1/staff/create-full
-func (a *App) handleCreateStaffFull(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "users:write") {
+func (h *Handler) HandleCreateStaffFull(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "users:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
@@ -265,7 +265,7 @@ func (a *App) handleCreateStaffFull(w http.ResponseWriter, r *http.Request) {
 		Position    string `json:"position"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
@@ -285,32 +285,32 @@ func (a *App) handleCreateStaffFull(w http.ResponseWriter, r *http.Request) {
 		fields["password"] = "Password must be at least 6 characters"
 	}
 	if len(fields) > 0 {
-		writeValidationError(w, fields, r)
+		h.deps.WriteValidation(w, fields, r)
 		return
 	}
 
 	var exists bool
-	_ = a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, req.Email).Scan(&exists)
+	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, req.Email).Scan(&exists)
 	if exists {
-		writeValidationError(w, map[string]string{"email": "Email already in use"}, r)
+		h.deps.WriteValidation(w, map[string]string{"email": "Email already in use"}, r)
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
+	tx, err := h.deps.DB.BeginTx(r.Context(), nil)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create staff", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create staff", r)
 		return
 	}
 	defer tx.Rollback()
 
-	hash := hashPassword(req.Password)
+	hash := h.deps.HashPassword(req.Password)
 	var userID string
 	err = tx.QueryRowContext(r.Context(),
 		`INSERT INTO users (email, display_name, status) VALUES ($1, $2, 'active') RETURNING id`,
 		req.Email, req.DisplayName,
 	).Scan(&userID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create user", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create user", r)
 		return
 	}
 
@@ -327,23 +327,30 @@ func (a *App) handleCreateStaffFull(w http.ResponseWriter, r *http.Request) {
 		tenantID, userID, strings.TrimSpace(req.EmployeeID), strings.TrimSpace(req.Department), strings.TrimSpace(req.Position),
 	).Scan(&staffID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create staff profile", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create staff profile", r)
 		return
 	}
 
 	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not complete creation", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not complete creation", r)
 		return
 	}
 
-	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID, "staff.create_full", "staff", staffID, r)
+	auth := h.deps.AuthFromContext(r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "staff.create_full", "staff", staffID)
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{
 		"id":          staffID,
 		"userId":      userID,
 		"email":       req.Email,
 		"displayName": req.DisplayName,
 		"status":      "active",
 	})
+}
+
+func ptrToString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
