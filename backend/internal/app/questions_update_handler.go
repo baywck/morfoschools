@@ -49,7 +49,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	qid := r.PathValue("questionId")
 
 	auth := AuthFromContext(r.Context())
-	examID, ok := a.requireQuestionWriteAccess(w, r, tenantID, auth, qid)
+	examID, ok := examsmodule.NewHandler(a.examModuleDeps()).RequireQuestionWriteAccess(w, r, tenantID, toExamsAuth(auth), qid)
 	if !ok {
 		return
 	}

@@ -8,8 +8,7 @@ import "net/http"
 //   exams:read   for list/get
 //   exams:write  for create/update/archive/publish
 // Teachers may only author exams whose subject is in their teacher_subjects.
-// Admins are unrestricted within their tenant. Enforcement lives in
-// requireExamSubjectAccess.
+// Admins are unrestricted within their tenant. Enforcement lives in the exams module.
 
 func (a *App) registerExamRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/exams", a.handleListExams)
