@@ -19,6 +19,14 @@ const (
 	ActionDelete = collabdomain.ActionDelete
 )
 
+type QuestionOption struct {
+	ID           string   `json:"id"`
+	Content      string   `json:"content"`
+	IsCorrect    bool     `json:"isCorrect"`
+	SortOrder    int      `json:"sortOrder"`
+	PointsWeight *float64 `json:"pointsWeight,omitempty"`
+}
+
 type Queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
