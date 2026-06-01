@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 
 	examsmodule "morfoschools/backend/internal/modules/exams"
@@ -18,6 +19,11 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		},
 		ValidateGradeLevel: func(r *http.Request, tenantID string, gradeLevel string) map[string]string {
 			return a.validateTenantGradeLevel(r.Context(), tenantID, gradeLevel)
+		},
+		ValidateGroupForExam:    a.validateGroupForExam,
+		ValidateStimulusForExam: a.validateStimulusForExam,
+		NextSectionPosition: func(ctx context.Context, db examsmodule.Queryer, sectionID string) int {
+			return nextSectionPosition(ctx, a.db, sectionID)
 		},
 		IsAdminOverrideRole: func(auth examsmodule.AuthContext) bool {
 			return isAdminOverrideRole(&AuthContext{UserID: auth.UserID, Roles: auth.Roles})
