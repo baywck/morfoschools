@@ -4,8 +4,23 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"strconv"
+
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
+
+func hashContentValue(content *string) string {
+	if content == nil {
+		return ""
+	}
+	return hashContent(*content)
+}
+
+func normalizeQuestionContentValue(content *string) string {
+	if content == nil {
+		return ""
+	}
+	return normalizeQuestionContent(*content)
+}
 
 func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "exams:write") {
@@ -256,88 +271,26 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Build the partial UPDATE.
-	parts := []string{"updated_at = now()"}
-	args := []any{}
-	idx := 1
-	add := func(col string, val any) {
-		parts = append(parts, col+" = $"+strconv.Itoa(idx))
-		args = append(args, val)
-		idx++
-	}
-
-	if req.SectionID != nil {
-		if *req.SectionID == "" {
-			parts = append(parts, "section_id = NULL")
-		} else {
-			add("section_id", *req.SectionID)
-		}
-	}
-	if req.Content != nil {
-		add("content", *req.Content)
-		add("content_hash", hashContent(*req.Content))
-		add("content_normalized", normalizeQuestionContent(*req.Content))
-	}
-	if req.Explanation != nil {
-		if *req.Explanation == "" {
-			parts = append(parts, "explanation = NULL")
-		} else {
-			add("explanation", *req.Explanation)
-		}
-	}
-	if req.CorrectAnswer != nil {
-		if *req.CorrectAnswer == "" {
-			parts = append(parts, "correct_answer = NULL")
-		} else {
-			add("correct_answer", *req.CorrectAnswer)
-		}
-	}
-	if req.Rubric != nil {
-		if len(*req.Rubric) == 0 || string(*req.Rubric) == "null" {
-			parts = append(parts, "rubric = NULL")
-		} else {
-			add("rubric", string(*req.Rubric))
-		}
-	}
-	if req.Points != nil {
-		add("points", *req.Points)
-	}
-	if req.SortOrder != nil {
-		add("sort_order", *req.SortOrder)
-	}
-	if req.ScoringMode != nil {
-		add("scoring_mode", *req.ScoringMode)
-	}
-	if req.WrongPenaltyPct != nil {
-		add("wrong_penalty_pct", *req.WrongPenaltyPct)
-	}
-	if req.ShuffleOpts != nil {
-		add("shuffle_options_override", *req.ShuffleOpts)
-	}
-	if req.QuestionType != nil && *req.QuestionType != "" && effectiveType != curType {
-		add("question_type", effectiveType)
-	}
-	if req.BlueprintSlotID != nil {
-		if *req.BlueprintSlotID == "" {
-			parts = append(parts, "blueprint_slot_id = NULL")
-		} else {
-			add("blueprint_slot_id", *req.BlueprintSlotID)
-		}
-	}
-	if req.StimulusID != nil {
-		if *req.StimulusID == "" {
-			parts = append(parts, "stimulus_id = NULL")
-		} else {
-			add("stimulus_id", *req.StimulusID)
-		}
-	}
-	if req.GroupID != nil {
-		if *req.GroupID == "" {
-			parts = append(parts, "group_id = NULL")
-		} else {
-			add("group_id", *req.GroupID)
-		}
-	}
+	q, args := examsmodule.BuildQuestionUpdateSQL(qid, tenantID, examsmodule.QuestionUpdatePatch{
+		SectionID:       req.SectionID,
+		GroupID:         req.GroupID,
+		StimulusID:      req.StimulusID,
+		QuestionType:    req.QuestionType,
+		EffectiveType:   effectiveType,
+		CurrentType:     curType,
+		Content:         req.Content,
+		ContentHash:     hashContentValue(req.Content),
+		ContentNorm:     normalizeQuestionContentValue(req.Content),
+		Explanation:     req.Explanation,
+		CorrectAnswer:   req.CorrectAnswer,
+		Rubric:          req.Rubric,
+		Points:          req.Points,
+		SortOrder:       req.SortOrder,
+		ScoringMode:     req.ScoringMode,
+		WrongPenaltyPct: req.WrongPenaltyPct,
+		ShuffleOpts:     req.ShuffleOpts,
+		BlueprintSlotID: req.BlueprintSlotID,
+	})
 
 	if len(args) == 0 && req.Options == nil && req.SectionID == nil && req.BlueprintSlotID == nil && req.StimulusID == nil && req.GroupID == nil &&
 		req.CPElementID == nil && req.CapaianPembelajaran == nil && req.ElemenCP == nil && req.TujuanPembelajaran == nil &&
@@ -367,11 +320,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if len(args) > 0 || req.SectionID != nil || req.BlueprintSlotID != nil || req.StimulusID != nil || req.GroupID != nil {
-		q := "UPDATE exam_questions SET " + joinComma(parts) +
-			" WHERE id = $" + strconv.Itoa(idx) +
-			" AND tenant_id = $" + strconv.Itoa(idx+1)
-		args = append(args, qid, tenantID)
+	if q != "" {
 		if _, err := tx.ExecContext(r.Context(), q, args...); err != nil {
 			a.logger.Error("update question failed", "error", err)
 			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update question", r)
