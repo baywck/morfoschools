@@ -15,6 +15,10 @@ type AuthContext struct{ UserID string }
 
 type EducationProfile = tenantdomain.EducationProfile
 
+type Queryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 type Deps struct {
 	DB                     *sql.DB
 	Logger                 *slog.Logger
@@ -39,21 +43,33 @@ func readJSON(r *http.Request, v any) error {
 	return dec.Decode(v)
 }
 
-func normalizeTenantEducationProfile(schoolType string, phases []string, includeVocational *bool) (EducationProfile, map[string]string) {
+func NormalizeTenantEducationProfile(schoolType string, phases []string, includeVocational *bool) (EducationProfile, map[string]string) {
 	return tenantdomain.NormalizeEducationProfile(schoolType, phases, includeVocational)
 }
 
-func parseDBTextArray(value string) []string {
+func ParseDBTextArray(value string) []string {
 	return tenantdomain.ParseDBTextArray(value)
 }
 
-func (h *Handler) loadTenantEducationProfile(ctx context.Context, tenantID string) (EducationProfile, error) {
+func LoadTenantEducationProfile(ctx context.Context, db Queryer, tenantID string) (EducationProfile, error) {
 	var p EducationProfile
 	var phases string
-	err := h.deps.DB.QueryRowContext(ctx, `SELECT school_type, array_to_string(enabled_phases, ','), include_vocational_subjects FROM tenants WHERE id = $1`, tenantID).Scan(&p.SchoolType, &phases, &p.IncludeVocationalSubjects)
+	err := db.QueryRowContext(ctx, `SELECT school_type, array_to_string(enabled_phases, ','), include_vocational_subjects FROM tenants WHERE id = $1`, tenantID).Scan(&p.SchoolType, &phases, &p.IncludeVocationalSubjects)
 	if err != nil {
 		return EducationProfile{}, err
 	}
 	p.EnabledPhases = tenantdomain.ParseDBTextArray(phases)
 	return p, nil
+}
+
+func normalizeTenantEducationProfile(schoolType string, phases []string, includeVocational *bool) (EducationProfile, map[string]string) {
+	return NormalizeTenantEducationProfile(schoolType, phases, includeVocational)
+}
+
+func parseDBTextArray(value string) []string {
+	return ParseDBTextArray(value)
+}
+
+func (h *Handler) loadTenantEducationProfile(ctx context.Context, tenantID string) (EducationProfile, error) {
+	return LoadTenantEducationProfile(ctx, h.deps.DB, tenantID)
 }

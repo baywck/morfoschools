@@ -2,10 +2,10 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 
 	tenantdomain "morfoschools/backend/internal/domain/tenancy"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 type tenantEducationProfile = tenantdomain.EducationProfile
@@ -19,7 +19,7 @@ func normalizeTenantEducationProfile(schoolType string, phases []string, include
 }
 
 func parseDBTextArray(value string) []string {
-	return tenantdomain.ParseDBTextArray(value)
+	return tenancymodule.ParseDBTextArray(value)
 }
 
 func gradeLevelToPhase(gradeLevel string) string {
@@ -73,15 +73,5 @@ func (a *App) validateTenantGradeLevel(ctx context.Context, tenantID, gradeLevel
 }
 
 func (a *App) loadTenantEducationProfile(ctx context.Context, tenantID string) (tenantEducationProfile, error) {
-	var p tenantEducationProfile
-	var phases string
-	err := a.db.QueryRowContext(ctx, `SELECT school_type, array_to_string(enabled_phases, ','), include_vocational_subjects FROM tenants WHERE id = $1`, tenantID).Scan(&p.SchoolType, &phases, &p.IncludeVocationalSubjects)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return tenantEducationProfile{}, err
-		}
-		return tenantEducationProfile{}, err
-	}
-	p.EnabledPhases = tenantdomain.ParseDBTextArray(phases)
-	return p, nil
+	return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
 }
