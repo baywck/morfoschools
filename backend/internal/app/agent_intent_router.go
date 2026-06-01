@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 type agentIntentResponse struct {
@@ -32,7 +34,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
 		return true
 	}
-	if isBlueprintPageRequest(req) && (classifyShortReply(lower) == "affirm" || isBlueprintDraftSaveRequest(lower)) {
+	if isBlueprintPageRequest(req) && (classifyShortReply(lower) == "affirm" || blueprint.IsDraftSaveRequest(lower)) {
 		return false
 	}
 	auth := AuthFromContext(r.Context())
@@ -43,7 +45,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	classification, classErr := a.classifyAgentTurn(r.Context(), tenantID, userID, roles, sessionID, req)
 	if classErr != nil {
 		a.logger.Error("agent turn classification failed", "error", classErr)
-		if isBlueprintPageRequest(req) && isExplicitBlueprintProposalFallbackCommand(lower) {
+		if isBlueprintPageRequest(req) && blueprint.IsExplicitProposalFallbackCommand(lower) {
 			return false
 		}
 		if !isAgentExamMutationCandidate(lower) {
