@@ -72,10 +72,6 @@ func validateSlot(p slotPayload, isCreate bool) map[string]string {
 	return validateMerdekaKisiKisiPayload(p)
 }
 
-func buildSlotUpdateSQL(table, slotID string, p slotPayload) (string, []any) {
-	return blueprintsdomain.BuildSlotUpdateSQL(table, slotID, toDomainSlotPayload(p))
-}
-
 func toDomainSlotPayload(p slotPayload) blueprintsdomain.SlotPayload {
 	return blueprintsdomain.SlotPayload{
 		Position: p.Position, CompetencyID: p.CompetencyID, CompetencyCode: p.CompetencyCode,

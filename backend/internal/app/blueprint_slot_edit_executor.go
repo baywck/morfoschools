@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+
+	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 )
 
 func (a *App) executeAgentEditBlueprintSlot(ctx context.Context, tenantID, userID string, raw json.RawMessage) (agentWorkflowResult, error) {
@@ -36,7 +38,7 @@ func (a *App) executeAgentEditBlueprintSlot(ctx context.Context, tenantID, userI
 		a.logger.Error("executeAgentEditBlueprintSlot rejected payload", "slotID", args.SlotID, "errors", errs, "after", args.After)
 		return agentWorkflowResult{}, fmt.Errorf("invalid kisi-kisi update")
 	}
-	q, qArgs := buildSlotUpdateSQL("exam_blueprint_slots", args.SlotID, args.After)
+	q, qArgs := blueprintsdomain.BuildSlotUpdateSQL("exam_blueprint_slots", args.SlotID, toDomainSlotPayload(args.After))
 	if q == "" {
 		return agentWorkflowResult{}, fmt.Errorf("no changes")
 	}
