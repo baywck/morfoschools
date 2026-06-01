@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 type examCurriculumContextResponse struct {
@@ -48,18 +50,15 @@ func (a *App) handleGetExamCurriculumContext(w http.ResponseWriter, r *http.Requ
 }
 
 func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID string) (examCurriculumContextResponse, error) {
-	var subjectID sql.NullString
-	var subjectName, subjectCode, gradeLevel string
-	var usesKisiKisi bool
-	err := a.db.QueryRowContext(ctx, `
-		SELECT e.subject_id::text, COALESCE(s.name,''), COALESCE(s.code,''), COALESCE(e.grade_level,''), e.uses_kisi_kisi
-		FROM exams e
-		LEFT JOIN subjects s ON s.id = e.subject_id
-		WHERE e.id = $1 AND e.tenant_id = $2`, examID, tenantID,
-	).Scan(&subjectID, &subjectName, &subjectCode, &gradeLevel, &usesKisiKisi)
+	info, err := examsmodule.LoadCurriculumContextExamInfo(ctx, a.db, tenantID, examID)
 	if err != nil {
 		return examCurriculumContextResponse{}, err
 	}
+	subjectID := info.SubjectID
+	subjectName := info.SubjectName
+	subjectCode := info.SubjectCode
+	gradeLevel := info.GradeLevel
+	usesKisiKisi := info.UsesKisiKisi
 	resp := examCurriculumContextResponse{
 		Status:      "not_applicable",
 		Source:      "none",
