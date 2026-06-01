@@ -194,18 +194,11 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	contentHash := hashContent(req.Content)
 
 	// Block duplicate question content within the same exam (committed rows).
-	if contentHash != "" {
-		var dupExists bool
-		_ = a.db.QueryRowContext(r.Context(),
-			`SELECT EXISTS(SELECT 1 FROM exam_questions WHERE exam_id = $1 AND content_hash = $2)`,
-			examID, contentHash,
-		).Scan(&dupExists)
-		if dupExists {
-			writeValidationError(w, map[string]string{
-				"content": "A question with the same text already exists in this exam",
-			}, r)
-			return
-		}
+	if examsmodule.QuestionContentExists(r.Context(), a.db, examID, contentHash) {
+		writeValidationError(w, map[string]string{
+			"content": "A question with the same text already exists in this exam",
+		}, r)
+		return
 	}
 
 	tx, err := a.db.BeginTx(r.Context(), nil)
@@ -252,25 +245,13 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		slotIDForInsert = newSlotID
 	}
 
-	var id string
-	err = tx.QueryRowContext(r.Context(), `
-		INSERT INTO exam_questions (
-		    tenant_id, exam_id, section_id, question_type, content, explanation,
-		    correct_answer, rubric, points, sort_order, scoring_mode,
-		    wrong_penalty_pct, shuffle_options_override, content_hash, content_normalized, created_by,
-		    blueprint_slot_id, stimulus_id, group_id
-		) VALUES (
-		    $1, $2, NULLIF($3,'')::uuid, $4, $5, NULLIF($6,''),
-		    NULLIF($7,''), NULLIF($8,'')::jsonb, $9, $10, $11,
-		    $12, $13, NULLIF($14,''), NULLIF($15,''), $16,
-		    NULLIF($17,'')::uuid, NULLIF($18,'')::uuid, NULLIF($19,'')::uuid
-		) RETURNING id`,
-		tenantID, examID, ptrToString(req.SectionID), req.QuestionType, req.Content, req.Explanation,
-		req.CorrectAnswer, string(req.Rubric), points, sortOrder, scoringMode,
-		req.WrongPenaltyPct, req.ShuffleOpts, contentHash, normalizeQuestionContent(req.Content), auth.UserID,
-		slotIDForInsert,
-		ptrToString(req.StimulusID), ptrToString(req.GroupID),
-	).Scan(&id)
+	id, err := examsmodule.InsertQuestion(r.Context(), tx, examsmodule.CreateQuestionRow{
+		TenantID: tenantID, ExamID: examID, SectionID: ptrToString(req.SectionID), QuestionType: req.QuestionType,
+		Content: req.Content, Explanation: req.Explanation, CorrectAnswer: req.CorrectAnswer, Rubric: string(req.Rubric),
+		Points: points, SortOrder: sortOrder, ScoringMode: scoringMode, WrongPenaltyPct: req.WrongPenaltyPct,
+		ShuffleOpts: req.ShuffleOpts, ContentHash: contentHash, ContentNorm: normalizeQuestionContent(req.Content),
+		CreatedBy: auth.UserID, BlueprintSlotID: slotIDForInsert, StimulusID: ptrToString(req.StimulusID), GroupID: ptrToString(req.GroupID),
+	})
 	if err != nil {
 		a.logger.Error("create question failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create question", r)
@@ -280,11 +261,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	// If forceLink was used on an existing slot, clear any other question
 	// previously linked to it so the partial unique index stays satisfied.
 	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
-		if _, err := tx.ExecContext(r.Context(),
-			`UPDATE exam_questions SET blueprint_slot_id = NULL
-			  WHERE blueprint_slot_id = $1 AND id <> $2`,
-			*req.BlueprintSlotID, id,
-		); err != nil {
+		if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, id); err != nil {
 			writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not relink slot", r)
 			return
 		}
@@ -309,12 +286,9 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 			Difficulty:          req.Difficulty,
 		}
 		if slotPayloadHasMeta(inlinePatch) {
-			q, args := buildSlotUpdateSQL("exam_blueprint_slots", *req.BlueprintSlotID, inlinePatch)
-			if q != "" {
-				if _, err := tx.ExecContext(r.Context(), q, args...); err != nil {
-					writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not patch slot metadata", r)
-					return
-				}
+			if _, err := a.updateExamBlueprintSlot(r.Context(), tx, *req.BlueprintSlotID, inlinePatch); err != nil {
+				writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not patch slot metadata", r)
+				return
 			}
 		}
 	}
@@ -322,22 +296,10 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	// Insert options in the same transaction so a failure rolls back the
 	// question too. The trigger fn_exam_question_recount_correct will fire
 	// per-row and update correct_count automatically.
-	for i, opt := range req.Options {
-		order := opt.SortOrder
-		if order == 0 {
-			order = i
-		}
-		_, err := tx.ExecContext(r.Context(), `
-			INSERT INTO exam_question_options
-			    (tenant_id, question_id, content, is_correct, sort_order, points_weight)
-			VALUES ($1, $2, $3, $4, $5, $6)`,
-			tenantID, id, opt.Content, opt.IsCorrect, order, opt.PointsWeight,
-		)
-		if err != nil {
-			a.logger.Error("create option failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create option", r)
-			return
-		}
+	if err := examsmodule.InsertQuestionOptions(r.Context(), tx, tenantID, id, toOptionReplacements(req.Options)); err != nil {
+		a.logger.Error("create option failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create option", r)
+		return
 	}
 
 	if err := tx.Commit(); err != nil {
