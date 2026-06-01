@@ -1,6 +1,7 @@
 package exams
 
 import (
+	"context"
 	"database/sql"
 	"log/slog"
 	"net/http"
@@ -17,6 +18,11 @@ const (
 	ActionWrite  = collabdomain.ActionWrite
 	ActionDelete = collabdomain.ActionDelete
 )
+
+type Queryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
 
 type AuthContext struct {
 	UserID string
