@@ -107,3 +107,22 @@ func UpdateExamBlueprintSlot(ctx context.Context, tx Execer, slotID string, p bl
 	}
 	return true, nil
 }
+
+func NextSlotPosition(ctx context.Context, db Queryer, table, parentCol, parentID string) int {
+	var pos int
+	_ = db.QueryRowContext(ctx,
+		"SELECT COALESCE(MAX(position), -1) + 1 FROM "+table+" WHERE "+parentCol+" = $1",
+		parentID,
+	).Scan(&pos)
+	return pos
+}
+
+func RecomputeBlueprintTotals(ctx context.Context, db Execer, parentTable, slotsTable, parentCol, parentID string) error {
+	_, err := db.ExecContext(ctx, `
+		UPDATE `+parentTable+` SET
+		    total_slots = (SELECT COUNT(*) FROM `+slotsTable+` WHERE `+parentCol+` = $1),
+		    total_points = (SELECT COALESCE(SUM(points), 0) FROM `+slotsTable+` WHERE `+parentCol+` = $1),
+		    updated_at = now()
+		 WHERE id = $1`, parentID)
+	return err
+}

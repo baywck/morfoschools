@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 // Blueprint slots — the structural definition of an assessment unit.
@@ -122,24 +123,14 @@ func toDomainSlotPayload(p slotPayload) blueprintsdomain.SlotPayload {
 
 // nextSlotPosition returns max(position)+1 for the parent.
 func (a *App) nextSlotPosition(r *http.Request, table, parentCol, parentID string) int {
-	var pos int
-	_ = a.db.QueryRowContext(r.Context(),
-		"SELECT COALESCE(MAX(position), -1) + 1 FROM "+table+" WHERE "+parentCol+" = $1",
-		parentID,
-	).Scan(&pos)
-	return pos
+	return blueprintsmodule.NextSlotPosition(r.Context(), a.db, table, parentCol, parentID)
 }
 
 // recomputeBlueprintTotals refreshes total_slots and total_points
 // after slot insert/update/delete. Called by both template and exam
 // blueprint slot handlers.
 func (a *App) recomputeBlueprintTotals(r *http.Request, parentTable, slotsTable, parentCol, parentID string) {
-	_, _ = a.db.ExecContext(r.Context(), `
-		UPDATE `+parentTable+` SET
-		    total_slots = (SELECT COUNT(*) FROM `+slotsTable+` WHERE `+parentCol+` = $1),
-		    total_points = (SELECT COALESCE(SUM(points), 0) FROM `+slotsTable+` WHERE `+parentCol+` = $1),
-		    updated_at = now()
-		 WHERE id = $1`, parentID)
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, parentTable, slotsTable, parentCol, parentID)
 }
 
 // =========================================================================
