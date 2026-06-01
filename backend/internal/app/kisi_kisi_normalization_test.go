@@ -1,9 +1,13 @@
 package app
 
-import "testing"
+import (
+	"testing"
+
+	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
+)
 
 func TestNormalizeKisiKisiFieldsStripsKDLabelFromMateri(t *testing.T) {
-	_, desc, materi, indikator := normalizeKisiKisiFields(
+	_, desc, materi, indikator := blueprintdomain.NormalizeKisiKisiFields(
 		"3.7",
 		"Memahami dan menerapkan konsep KD 3.2 Sistem dan Dinamika Demokrasi Pancasila sesuai kompetensi yang diukur.",
 		"KD 3.2 Sistem dan Dinamika Demokrasi Pancasila",
@@ -22,7 +26,7 @@ func TestNormalizeKisiKisiFieldsStripsKDLabelFromMateri(t *testing.T) {
 }
 
 func TestNormalizeKisiKisiFieldsKeepsDistinctDescription(t *testing.T) {
-	_, desc, materi, _ := normalizeKisiKisiFields(
+	_, desc, materi, _ := blueprintdomain.NormalizeKisiKisiFields(
 		"3.6",
 		"Menganalisis upaya preventif pelanggaran HAM di lingkungan sekolah",
 		"Harmonisasi Hak dan Kewajiban Asasi Manusia",

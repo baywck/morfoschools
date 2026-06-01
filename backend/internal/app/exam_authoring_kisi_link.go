@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"database/sql"
-	examsmodule "morfoschools/backend/internal/modules/exams"
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 type ensureQuestionKisiKisiResult struct {
@@ -15,10 +15,10 @@ type ensureQuestionKisiKisiResult struct {
 }
 
 func ensureQuestionKisiKisiLink(ctx context.Context, tx *sql.Tx, tenantID string, policy examAuthoringPolicy, blueprintID string, questionID string, draft map[string]any, position int) (ensureQuestionKisiKisiResult, error) {
-	if !policy.UsesKisiKisi || blueprintID == "" || questionHasBlueprintSlot(ctx, tx, questionID) {
+	if !policy.UsesKisiKisi || blueprintID == "" || examsmodule.QuestionHasBlueprintSlot(ctx, tx, questionID) {
 		return ensureQuestionKisiKisiResult{}, nil
 	}
-	item := kisiItemFromQuestionMap(questionID, draft, position)
+	item := blueprintdomain.KisiItemFromQuestionMap(questionID, draft, position)
 	if blueprintdomain.HasKOMPPrefix(item.CompetencyCode) {
 		item.CompetencyCode = inferNextCompetencyCodeTx(ctx, tx, blueprintID, position)
 	}
@@ -30,7 +30,7 @@ func ensureQuestionKisiKisiLink(ctx context.Context, tx *sql.Tx, tenantID string
 		CognitiveLevel:        item.CognitiveLevel,
 		Difficulty:            item.Difficulty,
 		QuestionType:          item.QuestionType,
-		Points:                item.points,
+		Points:                item.Points,
 	})
 	if err != nil {
 		return ensureQuestionKisiKisiResult{}, err
