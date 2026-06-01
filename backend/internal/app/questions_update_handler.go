@@ -1,7 +1,6 @@
 package app
 
 import (
-	"database/sql"
 	"encoding/json"
 	"net/http"
 
@@ -137,25 +136,21 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 
 	// Stimulus axis (ADR-0012) — mutex on update too. We compute the
 	// post-state using current row values when the patch omits a field.
-	var curStimulusID, curGroupID sql.NullString
-	if err := a.db.QueryRowContext(r.Context(),
-		`SELECT stimulus_id::text, group_id::text FROM exam_questions
-		  WHERE id = $1 AND tenant_id = $2`,
-		qid, tenantID,
-	).Scan(&curStimulusID, &curGroupID); err != nil {
+	stimGroupState, err := examsmodule.LoadQuestionStimulusGroup(r.Context(), a.db, tenantID, qid)
+	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Question not found", r)
 		return
 	}
 	effStimulus := ""
-	if curStimulusID.Valid {
-		effStimulus = curStimulusID.String
+	if stimGroupState.StimulusID.Valid {
+		effStimulus = stimGroupState.StimulusID.String
 	}
 	if req.StimulusID != nil {
 		effStimulus = *req.StimulusID
 	}
 	effGroup := ""
-	if curGroupID.Valid {
-		effGroup = curGroupID.String
+	if stimGroupState.GroupID.Valid {
+		effGroup = stimGroupState.GroupID.String
 	}
 	if req.GroupID != nil {
 		effGroup = *req.GroupID
@@ -181,15 +176,12 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 
 	// Load current question type + content for post-state validation and
 	// duplicate-on-update checks.
-	var curType, curContent, curScoringMode string
-	if err := a.db.QueryRowContext(r.Context(),
-		`SELECT question_type, content, scoring_mode FROM exam_questions
-		  WHERE id = $1 AND tenant_id = $2`,
-		qid, tenantID,
-	).Scan(&curType, &curContent, &curScoringMode); err != nil {
+	questionState, err := examsmodule.LoadQuestionState(r.Context(), a.db, tenantID, qid)
+	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Question not found", r)
 		return
 	}
+	curType, curContent, curScoringMode := questionState.Type, questionState.Content, questionState.ScoringMode
 
 	// Validate optional section reassignment belongs to the same exam/tenant
 	// (unless cleared). Without this check, a malicious caller can move a
@@ -214,12 +206,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	effectiveType := curType
 	if req.QuestionType != nil && *req.QuestionType != "" {
 		// QuestionType is locked when bound to a template slot.
-		var slotID sql.NullString
-		_ = a.db.QueryRowContext(r.Context(),
-			`SELECT blueprint_slot_id::text FROM exam_questions
-			  WHERE id = $1 AND tenant_id = $2`,
-			qid, tenantID,
-		).Scan(&slotID)
+		slotID, _ := examsmodule.LoadQuestionSlotID(r.Context(), a.db, tenantID, qid)
 		if slotID.Valid && slotID.String != "" && a.isTemplateSlotLocked(r.Context(), tenantID, slotID.String) && *req.QuestionType != curType {
 			writeValidationError(w, map[string]string{
 				"questionType": "Type is locked from template; unlink the slot first",
@@ -323,22 +310,16 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// forceLink: clear any other question currently bound to the slot so
 	// the partial unique index stays satisfied when we set the new link.
 	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
-		if _, err := tx.ExecContext(r.Context(),
-			`UPDATE exam_questions SET blueprint_slot_id = NULL
-			  WHERE blueprint_slot_id = $1 AND id <> $2`,
-			*req.BlueprintSlotID, qid,
-		); err != nil {
+		if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, qid); err != nil {
 			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not relink slot", r)
 			return
 		}
 	}
 
-	if q != "" {
-		if _, err := tx.ExecContext(r.Context(), q, args...); err != nil {
-			a.logger.Error("update question failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update question", r)
-			return
-		}
+	if err := examsmodule.ExecuteQuestionUpdate(r.Context(), tx, q, args...); err != nil {
+		a.logger.Error("update question failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update question", r)
+		return
 	}
 
 	// Replace-on-update for options. The audit identified that the previous
@@ -372,18 +353,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	if slotPayloadHasMeta(slotPatch) {
 		effectiveSlotID := ""
-		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
-			effectiveSlotID = *req.BlueprintSlotID
-		} else {
-			var curSlot sql.NullString
-			_ = tx.QueryRowContext(r.Context(),
-				`SELECT blueprint_slot_id::text FROM exam_questions WHERE id = $1 AND tenant_id = $2`,
-				qid, tenantID,
-			).Scan(&curSlot)
-			if curSlot.Valid {
-				effectiveSlotID = curSlot.String
-			}
-		}
+		effectiveSlotID = examsmodule.ResolveQuestionSlotID(r.Context(), tx, tenantID, qid, req.BlueprintSlotID)
 		if effectiveSlotID != "" {
 			updated, err := a.updateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, slotPatch)
 			if err != nil {
