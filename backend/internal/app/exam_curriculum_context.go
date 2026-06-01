@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	curriculumdomain "morfoschools/backend/internal/domain/curriculum"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
@@ -144,54 +145,13 @@ func (a *App) findCPReferenceBySubject(ctx context.Context, levelCode, subjectCo
 }
 
 func cpSubjectCodeCandidates(subjectCode, subjectName string) []string {
-	seen := map[string]bool{}
-	out := []string{}
-	add := func(v string) {
-		v = strings.ToLower(strings.TrimSpace(v))
-		if v == "" || seen[v] {
-			return
-		}
-		seen[v] = true
-		out = append(out, v)
-	}
-	code := strings.ToLower(strings.TrimSpace(subjectCode))
-	nameSlug := slugifyCPSubjectName(subjectName)
-	add(code)
-	add(nameSlug)
-	if strings.Contains(code, "kewarganegaraan") || strings.Contains(nameSlug, "pancasila") || strings.Contains(nameSlug, "kewarganegaraan") {
-		add("pendidikan-pancasila")
-	}
-	return out
+	return curriculumdomain.CPSubjectCodeCandidates(subjectCode, subjectName)
 }
 
 func slugifyCPSubjectName(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	var b strings.Builder
-	lastDash := false
-	for _, r := range s {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
-			b.WriteRune(r)
-			lastDash = false
-			continue
-		}
-		if !lastDash {
-			b.WriteByte('-')
-			lastDash = true
-		}
-	}
-	return strings.Trim(b.String(), "-")
+	return curriculumdomain.SlugifyCPSubjectName(s)
 }
 
 func cpLevelCodeForGrade(gradeLevel string) string {
-	gradeLevel = strings.ToUpper(strings.TrimSpace(gradeLevel))
-	if gradeLevel == "" {
-		return ""
-	}
-	if strings.Contains(gradeLevel, "SMK") {
-		return "smk"
-	}
-	if gradeLevelToPhase(gradeLevel) != "" {
-		return "sd-sma"
-	}
-	return ""
+	return curriculumdomain.CPLevelCodeForGrade(gradeLevel, gradeLevelToPhase)
 }
