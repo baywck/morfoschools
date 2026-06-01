@@ -11,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+
+	domainsubjects "morfoschools/backend/internal/domain/subjects"
 )
 
 func (a *App) uploadTenantLogoToR2(ctx context.Context, key, contentType string, body io.Reader) (string, error) {
@@ -52,7 +54,7 @@ func tenantLogoObjectKey(tenantName, filename, contentType string) string {
 	default:
 		ext = ".bin"
 	}
-	slug := slugifySubjectName(tenantName)
+	slug := domainsubjects.SlugifyName(tenantName)
 	if slug == "" {
 		slug = "tenant"
 	}
