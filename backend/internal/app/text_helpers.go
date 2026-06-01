@@ -1,22 +1,11 @@
 package app
 
-import "strings"
+import "morfoschools/backend/internal/platform/textutil"
 
 func truncateForPrompt(s string, max int) string {
-	s = strings.TrimSpace(s)
-	if max <= 0 || len(s) <= max {
-		return s
-	}
-	if max <= 3 {
-		return s[:max]
-	}
-	return strings.TrimSpace(s[:max-3]) + "..."
+	return textutil.TruncateForPrompt(s, max)
 }
 
 func strPtrIfNotEmpty(value string) *string {
-	v := strings.TrimSpace(value)
-	if v == "" {
-		return nil
-	}
-	return &v
+	return textutil.StringPtrIfNotEmpty(value)
 }
