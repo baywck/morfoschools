@@ -4,11 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
-	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 	"morfoschools/backend/internal/platform/httpx"
@@ -39,24 +36,6 @@ type cpReferenceRow struct {
 	Elements       []cpElementRow `json:"elements,omitempty"`
 	CreatedAt      string         `json:"createdAt"`
 	UpdatedAt      string         `json:"updatedAt"`
-}
-
-type kemendikCPResponse struct {
-	Compiled struct {
-		Params struct {
-			Level   string `json:"level"`
-			Subject string `json:"subject"`
-			Phase   string `json:"phase"`
-		} `json:"params"`
-		Phase       string `json:"phase"`
-		PDFList     []any  `json:"pdfList"`
-		GeneralInfo string `json:"generalInfo"`
-		Elements    []struct {
-			Name    string `json:"name"`
-			Content string `json:"content"`
-		} `json:"elements"`
-	} `json:"compiled"`
-	Subject string `json:"subject"`
 }
 
 func (a *App) registerCurriculumCPRoutes(mux *http.ServeMux) {
@@ -298,50 +277,11 @@ func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string)
 }
 
 func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, subjectCode, phase string) (cpReferenceRow, map[string]string, error) {
-	levelCode = curriculummodule.NormalizeCPToken(levelCode)
-	subjectCode = curriculummodule.NormalizeCPToken(subjectCode)
-	phase = strings.ToLower(strings.TrimSpace(phase))
-	fields := map[string]string{}
-	if levelCode == "" {
-		fields["levelCode"] = "Level is required"
+	result, fields, err := curriculummodule.FetchKemendikCPReference(ctx, http.DefaultClient, levelCode, subjectCode, phase)
+	if len(fields) > 0 || err != nil {
+		return cpReferenceRow{}, fields, err
 	}
-	if subjectCode == "" {
-		fields["subjectCode"] = "Subject is required"
-	}
-	if phase == "" {
-		fields["phase"] = "Phase is required"
-	}
-	if len(fields) > 0 {
-		return cpReferenceRow{}, fields, nil
-	}
-	url := fmt.Sprintf("https://guru.kemendikdasmen.go.id/kurikulum/referensi-penerapan/capaian-pembelajaran/%s/subject/%s/fase-%s.json", levelCode, subjectCode, phase)
-	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	req.Header.Set("User-Agent", "Morfoschools CP importer/1.0")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return cpReferenceRow{}, nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return cpReferenceRow{}, nil, fmt.Errorf("provider status %d", resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	if err != nil {
-		return cpReferenceRow{}, nil, err
-	}
-	var payload kemendikCPResponse
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return cpReferenceRow{}, nil, err
-	}
-	compiled := map[string]any{}
-	_ = json.Unmarshal(body, &compiled)
-	elements := make([]curriculummodule.SaveCPReferenceElement, 0, len(payload.Compiled.Elements))
-	for i, el := range payload.Compiled.Elements {
-		elements = append(elements, curriculummodule.SaveCPReferenceElement{Name: el.Name, Content: el.Content, SortOrder: i + 1})
-	}
-	refID, vfields, err := a.saveCPReferenceWithElements(ctx, payload.Compiled.Params.Level, curriculummodule.CPLevelName(payload.Compiled.Params.Level), payload.Compiled.Params.Subject, payload.Subject, payload.Compiled.Params.Phase, payload.Compiled.GeneralInfo, url, compiled, true, elements)
+	refID, vfields, err := a.saveCPReferenceWithElements(ctx, result.Payload.Compiled.Params.Level, curriculummodule.CPLevelName(result.Payload.Compiled.Params.Level), result.Payload.Compiled.Params.Subject, result.Payload.Subject, result.Payload.Compiled.Params.Phase, result.Payload.Compiled.GeneralInfo, result.URL, result.Compiled, true, result.Elements)
 	if len(vfields) > 0 || err != nil {
 		return cpReferenceRow{}, vfields, err
 	}
