@@ -287,7 +287,7 @@ func (a *App) handleUpdateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current := fromDomainSlotPayload(currentPayload)
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), parent.TenantID, mergeSlotPayload(current, p)); len(errs) > 0 {
+	if errs := a.validateTenantKisiKisiPayload(r.Context(), parent.TenantID, fromDomainSlotPayload(blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p)))); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}
@@ -517,7 +517,7 @@ func (a *App) handleUpdateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	current := fromDomainSlotPayload(currentPayload)
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, mergeSlotPayload(current, p)); len(errs) > 0 {
+	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, fromDomainSlotPayload(blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p)))); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}

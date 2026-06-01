@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
@@ -58,7 +59,7 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeErrorJSON(w, http.StatusBadGateway, "ai_error", "AI belum bisa membuat perubahan slot. Coba instruksi yang lebih spesifik.", r)
 		return
 	}
-	merged := mergeSlotPayload(before, after)
+	merged := fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(before), toDomainSlotPayload(after)))
 	merged = a.repairBlueprintSlotEditPayload(r.Context(), tenantID, examID, merged)
 	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, merged); len(errs) > 0 {
 		writeValidationError(w, errs, r)
