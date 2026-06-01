@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 	"morfoschools/backend/internal/platform/httpx"
 )
 
@@ -330,8 +331,7 @@ func (a *App) handleSeedCPReference(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string) (cpReferenceRow, bool) {
-	var row cpReferenceRow
-	err := a.db.QueryRowContext(r.Context(), `SELECT id::text,curriculum_code,level_code,level_name,subject_code,subject_name,phase,general_cp,source_name,source_url,status,created_at::text,updated_at::text FROM curriculum_cp_references WHERE id=$1`, id).Scan(&row.ID, &row.CurriculumCode, &row.LevelCode, &row.LevelName, &row.SubjectCode, &row.SubjectName, &row.Phase, &row.GeneralCP, &row.SourceName, &row.SourceURL, &row.Status, &row.CreatedAt, &row.UpdatedAt)
+	row, err := a.loadCPReferenceRow(r.Context(), id)
 	if err == sql.ErrNoRows {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "CP reference not found", r)
 		return row, false
@@ -340,17 +340,6 @@ func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string)
 		writeErrorJSON(w, http.StatusInternalServerError, "cp_lookup_failed", "Could not load CP reference", r)
 		return row, false
 	}
-	rows, err := a.db.QueryContext(r.Context(), `SELECT id::text,name,content,sort_order FROM curriculum_cp_elements WHERE reference_id=$1 ORDER BY sort_order,name`, id)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var el cpElementRow
-			if rows.Scan(&el.ID, &el.Name, &el.Content, &el.SortOrder) == nil {
-				row.Elements = append(row.Elements, el)
-			}
-		}
-	}
-	row.ElementsCount = len(row.Elements)
 	return row, true
 }
 
@@ -455,23 +444,21 @@ func (a *App) upsertCPElement(ctx context.Context, refID, name, content string, 
 }
 
 func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReferenceRow, map[string]string, error) {
-	var row cpReferenceRow
-	err := a.db.QueryRowContext(ctx, `SELECT id::text,curriculum_code,level_code,level_name,subject_code,subject_name,phase,general_cp,source_name,source_url,status,created_at::text,updated_at::text FROM curriculum_cp_references WHERE id=$1`, id).Scan(&row.ID, &row.CurriculumCode, &row.LevelCode, &row.LevelName, &row.SubjectCode, &row.SubjectName, &row.Phase, &row.GeneralCP, &row.SourceName, &row.SourceURL, &row.Status, &row.CreatedAt, &row.UpdatedAt)
-	if err != nil {
-		return row, nil, err
+	row, err := a.loadCPReferenceRow(ctx, id)
+	return row, nil, err
+}
+
+func (a *App) loadCPReferenceRow(ctx context.Context, id string) (cpReferenceRow, error) {
+	row, err := curriculummodule.LoadCPReference(ctx, a.db, id)
+	return fromModuleCPReferenceRow(row), err
+}
+
+func fromModuleCPReferenceRow(row curriculummodule.CPReferenceRow) cpReferenceRow {
+	elements := make([]cpElementRow, 0, len(row.Elements))
+	for _, el := range row.Elements {
+		elements = append(elements, cpElementRow{ID: el.ID, Name: el.Name, Content: el.Content, SortOrder: el.SortOrder})
 	}
-	rows, err := a.db.QueryContext(ctx, `SELECT id::text,name,content,sort_order FROM curriculum_cp_elements WHERE reference_id=$1 ORDER BY sort_order,name`, id)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var el cpElementRow
-			if rows.Scan(&el.ID, &el.Name, &el.Content, &el.SortOrder) == nil {
-				row.Elements = append(row.Elements, el)
-			}
-		}
-	}
-	row.ElementsCount = len(row.Elements)
-	return row, nil, nil
+	return cpReferenceRow{ID: row.ID, CurriculumCode: row.CurriculumCode, LevelCode: row.LevelCode, LevelName: row.LevelName, SubjectCode: row.SubjectCode, SubjectName: row.SubjectName, Phase: row.Phase, GeneralCP: row.GeneralCP, SourceName: row.SourceName, SourceURL: row.SourceURL, Status: row.Status, ElementsCount: row.ElementsCount, Elements: elements, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 
 func normalizeCPToken(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
