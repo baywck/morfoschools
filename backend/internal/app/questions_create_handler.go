@@ -366,15 +366,7 @@ func validateQuestionPayload(qType, content, scoringMode string, options []quest
 // --- Update question ---
 
 func (a *App) loadExamUsesKisiKisi(ctx context.Context, tenantID, examID string) (bool, error) {
-	var uses bool
-	err := a.db.QueryRowContext(ctx,
-		`SELECT uses_kisi_kisi FROM exams WHERE id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&uses)
-	if err != nil {
-		return false, err
-	}
-	return uses, nil
+	return examsmodule.LoadExamUsesKisiKisi(ctx, a.db, tenantID, examID)
 }
 
 // ensureExamBlueprint returns the exam's blueprint id, creating an
