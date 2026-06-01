@@ -162,3 +162,14 @@ func ResolveExamSlotParent(ctx context.Context, db Queryer, slotID string) (Exam
 	).Scan(&parent.ExamID, &parent.BlueprintID, &parent.BlueprintStatus, &parent.TenantID)
 	return parent, err
 }
+
+func UpdateBlueprintSlotAndTotals(ctx context.Context, tx DBTX, slotID, blueprintID string, p blueprintsdomain.SlotPayload) (bool, error) {
+	updated, err := UpdateSlot(ctx, tx, "exam_blueprint_slots", slotID, p)
+	if err != nil || !updated {
+		return updated, err
+	}
+	if err := RecomputeBlueprintTotals(ctx, tx, "exam_blueprints", "exam_blueprint_slots", "exam_blueprint_id", blueprintID); err != nil {
+		return false, err
+	}
+	return true, nil
+}
