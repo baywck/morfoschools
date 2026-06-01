@@ -29,6 +29,9 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 			}
 			return validateQuestionPayload(qType, content, scoringMode, converted)
 		},
+		ValidateSlotForExam:      a.validateSlotForExam,
+		HashContent:              hashContent,
+		NormalizeQuestionContent: normalizeQuestionContent,
 		NextSectionPosition: func(ctx context.Context, db examsmodule.Queryer, sectionID string) int {
 			return nextSectionPosition(ctx, a.db, sectionID)
 		},

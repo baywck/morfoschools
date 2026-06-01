@@ -38,26 +38,29 @@ type AuthContext struct {
 }
 
 type Deps struct {
-	DB                      *sql.DB
-	Logger                  *slog.Logger
-	RequirePermission       func(http.ResponseWriter, *http.Request, string) bool
-	RequireEffectiveTenant  func(http.ResponseWriter, *http.Request) string
-	RequireCSRF             func(http.ResponseWriter, *http.Request) bool
-	RequireExamAccess       func(http.ResponseWriter, *http.Request, string, ExamAction) bool
-	IsAdminOverrideRole     func(AuthContext) bool
-	ValidateGradeLevel      func(*http.Request, string, string) map[string]string
-	ValidateGroupForExam    func(context.Context, string, string, string) map[string]string
-	ValidateStimulusForExam func(context.Context, string, string, string) map[string]string
-	ValidateQuestionPayload func(string, string, string, []QuestionOption) map[string]string
-	NextSectionPosition     func(context.Context, Queryer, string) int
-	ExamAccessBatch         func(*http.Request, string, AuthContext, []string) map[string]ResourceAccess
-	IsTenantAdmin           func(AuthContext) bool
-	AuthFromContext         func(*http.Request) AuthContext
-	ReadJSON                func(*http.Request, any) error
-	Audit                   func(*http.Request, *string, string, string, string, string)
-	WriteJSON               func(http.ResponseWriter, int, any)
-	WriteError              func(http.ResponseWriter, int, string, string, *http.Request)
-	WriteValidation         func(http.ResponseWriter, map[string]string, *http.Request)
+	DB                       *sql.DB
+	Logger                   *slog.Logger
+	RequirePermission        func(http.ResponseWriter, *http.Request, string) bool
+	RequireEffectiveTenant   func(http.ResponseWriter, *http.Request) string
+	RequireCSRF              func(http.ResponseWriter, *http.Request) bool
+	RequireExamAccess        func(http.ResponseWriter, *http.Request, string, ExamAction) bool
+	IsAdminOverrideRole      func(AuthContext) bool
+	ValidateGradeLevel       func(*http.Request, string, string) map[string]string
+	ValidateGroupForExam     func(context.Context, string, string, string) map[string]string
+	ValidateStimulusForExam  func(context.Context, string, string, string) map[string]string
+	ValidateQuestionPayload  func(string, string, string, []QuestionOption) map[string]string
+	ValidateSlotForExam      func(context.Context, string, string, string, bool, string) map[string]string
+	HashContent              func(string) string
+	NormalizeQuestionContent func(string) string
+	NextSectionPosition      func(context.Context, Queryer, string) int
+	ExamAccessBatch          func(*http.Request, string, AuthContext, []string) map[string]ResourceAccess
+	IsTenantAdmin            func(AuthContext) bool
+	AuthFromContext          func(*http.Request) AuthContext
+	ReadJSON                 func(*http.Request, any) error
+	Audit                    func(*http.Request, *string, string, string, string, string)
+	WriteJSON                func(http.ResponseWriter, int, any)
+	WriteError               func(http.ResponseWriter, int, string, string, *http.Request)
+	WriteValidation          func(http.ResponseWriter, map[string]string, *http.Request)
 }
 
 type Handler struct{ deps Deps }
