@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
@@ -21,22 +20,6 @@ func validateMerdekaKisiKisiPayload(p slotPayload) map[string]string {
 
 func mergeSlotPayload(current, patch slotPayload) slotPayload {
 	return fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(patch)))
-}
-
-func nullableStringPtr(ns sql.NullString) *string {
-	if !ns.Valid {
-		return nil
-	}
-	v := ns.String
-	return &v
-}
-
-func nullableFloatPtr(nf sql.NullFloat64) *float64 {
-	if !nf.Valid {
-		return nil
-	}
-	v := nf.Float64
-	return &v
 }
 
 func (a *App) loadSlotPayload(ctx context.Context, table, slotID string) (slotPayload, error) {
