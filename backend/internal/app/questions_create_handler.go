@@ -98,14 +98,8 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	// section when the client does not specify one — belt-and-suspenders
 	// for older clients that haven't migrated to the new canvas.
 	if req.SectionID == nil || *req.SectionID == "" {
-		var fallback string
-		if err := a.db.QueryRowContext(r.Context(), `
-			SELECT id FROM exam_sections
-			 WHERE exam_id = $1 AND tenant_id = $2
-			 ORDER BY sort_order ASC, created_at ASC
-			 LIMIT 1`,
-			examID, tenantID,
-		).Scan(&fallback); err != nil {
+		fallback, err := examsmodule.FirstSectionID(r.Context(), a.db, tenantID, examID)
+		if err != nil {
 			writeValidationError(w, map[string]string{
 				"sectionId": "Exam has no sections; create one before adding questions",
 			}, r)
@@ -114,14 +108,8 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		req.SectionID = &fallback
 	}
 	// Validate the section actually belongs to this exam (and tenant).
-	var sectionExamID string
-	if err := a.db.QueryRowContext(r.Context(),
-		`SELECT exam_id::text FROM exam_sections WHERE id = $1 AND tenant_id = $2`,
-		*req.SectionID, tenantID,
-	).Scan(&sectionExamID); err != nil || sectionExamID != examID {
-		writeValidationError(w, map[string]string{
-			"sectionId": "Section does not belong to this exam",
-		}, r)
+	if errs := a.validateSectionForExam(r.Context(), tenantID, examID, *req.SectionID); len(errs) > 0 {
+		writeValidationError(w, errs, r)
 		return
 	}
 

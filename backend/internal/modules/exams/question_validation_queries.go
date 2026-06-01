@@ -109,3 +109,15 @@ func QuestionContentDuplicateExists(ctx context.Context, db Queryer, tenantID, e
 	).Scan(&dupExists)
 	return dupExists
 }
+
+func FirstSectionID(ctx context.Context, db Queryer, tenantID, examID string) (string, error) {
+	var id string
+	err := db.QueryRowContext(ctx, `
+		SELECT id FROM exam_sections
+		 WHERE exam_id = $1 AND tenant_id = $2
+		 ORDER BY sort_order ASC, created_at ASC
+		 LIMIT 1`,
+		examID, tenantID,
+	).Scan(&id)
+	return id, err
+}
