@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"net/http"
 	"strings"
 	"time"
 
 	curriculumdomain "morfoschools/backend/internal/domain/curriculum"
+	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
@@ -123,22 +123,9 @@ func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID 
 }
 
 func (a *App) findCPReferenceBySubject(ctx context.Context, levelCode, subjectCode, phase string) (cpReferenceRow, bool, error) {
-	var id string
-	err := a.db.QueryRowContext(ctx, `
-		SELECT id::text
-		FROM curriculum_cp_references
-		WHERE curriculum_code = 'merdeka'
-		  AND level_code = $1
-		  AND subject_code = $2
-		  AND phase = $3
-		  AND status = 'active'
-		LIMIT 1`, levelCode, strings.ToLower(strings.TrimSpace(subjectCode)), strings.ToLower(strings.TrimSpace(phase)),
-	).Scan(&id)
-	if err == sql.ErrNoRows {
-		return cpReferenceRow{}, false, nil
-	}
-	if err != nil {
-		return cpReferenceRow{}, false, err
+	id, found, err := curriculummodule.FindActiveCPReferenceIDBySubject(ctx, a.db, levelCode, subjectCode, phase)
+	if err != nil || !found {
+		return cpReferenceRow{}, found, err
 	}
 	ref, _, err := a.loadCPReferenceNoHTTP(ctx, id)
 	return ref, err == nil, err

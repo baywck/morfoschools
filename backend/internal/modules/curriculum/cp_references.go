@@ -1,6 +1,10 @@
 package curriculum
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"strings"
+)
 
 type CPElementRow struct {
 	ID        string `json:"id"`
@@ -45,4 +49,25 @@ func LoadCPReference(ctx context.Context, db Queryer, id string) (CPReferenceRow
 	}
 	row.ElementsCount = len(row.Elements)
 	return row, nil
+}
+
+func FindActiveCPReferenceIDBySubject(ctx context.Context, db Queryer, levelCode, subjectCode, phase string) (string, bool, error) {
+	var id string
+	err := db.QueryRowContext(ctx, `
+		SELECT id::text
+		FROM curriculum_cp_references
+		WHERE curriculum_code = 'merdeka'
+		  AND level_code = $1
+		  AND subject_code = $2
+		  AND phase = $3
+		  AND status = 'active'
+		LIMIT 1`, levelCode, strings.ToLower(strings.TrimSpace(subjectCode)), strings.ToLower(strings.TrimSpace(phase)),
+	).Scan(&id)
+	if err == sql.ErrNoRows {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return id, true, nil
 }
