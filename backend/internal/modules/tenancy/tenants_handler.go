@@ -1,4 +1,4 @@
-package app
+package tenancy
 
 import (
 	"net/http"
@@ -9,18 +9,18 @@ import (
 	"morfoschools/backend/internal/platform/httpx"
 )
 
-func (a *App) registerTenantRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/tenants", a.handleListTenants)
-	mux.HandleFunc("POST /api/v1/tenants", a.handleCreateTenant)
-	mux.HandleFunc("PATCH /api/v1/tenants/{id}", a.handleUpdateTenant)
-	mux.HandleFunc("POST /api/v1/tenants/{id}/logo", a.handleUploadTenantLogo)
-	mux.HandleFunc("PATCH /api/v1/tenants/{id}/archive", a.handleArchiveTenant)
+func (h *Handler) RegisterTenantRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/tenants", h.handleListTenants)
+	mux.HandleFunc("POST /api/v1/tenants", h.handleCreateTenant)
+	mux.HandleFunc("PATCH /api/v1/tenants/{id}", h.handleUpdateTenant)
+	mux.HandleFunc("POST /api/v1/tenants/{id}/logo", h.handleUploadTenantLogo)
+	mux.HandleFunc("PATCH /api/v1/tenants/{id}/archive", h.handleArchiveTenant)
 }
 
 // --- List Tenants (platform admin only) ---
 
-func (a *App) handleListTenants(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "tenants:read") {
+func (h *Handler) handleListTenants(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "tenants:read") {
 		return
 	}
 
@@ -45,9 +45,9 @@ func (a *App) handleListTenants(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var total int
-	if err := a.db.QueryRowContext(r.Context(), countQuery, countArgs...).Scan(&total); err != nil {
-		a.logger.Error("count tenants failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "tenants_lookup_failed", "Could not load tenants", r)
+	if err := h.deps.DB.QueryRowContext(r.Context(), countQuery, countArgs...).Scan(&total); err != nil {
+		h.deps.Logger.Error("count tenants failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "tenants_lookup_failed", "Could not load tenants", r)
 		return
 	}
 
@@ -70,10 +70,10 @@ func (a *App) handleListTenants(w http.ResponseWriter, r *http.Request) {
 	query += ` ORDER BY created_at DESC LIMIT $` + strconv.Itoa(argIdx) + ` OFFSET $` + strconv.Itoa(argIdx+1)
 	args = append(args, p.PageSize, p.Offset)
 
-	rows, err := a.db.QueryContext(r.Context(), query, args...)
+	rows, err := h.deps.DB.QueryContext(r.Context(), query, args...)
 	if err != nil {
-		a.logger.Error("list tenants failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "tenants_lookup_failed", "Could not load tenants", r)
+		h.deps.Logger.Error("list tenants failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "tenants_lookup_failed", "Could not load tenants", r)
 		return
 	}
 	defer rows.Close()
@@ -95,23 +95,23 @@ func (a *App) handleListTenants(w http.ResponseWriter, r *http.Request) {
 		var t TenantRow
 		var enabledPhases string
 		if err := rows.Scan(&t.ID, &t.Name, &t.Code, &t.Status, &t.LogoURL, &t.SchoolType, &enabledPhases, &t.IncludeVocationalSubjects, &t.CreatedAt); err != nil {
-			a.logger.Error("scan tenant failed", "error", err)
+			h.deps.Logger.Error("scan tenant failed", "error", err)
 			continue
 		}
 		t.EnabledPhases = parseDBTextArray(enabledPhases)
 		tenants = append(tenants, t)
 	}
 
-	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(tenants, p, total))
+	h.deps.WriteJSON(w, http.StatusOK, httpx.NewPaginatedResponse(tenants, p, total))
 }
 
 // --- Create Tenant ---
 
-func (a *App) handleCreateTenant(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "tenants:write") {
+func (h *Handler) handleCreateTenant(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "tenants:write") {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
@@ -123,7 +123,7 @@ func (a *App) handleCreateTenant(w http.ResponseWriter, r *http.Request) {
 		IncludeVocationalSubjects *bool    `json:"includeVocationalSubjects"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
@@ -145,33 +145,33 @@ func (a *App) handleCreateTenant(w http.ResponseWriter, r *http.Request) {
 		fields[k] = v
 	}
 	if len(fields) > 0 {
-		writeValidationError(w, fields, r)
+		h.deps.WriteValidation(w, fields, r)
 		return
 	}
 
 	// Check code uniqueness
 	var exists bool
-	_ = a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM tenants WHERE code = $1)`, req.Code).Scan(&exists)
+	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM tenants WHERE code = $1)`, req.Code).Scan(&exists)
 	if exists {
-		writeValidationError(w, map[string]string{"code": "Code already in use"}, r)
+		h.deps.WriteValidation(w, map[string]string{"code": "Code already in use"}, r)
 		return
 	}
 
 	// Insert
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 	var tenantID string
-	err := a.db.QueryRowContext(r.Context(),
+	err := h.deps.DB.QueryRowContext(r.Context(),
 		`INSERT INTO tenants (name, code, status, school_type, enabled_phases, include_vocational_subjects) VALUES ($1, $2, 'active', $3, $4, $5) RETURNING id`,
 		req.Name, req.Code, profile.SchoolType, profile.EnabledPhases, profile.IncludeVocationalSubjects,
 	).Scan(&tenantID)
 	if err != nil {
-		a.logger.Error("insert tenant failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create tenant", r)
+		h.deps.Logger.Error("insert tenant failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create tenant", r)
 		return
 	}
 
 	// Create default theme
-	_, _ = a.db.ExecContext(r.Context(),
+	_, _ = h.deps.DB.ExecContext(r.Context(),
 		`INSERT INTO tenant_theme_settings (tenant_id, preset, primary_color, accent_color, brand_name)
 		 VALUES ($1, 'default', 'oklch(0.55 0.15 250)', 'oklch(0.6 0.18 145)', $2)`,
 		tenantID, req.Name,
@@ -188,16 +188,16 @@ func (a *App) handleCreateTenant(w http.ResponseWriter, r *http.Request) {
 		{"guardian", "Guardian"},
 	}
 	for _, role := range defaultRoles {
-		_, _ = a.db.ExecContext(r.Context(),
+		_, _ = h.deps.DB.ExecContext(r.Context(),
 			`INSERT INTO roles (tenant_id, slug, name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
 			tenantID, role.slug, role.name,
 		)
 	}
 
 	// Audit
-	a.audit(r.Context(), &tenantID, auth.UserID, "tenants.create", "tenant", tenantID, r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "tenants.create", "tenant", tenantID)
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{
 		"id":                        tenantID,
 		"name":                      req.Name,
 		"code":                      req.Code,
@@ -210,25 +210,25 @@ func (a *App) handleCreateTenant(w http.ResponseWriter, r *http.Request) {
 
 // --- Update Tenant ---
 
-func (a *App) handleUpdateTenant(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "tenants:write") {
+func (h *Handler) handleUpdateTenant(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "tenants:write") {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
 	tenantID := r.PathValue("id")
 	if tenantID == "" {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
 		return
 	}
 
 	// Verify tenant exists
 	var exists bool
-	_ = a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM tenants WHERE id = $1)`, tenantID).Scan(&exists)
+	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM tenants WHERE id = $1)`, tenantID).Scan(&exists)
 	if !exists {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Tenant not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Tenant not found", r)
 		return
 	}
 
@@ -240,31 +240,31 @@ func (a *App) handleUpdateTenant(w http.ResponseWriter, r *http.Request) {
 		IncludeVocationalSubjects *bool    `json:"includeVocationalSubjects"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
 	if req.Name != nil {
-		_, err := a.db.ExecContext(r.Context(), `UPDATE tenants SET name = $1, updated_at = now() WHERE id = $2`, strings.TrimSpace(*req.Name), tenantID)
+		_, err := h.deps.DB.ExecContext(r.Context(), `UPDATE tenants SET name = $1, updated_at = now() WHERE id = $2`, strings.TrimSpace(*req.Name), tenantID)
 		if err != nil {
-			a.logger.Error("update tenant name failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
+			h.deps.Logger.Error("update tenant name failed", "error", err)
+			h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
 			return
 		}
 	}
 	if req.Status != nil {
-		_, err := a.db.ExecContext(r.Context(), `UPDATE tenants SET status = $1, updated_at = now() WHERE id = $2`, *req.Status, tenantID)
+		_, err := h.deps.DB.ExecContext(r.Context(), `UPDATE tenants SET status = $1, updated_at = now() WHERE id = $2`, *req.Status, tenantID)
 		if err != nil {
-			a.logger.Error("update tenant status failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
+			h.deps.Logger.Error("update tenant status failed", "error", err)
+			h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
 			return
 		}
 	}
 	if req.SchoolType != nil || req.EnabledPhases != nil || req.IncludeVocationalSubjects != nil {
-		current, err := a.loadTenantEducationProfile(r.Context(), tenantID)
+		current, err := h.loadTenantEducationProfile(r.Context(), tenantID)
 		if err != nil {
-			a.logger.Error("load tenant education profile failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
+			h.deps.Logger.Error("load tenant education profile failed", "error", err)
+			h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
 			return
 		}
 		schoolType := current.SchoolType
@@ -281,30 +281,30 @@ func (a *App) handleUpdateTenant(w http.ResponseWriter, r *http.Request) {
 		}
 		profile, fields := normalizeTenantEducationProfile(schoolType, phases, &includeVocational)
 		if len(fields) > 0 {
-			writeValidationError(w, fields, r)
+			h.deps.WriteValidation(w, fields, r)
 			return
 		}
-		_, err = a.db.ExecContext(r.Context(), `UPDATE tenants SET school_type = $1, enabled_phases = $2, include_vocational_subjects = $3, updated_at = now() WHERE id = $4`, profile.SchoolType, profile.EnabledPhases, profile.IncludeVocationalSubjects, tenantID)
+		_, err = h.deps.DB.ExecContext(r.Context(), `UPDATE tenants SET school_type = $1, enabled_phases = $2, include_vocational_subjects = $3, updated_at = now() WHERE id = $4`, profile.SchoolType, profile.EnabledPhases, profile.IncludeVocationalSubjects, tenantID)
 		if err != nil {
-			a.logger.Error("update tenant education profile failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
+			h.deps.Logger.Error("update tenant education profile failed", "error", err)
+			h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update tenant", r)
 			return
 		}
 	}
 
 	// Audit
-	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID, "tenants.update", "tenant", tenantID, r)
+	auth := h.deps.AuthFromContext(r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "tenants.update", "tenant", tenantID)
 
 	// Return updated
 	var name, code, status, schoolType string
 	var enabledPhasesRaw string
 	var includeVocational bool
 	var logoURL *string
-	_ = a.db.QueryRowContext(r.Context(), `SELECT name, code, status, logo_url, school_type, array_to_string(enabled_phases, ','), include_vocational_subjects FROM tenants WHERE id = $1`, tenantID).Scan(&name, &code, &status, &logoURL, &schoolType, &enabledPhasesRaw, &includeVocational)
+	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT name, code, status, logo_url, school_type, array_to_string(enabled_phases, ','), include_vocational_subjects FROM tenants WHERE id = $1`, tenantID).Scan(&name, &code, &status, &logoURL, &schoolType, &enabledPhasesRaw, &includeVocational)
 	enabledPhases := parseDBTextArray(enabledPhasesRaw)
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{
 		"id":                        tenantID,
 		"name":                      name,
 		"code":                      code,
@@ -316,93 +316,93 @@ func (a *App) handleUpdateTenant(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *App) handleUploadTenantLogo(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "tenants:write") {
+func (h *Handler) handleUploadTenantLogo(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "tenants:write") {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	tenantID := r.PathValue("id")
 	if tenantID == "" {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
 		return
 	}
 	var tenantName string
-	err := a.db.QueryRowContext(r.Context(), `SELECT name FROM tenants WHERE id = $1`, tenantID).Scan(&tenantName)
+	err := h.deps.DB.QueryRowContext(r.Context(), `SELECT name FROM tenants WHERE id = $1`, tenantID).Scan(&tenantName)
 	if err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Tenant not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Tenant not found", r)
 		return
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
 	if err := r.ParseMultipartForm(2 << 20); err != nil {
-		writeValidationError(w, map[string]string{"logo": "Logo maksimal 2MB"}, r)
+		h.deps.WriteValidation(w, map[string]string{"logo": "Logo maksimal 2MB"}, r)
 		return
 	}
 	file, header, err := r.FormFile("logo")
 	if err != nil {
-		writeValidationError(w, map[string]string{"logo": "Logo file is required"}, r)
+		h.deps.WriteValidation(w, map[string]string{"logo": "Logo file is required"}, r)
 		return
 	}
 	defer file.Close()
 
 	contentType := header.Header.Get("Content-Type")
-	if !allowedLogoContentType(contentType) {
-		writeValidationError(w, map[string]string{"logo": "Logo harus berupa PNG, JPG, WEBP, GIF, atau SVG"}, r)
+	if !h.deps.AllowedLogoContentType(contentType) {
+		h.deps.WriteValidation(w, map[string]string{"logo": "Logo harus berupa PNG, JPG, WEBP, GIF, atau SVG"}, r)
 		return
 	}
-	key := tenantLogoObjectKey(tenantName, header.Filename, contentType)
-	logoURL, err := a.uploadTenantLogo(r.Context(), key, contentType, file)
+	key := h.deps.TenantLogoObjectKey(tenantName, header.Filename, contentType)
+	logoURL, err := h.deps.UploadTenantLogo(r.Context(), key, contentType, file)
 	if err != nil {
-		a.logger.Error("upload tenant logo failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "upload_failed", "Could not upload logo", r)
+		h.deps.Logger.Error("upload tenant logo failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "upload_failed", "Could not upload logo", r)
 		return
 	}
 	logoURL = logoURL + "?v=" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	_, err = a.db.ExecContext(r.Context(), `UPDATE tenants SET logo_url = $1, updated_at = now() WHERE id = $2`, logoURL, tenantID)
+	_, err = h.deps.DB.ExecContext(r.Context(), `UPDATE tenants SET logo_url = $1, updated_at = now() WHERE id = $2`, logoURL, tenantID)
 	if err != nil {
-		a.logger.Error("save tenant logo failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not save logo", r)
+		h.deps.Logger.Error("save tenant logo failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not save logo", r)
 		return
 	}
-	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID, "tenants.logo_upload", "tenant", tenantID, r)
-	writeJSON(w, http.StatusOK, map[string]any{"id": tenantID, "logoUrl": logoURL})
+	auth := h.deps.AuthFromContext(r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "tenants.logo_upload", "tenant", tenantID)
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": tenantID, "logoUrl": logoURL})
 }
 
 // --- Archive Tenant ---
 
-func (a *App) handleArchiveTenant(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "tenants:write") {
+func (h *Handler) handleArchiveTenant(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "tenants:write") {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
 	tenantID := r.PathValue("id")
 	if tenantID == "" {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
 		return
 	}
 
 	var exists bool
-	_ = a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM tenants WHERE id = $1)`, tenantID).Scan(&exists)
+	_ = h.deps.DB.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM tenants WHERE id = $1)`, tenantID).Scan(&exists)
 	if !exists {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Tenant not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Tenant not found", r)
 		return
 	}
 
-	_, err := a.db.ExecContext(r.Context(), `UPDATE tenants SET status = 'archived', updated_at = now() WHERE id = $1`, tenantID)
+	_, err := h.deps.DB.ExecContext(r.Context(), `UPDATE tenants SET status = 'archived', updated_at = now() WHERE id = $1`, tenantID)
 	if err != nil {
-		a.logger.Error("archive tenant failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "archive_failed", "Could not archive tenant", r)
+		h.deps.Logger.Error("archive tenant failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "archive_failed", "Could not archive tenant", r)
 		return
 	}
 
-	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID, "tenants.archive", "tenant", tenantID, r)
+	auth := h.deps.AuthFromContext(r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "tenants.archive", "tenant", tenantID)
 
-	writeJSON(w, http.StatusOK, map[string]any{"status": "archived"})
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"status": "archived"})
 }
