@@ -1,12 +1,16 @@
 package app
 
-import "testing"
+import (
+	"testing"
+
+	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
+)
 
 func strptr(s string) *string { return &s }
 func fptr(f float64) *float64 { return &f }
 
 func TestValidateMerdekaKisiKisiPayloadSharedRules(t *testing.T) {
-	errs := validateMerdekaKisiKisiPayload(slotPayload{
+	errs := blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(slotPayload{
 		IndikatorSoal:  strptr("Peserta didik menganalisis data"),
 		CognitiveLevel: strptr("C7"),
 		Difficulty:     strptr("rumit"),
@@ -14,7 +18,7 @@ func TestValidateMerdekaKisiKisiPayloadSharedRules(t *testing.T) {
 		Kelas:          strptr("13"),
 		Semester:       strptr("3"),
 		Points:         fptr(-1),
-	})
+	}))
 	for _, field := range []string{"indikatorSoal", "cognitiveLevel", "difficulty", "questionType", "kelas", "semester", "points"} {
 		if errs[field] == "" {
 			t.Fatalf("expected %s validation error, got %#v", field, errs)

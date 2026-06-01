@@ -10,20 +10,12 @@ import (
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
-// validateMerdekaKisiKisiPayload is the shared policy for Kurikulum Merdeka
-// blueprint/kisi-kisi metadata. It is intentionally UI-agnostic so manual
-// forms, AI tools, inline magic actions, and slot executors all converge on
-// the same rule set.
-func validateMerdekaKisiKisiPayload(p slotPayload) map[string]string {
-	return blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
-}
-
 func mergeSlotPayload(current, patch slotPayload) slotPayload {
 	return fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(patch)))
 }
 
 func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string, p slotPayload) map[string]string {
-	errs := validateMerdekaKisiKisiPayload(p)
+	errs := blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
 	if p.Kelas != nil {
 		if phaseErrs := a.validateTenantPhaseValue(ctx, tenantID, "kelas", strings.TrimSpace(*p.Kelas)); len(phaseErrs) > 0 {
 			for k, v := range phaseErrs {

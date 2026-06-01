@@ -69,7 +69,7 @@ type slotPayload struct {
 // validateSlot returns a (fields, ok) tuple for slot payloads.
 func validateSlot(p slotPayload, isCreate bool) map[string]string {
 	_ = isCreate // reserved for create-only checks
-	return validateMerdekaKisiKisiPayload(p)
+	return blueprintsdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
 }
 
 func toDomainSlotPayload(p slotPayload) blueprintsdomain.SlotPayload {
