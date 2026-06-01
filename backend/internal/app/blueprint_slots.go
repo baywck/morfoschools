@@ -66,44 +66,10 @@ type slotPayload struct {
 	IndikatorSoal         *string  `json:"indikatorSoal,omitempty"`
 }
 
-type slotRow struct {
-	ID                    string  `json:"id"`
-	Position              int     `json:"position"`
-	CompetencyID          *string `json:"competencyId,omitempty"`
-	CompetencyCode        *string `json:"competencyCode,omitempty"`
-	CompetencyDescription *string `json:"competencyDescription,omitempty"`
-	Materi                *string `json:"materi,omitempty"`
-	Indikator             *string `json:"indikator,omitempty"`
-	CognitiveLevel        *string `json:"cognitiveLevel,omitempty"`
-	Difficulty            *string `json:"difficulty,omitempty"`
-	QuestionType          *string `json:"questionType,omitempty"`
-	Points                float64 `json:"points"`
-	StimulusID            *string `json:"stimulusId,omitempty"`
-	CPElementID           *string `json:"cpElementId,omitempty"`
-	CapaianPembelajaran   *string `json:"capaianPembelajaran,omitempty"`
-	ElemenCP              *string `json:"elemenCp,omitempty"`
-	TujuanPembelajaran    *string `json:"tujuanPembelajaran,omitempty"`
-	MateriPokok           *string `json:"materiPokok,omitempty"`
-	Kelas                 *string `json:"kelas,omitempty"`
-	Semester              *string `json:"semester,omitempty"`
-	IndikatorSoal         *string `json:"indikatorSoal,omitempty"`
-	// Only populated for exam_blueprint_slots:
-	QuestionID *string `json:"questionId,omitempty"`
-	Filled     bool    `json:"filled"`
-	CreatedAt  string  `json:"createdAt"`
-}
-
 // validateSlot returns a (fields, ok) tuple for slot payloads.
 func validateSlot(p slotPayload, isCreate bool) map[string]string {
 	_ = isCreate // reserved for create-only checks
 	return validateMerdekaKisiKisiPayload(p)
-}
-
-// buildSlotInsertSQL constructs an INSERT statement for either
-// blueprint_template_slots or exam_blueprint_slots. Returns the SQL,
-// args, and any validation errors.
-func buildSlotInsertSQL(table, parentCol, parentID string, position int, p slotPayload) (string, []any) {
-	return blueprintsdomain.BuildSlotInsertSQL(table, parentCol, parentID, position, toDomainSlotPayload(p))
 }
 
 func buildSlotUpdateSQL(table, slotID string, p slotPayload) (string, []any) {
@@ -266,15 +232,7 @@ func (a *App) handleBulkAddTemplateSlots(w http.ResponseWriter, r *http.Request)
 
 	// Lock the next position. We compute once and increment locally to
 	// avoid a query per slot.
-	var nextPos int
-	if err := tx.QueryRowContext(r.Context(),
-		"SELECT COALESCE(MAX(position), -1) + 1 FROM blueprint_template_slots WHERE template_id = $1",
-		templateID,
-	).Scan(&nextPos); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
-			"Could not determine slot positions", r)
-		return
-	}
+	nextPos := blueprintsmodule.NextSlotPosition(r.Context(), tx, "blueprint_template_slots", "template_id", templateID)
 
 	ids := make([]string, 0, len(req.Slots))
 	for _, p := range req.Slots {
