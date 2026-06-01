@@ -278,13 +278,13 @@ func (a *App) handleUpdateCPElement(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
-	res, err := a.db.ExecContext(r.Context(), `UPDATE curriculum_cp_elements SET name=COALESCE(NULLIF($1,''),name), content=COALESCE(NULLIF($2,''),content), sort_order=COALESCE($3,sort_order), updated_at=now() WHERE id=$4`, ptrString(req.Name), ptrString(req.Content), req.SortOrder, r.PathValue("id"))
+	n, err := curriculummodule.UpdateCPElement(r.Context(), a.db, r.PathValue("id"), req.Name, req.Content, req.SortOrder)
 	if err != nil {
 		a.logger.Error("update cp element failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update CP element", r)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if n == 0 {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "CP element not found", r)
 		return
 	}
@@ -295,12 +295,12 @@ func (a *App) handleDeleteCPElement(w http.ResponseWriter, r *http.Request) {
 	if !a.requirePlatformCPWrite(w, r) {
 		return
 	}
-	res, err := a.db.ExecContext(r.Context(), `DELETE FROM curriculum_cp_elements WHERE id=$1`, r.PathValue("id"))
+	n, err := curriculummodule.DeleteCPElement(r.Context(), a.db, r.PathValue("id"))
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not delete CP element", r)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if n == 0 {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "CP element not found", r)
 		return
 	}

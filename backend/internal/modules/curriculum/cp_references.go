@@ -99,3 +99,26 @@ func UpsertCPElement(ctx context.Context, db Queryer, refID, name, content strin
 	err := db.QueryRowContext(ctx, `INSERT INTO curriculum_cp_elements (reference_id,name,content,sort_order) VALUES ($1,$2,$3,$4) ON CONFLICT (reference_id,name) DO UPDATE SET content=EXCLUDED.content, sort_order=EXCLUDED.sort_order, updated_at=now() RETURNING id::text`, refID, name, content, sortOrder).Scan(&id)
 	return id, err
 }
+
+func UpdateCPElement(ctx context.Context, db Execer, id string, name, content *string, sortOrder *int) (int64, error) {
+	res, err := db.ExecContext(ctx, `UPDATE curriculum_cp_elements SET name=COALESCE(NULLIF($1,''),name), content=COALESCE(NULLIF($2,''),content), sort_order=COALESCE($3,sort_order), updated_at=now() WHERE id=$4`, ptrString(name), ptrString(content), sortOrder, id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+func DeleteCPElement(ctx context.Context, db Execer, id string) (int64, error) {
+	res, err := db.ExecContext(ctx, `DELETE FROM curriculum_cp_elements WHERE id=$1`, id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+func ptrString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return strings.TrimSpace(*p)
+}
