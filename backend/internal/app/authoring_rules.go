@@ -2,10 +2,8 @@ package app
 
 import (
 	"context"
-	"strings"
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
-	tenantdomain "morfoschools/backend/internal/domain/tenancy"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
@@ -15,33 +13,9 @@ func mergeSlotPayload(current, patch slotPayload) slotPayload {
 }
 
 func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string, p slotPayload) map[string]string {
-	errs := blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
-	if p.Kelas != nil {
-		if phaseErrs := a.validateTenantPhaseValue(ctx, tenantID, "kelas", strings.TrimSpace(*p.Kelas)); len(phaseErrs) > 0 {
-			for k, v := range phaseErrs {
-				errs[k] = v
-			}
-		}
-	}
-	if p.ElemenCP != nil && strings.TrimSpace(*p.ElemenCP) != "" {
-		fields := blueprintsmodule.ValidateCPElementName(ctx, a.db, strings.TrimSpace(*p.ElemenCP))
-		for k, v := range fields {
-			errs[k] = v
-		}
-	}
-	if p.CPElementID != nil && strings.TrimSpace(*p.CPElementID) != "" {
-		phaseFromKelas := ""
-		if p.Kelas != nil {
-			phaseFromKelas = tenantdomain.GradeLevelToPhase(*p.Kelas)
-		}
-		fields := blueprintsmodule.ValidateCPElementPhase(ctx, a.db, func(ctx context.Context, tenantID string) (tenantdomain.EducationProfile, error) {
-			return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
-		}, tenantID, strings.TrimSpace(*p.CPElementID), phaseFromKelas)
-		for k, v := range fields {
-			errs[k] = v
-		}
-	}
-	return errs
+	return blueprintsmodule.ValidateTenantKisiKisiPayload(ctx, a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, toDomainSlotPayload(p))
 }
 
 func slotPayloadFromQuestionMeta(req struct {

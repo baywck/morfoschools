@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	tenantdomain "morfoschools/backend/internal/domain/tenancy"
 )
 
@@ -24,6 +25,53 @@ func ActiveCPElementNameExists(ctx context.Context, db Queryer, elemen string) (
 }
 
 type TenantEducationProfileLoader func(ctx context.Context, tenantID string) (tenantdomain.EducationProfile, error)
+
+func ValidateTenantKisiKisiPayload(ctx context.Context, db Queryer, loadProfile TenantEducationProfileLoader, tenantID string, p blueprintdomain.SlotPayload) map[string]string {
+	errs := blueprintdomain.ValidateMerdekaSlotPayload(p)
+	if p.Kelas != nil {
+		if phaseErrs := validateTenantPhaseValue(ctx, loadProfile, tenantID, "kelas", strings.TrimSpace(*p.Kelas)); len(phaseErrs) > 0 {
+			for k, v := range phaseErrs {
+				errs[k] = v
+			}
+		}
+	}
+	if p.ElemenCP != nil && strings.TrimSpace(*p.ElemenCP) != "" {
+		fields := ValidateCPElementName(ctx, db, strings.TrimSpace(*p.ElemenCP))
+		for k, v := range fields {
+			errs[k] = v
+		}
+	}
+	if p.CPElementID != nil && strings.TrimSpace(*p.CPElementID) != "" {
+		phaseFromKelas := ""
+		if p.Kelas != nil {
+			phaseFromKelas = tenantdomain.GradeLevelToPhase(*p.Kelas)
+		}
+		fields := ValidateCPElementPhase(ctx, db, loadProfile, tenantID, strings.TrimSpace(*p.CPElementID), phaseFromKelas)
+		for k, v := range fields {
+			errs[k] = v
+		}
+	}
+	return errs
+}
+
+func validateTenantPhaseValue(ctx context.Context, loadProfile TenantEducationProfileLoader, tenantID, field, value string) map[string]string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	phase := tenantdomain.GradeOrPhaseToPhase(value)
+	if phase == "" {
+		return map[string]string{field: "Must be phase A-F or grade level 1-12/I-XII"}
+	}
+	profile, err := loadProfile(ctx, tenantID)
+	if err != nil {
+		return map[string]string{field: "Could not validate tenant enabled phases"}
+	}
+	if !profile.AllowsPhase(phase) {
+		return map[string]string{field: "Value is outside this tenant's enabled phases"}
+	}
+	return nil
+}
 
 func ValidateCPElementName(ctx context.Context, db Queryer, elemen string) map[string]string {
 	elemen = strings.TrimSpace(elemen)
