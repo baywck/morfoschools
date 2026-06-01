@@ -651,42 +651,7 @@ func (a *App) handleGetExamBlueprint(w http.ResponseWriter, r *http.Request) {
 	}
 	tenantID := a.RequireEffectiveTenant(w, r)
 
-	type examBlueprintRow struct {
-		ID                    string  `json:"id"`
-		ExamID                string  `json:"examId"`
-		SourceTemplateID      *string `json:"sourceTemplateId,omitempty"`
-		SourceTemplateVersion *int    `json:"sourceTemplateVersion,omitempty"`
-		CreatedVia            string  `json:"createdVia"`
-		Title                 string  `json:"title"`
-		Description           *string `json:"description,omitempty"`
-		CurriculumCode        string  `json:"curriculumCode"`
-		CompetencyLabel       string  `json:"competencyLabel"`
-		BlueprintType         string  `json:"blueprintType"`
-		TotalSlots            int     `json:"totalSlots"`
-		TotalPoints           float64 `json:"totalPoints"`
-		StrictCoverage        bool    `json:"strictCoverage"`
-		Status                string  `json:"status"`
-		FilledSlots           int     `json:"filledSlots"`
-		Coverage              float64 `json:"coverage"`
-		CreatedAt             string  `json:"createdAt"`
-	}
-
-	var bp examBlueprintRow
-	var srcID, srcVer sql.NullString
-	err := a.db.QueryRowContext(r.Context(), `
-		SELECT b.id::text, b.exam_id::text, b.source_template_id::text,
-		       b.source_template_version::text, b.created_via,
-		       b.title, b.description, c.code, c.competency_label,
-		       b.blueprint_type, b.total_slots, b.total_points, b.strict_coverage,
-		       b.status, b.created_at::text
-		  FROM exam_blueprints b
-		  JOIN curricula c ON c.id = b.curriculum_id
-		 WHERE b.exam_id = $1 AND b.tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&bp.ID, &bp.ExamID, &srcID, &srcVer, &bp.CreatedVia,
-		&bp.Title, &bp.Description, &bp.CurriculumCode, &bp.CompetencyLabel,
-		&bp.BlueprintType, &bp.TotalSlots, &bp.TotalPoints, &bp.StrictCoverage,
-		&bp.Status, &bp.CreatedAt)
+	bp, err := blueprintsmodule.LoadExamBlueprint(r.Context(), a.db, examID, tenantID)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeJSON(w, http.StatusOK, map[string]any{"blueprint": nil})
 		return
@@ -696,28 +661,6 @@ func (a *App) handleGetExamBlueprint(w http.ResponseWriter, r *http.Request) {
 			"Could not load exam blueprint", r)
 		return
 	}
-	if srcID.Valid {
-		v := srcID.String
-		bp.SourceTemplateID = &v
-	}
-	if srcVer.Valid {
-		// version stored as INTEGER but ::text gives string; parse
-		if v, err := strconv.Atoi(srcVer.String); err == nil {
-			bp.SourceTemplateVersion = &v
-		}
-	}
-
-	// Coverage computation
-	_ = a.db.QueryRowContext(r.Context(), `
-		SELECT COUNT(*) FROM exam_blueprint_slots s
-		  JOIN exam_questions q ON q.blueprint_slot_id = s.id
-		 WHERE s.exam_blueprint_id = $1`,
-		bp.ID,
-	).Scan(&bp.FilledSlots)
-	if bp.TotalSlots > 0 {
-		bp.Coverage = float64(bp.FilledSlots) / float64(bp.TotalSlots)
-	}
-
 	writeJSON(w, http.StatusOK, map[string]any{"blueprint": bp})
 }
 
