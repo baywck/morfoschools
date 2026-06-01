@@ -208,9 +208,14 @@ func (a *App) handleCreateCPElement(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
-	id, err := a.upsertCPElement(r.Context(), r.PathValue("id"), req.Name, req.Content, req.SortOrder)
+	id, fields, err := curriculummodule.SaveCPElement(r.Context(), a.db, curriculummodule.SaveCPElementCommand{ReferenceID: r.PathValue("id"), Name: req.Name, Content: req.Content, SortOrder: req.SortOrder})
+	if len(fields) > 0 {
+		writeValidationError(w, fields, r)
+		return
+	}
 	if err != nil {
-		writeValidationError(w, map[string]string{"element": "Name and content are required"}, r)
+		a.logger.Error("create cp element failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create CP element", r)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
@@ -389,18 +394,6 @@ func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelN
 		Elements: elements,
 	})
 	return id, nil, err
-}
-
-func (a *App) upsertCPElement(ctx context.Context, refID, name, content string, sortOrder int) (string, error) {
-	name = normalizeCPText(name)
-	content = normalizeCPText(content)
-	if sortOrder <= 0 {
-		sortOrder = 1
-	}
-	if refID == "" || name == "" || content == "" {
-		return "", fmt.Errorf("invalid element")
-	}
-	return curriculummodule.UpsertCPElement(ctx, a.db, refID, name, content, sortOrder)
 }
 
 func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReferenceRow, map[string]string, error) {

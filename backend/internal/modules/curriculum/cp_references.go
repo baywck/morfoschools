@@ -3,6 +3,7 @@ package curriculum
 import (
 	"context"
 	"database/sql"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -247,4 +248,41 @@ func SaveCPReferenceWithElements(ctx context.Context, db Queryer, cmd SaveCPRefe
 		}
 	}
 	return refID, nil
+}
+
+type SaveCPElementCommand struct {
+	ReferenceID string
+	Name        string
+	Content     string
+	SortOrder   int
+}
+
+func SaveCPElement(ctx context.Context, db Queryer, cmd SaveCPElementCommand) (string, map[string]string, error) {
+	cmd.ReferenceID = strings.TrimSpace(cmd.ReferenceID)
+	cmd.Name = normalizeCPText(cmd.Name)
+	cmd.Content = normalizeCPText(cmd.Content)
+	if cmd.SortOrder <= 0 {
+		cmd.SortOrder = 1
+	}
+	fields := map[string]string{}
+	if cmd.ReferenceID == "" {
+		fields["referenceId"] = "CP reference is required"
+	}
+	if cmd.Name == "" {
+		fields["name"] = "Element name is required"
+	}
+	if cmd.Content == "" {
+		fields["content"] = "Element content is required"
+	}
+	if len(fields) > 0 {
+		return "", fields, nil
+	}
+	id, err := UpsertCPElement(ctx, db, cmd.ReferenceID, cmd.Name, cmd.Content, cmd.SortOrder)
+	return id, nil, err
+}
+
+var cpWhitespace = regexp.MustCompile(`\s+`)
+
+func normalizeCPText(s string) string {
+	return cpWhitespace.ReplaceAllString(strings.TrimSpace(s), " ")
 }
