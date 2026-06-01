@@ -730,53 +730,11 @@ func (a *App) handleListExamBlueprintSlots(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT s.id::text, s.position, s.competency_id::text, s.competency_code,
-		       s.competency_description, s.materi, s.indikator, s.cognitive_level,
-		       s.difficulty, s.question_type, s.points, s.stimulus_id::text,
-		       s.cp_element_id::text, s.capaian_pembelajaran, s.elemen_cp,
-		       s.tujuan_pembelajaran, s.materi_pokok, s.kelas, s.semester, s.indikator_soal,
-		       s.created_at::text,
-		       (SELECT q.id::text FROM exam_questions q WHERE q.blueprint_slot_id = s.id) AS question_id
-		  FROM exam_blueprint_slots s
-		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		 WHERE b.exam_id = $1
-		 ORDER BY s.position`, examID,
-	)
+	out, err := blueprintsmodule.ListExamBlueprintSlots(r.Context(), a.db, examID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load slots", r)
 		return
-	}
-	defer rows.Close()
-
-	out := make([]slotRow, 0)
-	for rows.Next() {
-		var s slotRow
-		var compID, stimID, qID sql.NullString
-		if err := rows.Scan(&s.ID, &s.Position,
-			&compID, &s.CompetencyCode,
-			&s.CompetencyDescription, &s.Materi, &s.Indikator,
-			&s.CognitiveLevel, &s.Difficulty, &s.QuestionType,
-			&s.Points, &stimID,
-			&s.CPElementID, &s.CapaianPembelajaran, &s.ElemenCP,
-			&s.TujuanPembelajaran, &s.MateriPokok, &s.Kelas, &s.Semester, &s.IndikatorSoal,
-			&s.CreatedAt, &qID); err == nil {
-			if compID.Valid {
-				v := compID.String
-				s.CompetencyID = &v
-			}
-			if stimID.Valid {
-				v := stimID.String
-				s.StimulusID = &v
-			}
-			if qID.Valid {
-				v := qID.String
-				s.QuestionID = &v
-				s.Filled = true
-			}
-			out = append(out, s)
-		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": out})
 }
