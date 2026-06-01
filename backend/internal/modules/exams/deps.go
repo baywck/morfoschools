@@ -48,6 +48,7 @@ type Deps struct {
 	ValidateGradeLevel      func(*http.Request, string, string) map[string]string
 	ValidateGroupForExam    func(context.Context, string, string, string) map[string]string
 	ValidateStimulusForExam func(context.Context, string, string, string) map[string]string
+	ValidateQuestionPayload func(string, string, string, []QuestionOption) map[string]string
 	NextSectionPosition     func(context.Context, Queryer, string) int
 	ExamAccessBatch         func(*http.Request, string, AuthContext, []string) map[string]ResourceAccess
 	IsTenantAdmin           func(AuthContext) bool

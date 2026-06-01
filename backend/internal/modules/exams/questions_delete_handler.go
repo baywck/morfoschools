@@ -1,6 +1,9 @@
 package exams
 
-import "net/http"
+import (
+	"context"
+	"net/http"
+)
 
 func (h *Handler) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) {
 	if !h.deps.RequirePermission(w, r, "exams:write") {
@@ -34,4 +37,19 @@ func (h *Handler) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	h.deps.Audit(r, &tenantID, auth.UserID, "questions.delete", "exam_question", qid)
 	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": qid, "status": "deleted"})
+}
+
+// ValidateOptionsAfterMutation simulates the option set after a CRUD mutation
+// and runs ValidateQuestionPayload to catch invariant breaks.
+func (h *Handler) ValidateOptionsAfterMutation(ctx context.Context, tenantID, questionID string, simulated []QuestionOption) (map[string]string, error) {
+	var qType, content, scoringMode string
+	err := h.deps.DB.QueryRowContext(ctx,
+		`SELECT question_type, content, scoring_mode FROM exam_questions
+		  WHERE id = $1 AND tenant_id = $2`,
+		questionID, tenantID,
+	).Scan(&qType, &content, &scoringMode)
+	if err != nil {
+		return nil, err
+	}
+	return h.deps.ValidateQuestionPayload(qType, content, scoringMode, simulated), nil
 }

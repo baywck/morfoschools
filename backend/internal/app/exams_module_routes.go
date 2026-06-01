@@ -22,6 +22,13 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		},
 		ValidateGroupForExam:    a.validateGroupForExam,
 		ValidateStimulusForExam: a.validateStimulusForExam,
+		ValidateQuestionPayload: func(qType, content, scoringMode string, options []examsmodule.QuestionOption) map[string]string {
+			converted := make([]questionOption, 0, len(options))
+			for _, option := range options {
+				converted = append(converted, questionOption(option))
+			}
+			return validateQuestionPayload(qType, content, scoringMode, converted)
+		},
 		NextSectionPosition: func(ctx context.Context, db examsmodule.Queryer, sectionID string) int {
 			return nextSectionPosition(ctx, a.db, sectionID)
 		},
