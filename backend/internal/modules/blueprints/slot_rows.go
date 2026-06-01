@@ -84,3 +84,50 @@ func ListExamBlueprintSlots(ctx context.Context, db Querier, examID string) ([]S
 	}
 	return out, nil
 }
+
+func ListTemplateSlots(ctx context.Context, db Querier, templateID string) ([]SlotRow, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT id::text, position, competency_id::text, competency_code,
+		       competency_description, materi, indikator, cognitive_level,
+		       difficulty, question_type, points, stimulus_id::text,
+		       cp_element_id::text, capaian_pembelajaran, elemen_cp,
+		       tujuan_pembelajaran, materi_pokok, kelas, semester, indikator_soal,
+		       created_at::text
+		  FROM blueprint_template_slots
+		 WHERE template_id = $1
+		 ORDER BY position`, templateID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]SlotRow, 0)
+	for rows.Next() {
+		var s SlotRow
+		var compID, stimID sql.NullString
+		if err := rows.Scan(&s.ID, &s.Position,
+			&compID, &s.CompetencyCode,
+			&s.CompetencyDescription, &s.Materi, &s.Indikator,
+			&s.CognitiveLevel, &s.Difficulty, &s.QuestionType,
+			&s.Points, &stimID,
+			&s.CPElementID, &s.CapaianPembelajaran, &s.ElemenCP,
+			&s.TujuanPembelajaran, &s.MateriPokok, &s.Kelas, &s.Semester, &s.IndikatorSoal,
+			&s.CreatedAt); err != nil {
+			return nil, err
+		}
+		if compID.Valid {
+			v := compID.String
+			s.CompetencyID = &v
+		}
+		if stimID.Valid {
+			v := stimID.String
+			s.StimulusID = &v
+		}
+		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

@@ -156,46 +156,11 @@ func (a *App) handleListTemplateSlots(w http.ResponseWriter, r *http.Request) {
 	if !a.requireBlueprintAccess(w, r, templateID, ActionRead) {
 		return
 	}
-	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT id::text, position, competency_id::text, competency_code,
-		       competency_description, materi, indikator, cognitive_level,
-		       difficulty, question_type, points, stimulus_id::text,
-		       cp_element_id::text, capaian_pembelajaran, elemen_cp,
-		       tujuan_pembelajaran, materi_pokok, kelas, semester, indikator_soal,
-		       created_at::text
-		  FROM blueprint_template_slots
-		 WHERE template_id = $1
-		 ORDER BY position`, templateID,
-	)
+	out, err := blueprintsmodule.ListTemplateSlots(r.Context(), a.db, templateID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load slots", r)
 		return
-	}
-	defer rows.Close()
-
-	out := make([]slotRow, 0)
-	for rows.Next() {
-		var s slotRow
-		var compID, stimID sql.NullString
-		if err := rows.Scan(&s.ID, &s.Position,
-			&compID, &s.CompetencyCode,
-			&s.CompetencyDescription, &s.Materi, &s.Indikator,
-			&s.CognitiveLevel, &s.Difficulty, &s.QuestionType,
-			&s.Points, &stimID,
-			&s.CPElementID, &s.CapaianPembelajaran, &s.ElemenCP,
-			&s.TujuanPembelajaran, &s.MateriPokok, &s.Kelas, &s.Semester, &s.IndikatorSoal,
-			&s.CreatedAt); err == nil {
-			if compID.Valid {
-				v := compID.String
-				s.CompetencyID = &v
-			}
-			if stimID.Valid {
-				v := stimID.String
-				s.StimulusID = &v
-			}
-			out = append(out, s)
-		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": out})
 }
