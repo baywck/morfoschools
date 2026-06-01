@@ -1,4 +1,4 @@
-package app
+package exams
 
 import (
 	"net/http"
@@ -11,11 +11,11 @@ import (
 // RBAC: same as exams.go — exams:read for list, exams:write for mutations.
 // Subject-based teacher restriction is enforced via the parent exam.
 
-func (a *App) registerExamSectionRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/exams/{id}/sections", a.handleListExamSections)
-	mux.HandleFunc("POST /api/v1/exams/{id}/sections", a.handleCreateExamSection)
-	mux.HandleFunc("PATCH /api/v1/exam-sections/{sectionId}", a.handleUpdateExamSection)
-	mux.HandleFunc("DELETE /api/v1/exam-sections/{sectionId}", a.handleDeleteExamSection)
+func (h *Handler) RegisterExamSectionRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/exams/{id}/sections", h.handleListExamSections)
+	mux.HandleFunc("POST /api/v1/exams/{id}/sections", h.handleCreateExamSection)
+	mux.HandleFunc("PATCH /api/v1/exam-sections/{sectionId}", h.handleUpdateExamSection)
+	mux.HandleFunc("DELETE /api/v1/exam-sections/{sectionId}", h.handleDeleteExamSection)
 }
 
 type examSectionRow struct {
@@ -28,17 +28,17 @@ type examSectionRow struct {
 	CreatedAt     string  `json:"createdAt"`
 }
 
-func (a *App) handleListExamSections(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:read") {
+func (h *Handler) handleListExamSections(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:read") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
 	examID := r.PathValue("id")
 
-	rows, err := a.db.QueryContext(r.Context(), `
+	rows, err := h.deps.DB.QueryContext(r.Context(), `
 		SELECT s.id, s.exam_id, s.title, s.description, s.sort_order,
 		       COALESCE((SELECT COUNT(*) FROM exam_questions q WHERE q.section_id = s.id), 0) AS question_count,
 		       s.created_at
@@ -48,7 +48,7 @@ func (a *App) handleListExamSections(w http.ResponseWriter, r *http.Request) {
 		examID, tenantID,
 	)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "sections_lookup_failed", "Could not load sections", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "sections_lookup_failed", "Could not load sections", r)
 		return
 	}
 	defer rows.Close()
@@ -60,27 +60,27 @@ func (a *App) handleListExamSections(w http.ResponseWriter, r *http.Request) {
 			out = append(out, s)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"data": out})
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"data": out})
 }
 
-func (a *App) handleCreateExamSection(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handleCreateExamSection(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	examID := r.PathValue("id")
 
 	// Layered access check (ADR-0009). Replaces prior subject-only gate.
-	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+	if !h.deps.RequireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 
 	var req struct {
 		Title       string `json:"title"`
@@ -88,11 +88,11 @@ func (a *App) handleCreateExamSection(w http.ResponseWriter, r *http.Request) {
 		SortOrder   *int   `json:"sortOrder"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 	if req.Title == "" {
-		writeValidationError(w, map[string]string{"title": "Title is required"}, r)
+		h.deps.WriteValidation(w, map[string]string{"title": "Title is required"}, r)
 		return
 	}
 
@@ -101,50 +101,50 @@ func (a *App) handleCreateExamSection(w http.ResponseWriter, r *http.Request) {
 	if req.SortOrder != nil {
 		sortOrder = *req.SortOrder
 	} else {
-		_ = a.db.QueryRowContext(r.Context(),
+		_ = h.deps.DB.QueryRowContext(r.Context(),
 			`SELECT COALESCE(MAX(sort_order), -1) + 1 FROM exam_sections WHERE exam_id = $1`, examID,
 		).Scan(&sortOrder)
 	}
 
 	var id string
-	if err := a.db.QueryRowContext(r.Context(), `
+	if err := h.deps.DB.QueryRowContext(r.Context(), `
 		INSERT INTO exam_sections (tenant_id, exam_id, title, description, sort_order)
 		VALUES ($1, $2, $3, NULLIF($4,''), $5) RETURNING id`,
 		tenantID, examID, req.Title, req.Description, sortOrder,
 	).Scan(&id); err != nil {
-		a.logger.Error("create exam section failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create section", r)
+		h.deps.Logger.Error("create exam section failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create section", r)
 		return
 	}
 
-	a.audit(r.Context(), &tenantID, auth.UserID, "exam_sections.create", "exam_section", id, r)
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
+	h.deps.Audit(r, &tenantID, auth.UserID, "exam_sections.create", "exam_section", id)
+	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{"id": id})
 }
 
-func (a *App) handleUpdateExamSection(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handleUpdateExamSection(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	sectionID := r.PathValue("sectionId")
 
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 	// Resolve parent exam for layered access check.
 	var examID string
-	if err := a.db.QueryRowContext(r.Context(),
+	if err := h.deps.DB.QueryRowContext(r.Context(),
 		`SELECT exam_id::text FROM exam_sections WHERE id = $1 AND tenant_id = $2`,
 		sectionID, tenantID,
 	).Scan(&examID); err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Section not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Section not found", r)
 		return
 	}
-	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+	if !h.deps.RequireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
 
@@ -154,7 +154,7 @@ func (a *App) handleUpdateExamSection(w http.ResponseWriter, r *http.Request) {
 		SortOrder   *int    `json:"sortOrder"`
 	}
 	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
@@ -180,7 +180,7 @@ func (a *App) handleUpdateExamSection(w http.ResponseWriter, r *http.Request) {
 		add("sort_order", *req.SortOrder)
 	}
 	if len(parts) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"id": sectionID, "status": "no_change"})
+		h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": sectionID, "status": "no_change"})
 		return
 	}
 
@@ -189,39 +189,39 @@ func (a *App) handleUpdateExamSection(w http.ResponseWriter, r *http.Request) {
 		" AND tenant_id = $" + strconv.Itoa(idx+1)
 	args = append(args, sectionID, tenantID)
 
-	if _, err := a.db.ExecContext(r.Context(), q, args...); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update section", r)
+	if _, err := h.deps.DB.ExecContext(r.Context(), q, args...); err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update section", r)
 		return
 	}
 
-	a.audit(r.Context(), &tenantID, auth.UserID, "exam_sections.update", "exam_section", sectionID, r)
-	writeJSON(w, http.StatusOK, map[string]any{"id": sectionID, "status": "updated"})
+	h.deps.Audit(r, &tenantID, auth.UserID, "exam_sections.update", "exam_section", sectionID)
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": sectionID, "status": "updated"})
 }
 
-func (a *App) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	sectionID := r.PathValue("sectionId")
 
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 	// Resolve parent exam for layered access check.
 	var examID string
-	if err := a.db.QueryRowContext(r.Context(),
+	if err := h.deps.DB.QueryRowContext(r.Context(),
 		`SELECT exam_id::text FROM exam_sections WHERE id = $1 AND tenant_id = $2`,
 		sectionID, tenantID,
 	).Scan(&examID); err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Section not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Section not found", r)
 		return
 	}
-	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+	if !h.deps.RequireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
 
@@ -229,13 +229,13 @@ func (a *App) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
 	// the delete and audit the attempt so we have a paper trail when a
 	// teacher tries to remove the last container.
 	var sectionCount int
-	_ = a.db.QueryRowContext(r.Context(),
+	_ = h.deps.DB.QueryRowContext(r.Context(),
 		`SELECT COUNT(*) FROM exam_sections WHERE exam_id = $1 AND tenant_id = $2`,
 		examID, tenantID,
 	).Scan(&sectionCount)
 	if sectionCount <= 1 {
-		a.audit(r.Context(), &tenantID, auth.UserID, "exam_sections.delete_blocked", "exam_section", sectionID, r)
-		writeValidationError(w, map[string]string{
+		h.deps.Audit(r, &tenantID, auth.UserID, "exam_sections.delete_blocked", "exam_section", sectionID)
+		h.deps.WriteValidation(w, map[string]string{
 			"section": "Cannot delete the last section. An exam must have at least one section.",
 		}, r)
 		return
@@ -244,9 +244,9 @@ func (a *App) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
 	// Reassign members to the next section before deleting so the
 	// NOT NULL invariant on exam_questions.section_id holds. We also
 	// rebind orphan groups; both happen inside a single transaction.
-	tx, err := a.db.BeginTx(r.Context(), nil)
+	tx, err := h.deps.DB.BeginTx(r.Context(), nil)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not delete section", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not delete section", r)
 		return
 	}
 	defer tx.Rollback()
@@ -259,7 +259,7 @@ func (a *App) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
 		 LIMIT 1`,
 		examID, tenantID, sectionID,
 	).Scan(&fallbackSectionID); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not resolve fallback section", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not resolve fallback section", r)
 		return
 	}
 
@@ -268,7 +268,7 @@ func (a *App) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
 		  WHERE section_id = $2 AND tenant_id = $3`,
 		fallbackSectionID, sectionID, tenantID,
 	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not reassign questions", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not reassign questions", r)
 		return
 	}
 	if _, err := tx.ExecContext(r.Context(),
@@ -276,7 +276,7 @@ func (a *App) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
 		  WHERE section_id = $2 AND tenant_id = $3`,
 		fallbackSectionID, sectionID, tenantID,
 	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not reassign groups", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not reassign groups", r)
 		return
 	}
 
@@ -285,19 +285,19 @@ func (a *App) handleDeleteExamSection(w http.ResponseWriter, r *http.Request) {
 		sectionID, tenantID,
 	)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not delete section", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not delete section", r)
 		return
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Section not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Section not found", r)
 		return
 	}
 
 	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not finalize section delete", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not finalize section delete", r)
 		return
 	}
 
-	a.audit(r.Context(), &tenantID, auth.UserID, "exam_sections.delete", "exam_section", sectionID, r)
-	writeJSON(w, http.StatusOK, map[string]any{"id": sectionID, "status": "deleted"})
+	h.deps.Audit(r, &tenantID, auth.UserID, "exam_sections.delete", "exam_section", sectionID)
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": sectionID, "status": "deleted"})
 }
