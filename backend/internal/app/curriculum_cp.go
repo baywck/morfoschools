@@ -146,7 +146,11 @@ func (a *App) handleCreateCPReference(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
-	refID, fields, err := a.upsertCPReference(r.Context(), req.LevelCode, req.LevelName, req.SubjectCode, req.SubjectName, req.Phase, req.GeneralCP, req.SourceURL, nil, false)
+	elements := make([]curriculummodule.SaveCPReferenceElement, 0, len(req.Elements))
+	for i, el := range req.Elements {
+		elements = append(elements, curriculummodule.SaveCPReferenceElement{Name: el.Name, Content: el.Content, SortOrder: i + 1})
+	}
+	refID, fields, err := a.saveCPReferenceWithElements(r.Context(), req.LevelCode, req.LevelName, req.SubjectCode, req.SubjectName, req.Phase, req.GeneralCP, req.SourceURL, nil, false, elements)
 	if len(fields) > 0 {
 		writeValidationError(w, fields, r)
 		return
@@ -155,9 +159,6 @@ func (a *App) handleCreateCPReference(w http.ResponseWriter, r *http.Request) {
 		a.logger.Error("create cp reference failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create CP reference", r)
 		return
-	}
-	for i, el := range req.Elements {
-		_, _ = a.upsertCPElement(r.Context(), refID, el.Name, el.Content, i+1)
 	}
 	a.audit(r.Context(), nil, AuthFromContext(r.Context()).UserID, "curriculum_cp.create", "curriculum_cp_reference", refID, r)
 	ref, _ := a.loadCPReference(w, r, refID)
@@ -332,16 +333,62 @@ func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, 
 	}
 	compiled := map[string]any{}
 	_ = json.Unmarshal(body, &compiled)
-	refID, vfields, err := a.upsertCPReference(ctx, payload.Compiled.Params.Level, cpLevelName(payload.Compiled.Params.Level), payload.Compiled.Params.Subject, payload.Subject, payload.Compiled.Params.Phase, payload.Compiled.GeneralInfo, url, compiled, true)
+	elements := make([]curriculummodule.SaveCPReferenceElement, 0, len(payload.Compiled.Elements))
+	for i, el := range payload.Compiled.Elements {
+		elements = append(elements, curriculummodule.SaveCPReferenceElement{Name: el.Name, Content: el.Content, SortOrder: i + 1})
+	}
+	refID, vfields, err := a.saveCPReferenceWithElements(ctx, payload.Compiled.Params.Level, cpLevelName(payload.Compiled.Params.Level), payload.Compiled.Params.Subject, payload.Subject, payload.Compiled.Params.Phase, payload.Compiled.GeneralInfo, url, compiled, true, elements)
 	if len(vfields) > 0 || err != nil {
 		return cpReferenceRow{}, vfields, err
 	}
-	for i, el := range payload.Compiled.Elements {
-		if _, err := a.upsertCPElement(ctx, refID, el.Name, el.Content, i+1); err != nil {
-			return cpReferenceRow{}, nil, err
-		}
-	}
 	return a.loadCPReferenceNoHTTP(ctx, refID)
+}
+
+func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelName, subjectCode, subjectName, phase, generalCP, sourceURL string, compiled any, fromSeed bool, elements []curriculummodule.SaveCPReferenceElement) (string, map[string]string, error) {
+	levelCode = normalizeCPToken(levelCode)
+	subjectCode = normalizeCPToken(subjectCode)
+	phase = strings.ToLower(strings.TrimSpace(phase))
+	subjectName = strings.TrimSpace(subjectName)
+	generalCP = normalizeCPText(generalCP)
+	fields := map[string]string{}
+	if levelCode == "" {
+		fields["levelCode"] = "Level is required"
+	}
+	if subjectCode == "" {
+		fields["subjectCode"] = "Subject is required"
+	}
+	if subjectName == "" {
+		fields["subjectName"] = "Subject name is required"
+	}
+	if phase == "" {
+		fields["phase"] = "Phase is required"
+	}
+	if generalCP == "" {
+		fields["generalCp"] = "General CP is required"
+	}
+	if len(fields) > 0 {
+		return "", fields, nil
+	}
+	b, _ := json.Marshal(compiled)
+	if compiled == nil {
+		b = []byte(`{}`)
+	}
+	id, err := curriculummodule.SaveCPReferenceWithElements(ctx, a.db, curriculummodule.SaveCPReferenceCommand{
+		Reference: curriculummodule.UpsertCPReferenceCommand{
+			LevelCode:   levelCode,
+			LevelName:   levelName,
+			SubjectCode: subjectCode,
+			SubjectName: subjectName,
+			Phase:       phase,
+			GeneralCP:   generalCP,
+			SourceName:  cpSourceName,
+			SourceURL:   sourceURL,
+			Compiled:    b,
+			FromSeed:    fromSeed,
+		},
+		Elements: elements,
+	})
+	return id, nil, err
 }
 
 func (a *App) upsertCPReference(ctx context.Context, levelCode, levelName, subjectCode, subjectName, phase, generalCP, sourceURL string, compiled any, fromSeed bool) (string, map[string]string, error) {

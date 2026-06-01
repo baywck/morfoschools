@@ -220,3 +220,31 @@ func normalizePhases(phases []string) []string {
 	}
 	return out
 }
+
+type SaveCPReferenceElement struct {
+	Name      string
+	Content   string
+	SortOrder int
+}
+
+type SaveCPReferenceCommand struct {
+	Reference UpsertCPReferenceCommand
+	Elements  []SaveCPReferenceElement
+}
+
+func SaveCPReferenceWithElements(ctx context.Context, db Queryer, cmd SaveCPReferenceCommand) (string, error) {
+	refID, err := UpsertCPReference(ctx, db, cmd.Reference)
+	if err != nil {
+		return "", err
+	}
+	for i, el := range cmd.Elements {
+		sortOrder := el.SortOrder
+		if sortOrder <= 0 {
+			sortOrder = i + 1
+		}
+		if _, err := UpsertCPElement(ctx, db, refID, el.Name, el.Content, sortOrder); err != nil {
+			return "", err
+		}
+	}
+	return refID, nil
+}
