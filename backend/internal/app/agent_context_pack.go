@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"strings"
 )
@@ -171,7 +172,7 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 }
 
 func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []agentContextSlotSummary {
-	positions := extractBlueprintSlotPositions(message)
+	positions := blueprint.ExtractSlotPositions(message)
 	if len(positions) == 0 || a.db == nil || examID == "" {
 		return nil
 	}

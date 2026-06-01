@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 var quotedAgentCommandRe = regexp.MustCompile("[\\\"“`]([^\\\"”`]{3,160})[\\\"”`]")
@@ -101,7 +103,7 @@ func sanitizeAgentSuggestedCommand(command string) string {
 	if !ok {
 		return ""
 	}
-	positions := extractBlueprintSlotPositions(command)
+	positions := blueprint.ExtractSlotPositions(command)
 	if len(positions) > 5 {
 		return ""
 	}
@@ -109,7 +111,7 @@ func sanitizeAgentSuggestedCommand(command string) string {
 }
 
 func labelForAgentSuggestedCommand(command string) string {
-	positions := extractBlueprintSlotPositions(command)
+	positions := blueprint.ExtractSlotPositions(command)
 	if len(positions) == 1 {
 		return fmt.Sprintf("Jalankan untuk slot %d", positions[0])
 	}

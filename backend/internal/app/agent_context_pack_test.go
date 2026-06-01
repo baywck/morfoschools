@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
 func TestAgentContextPackCanUseSessionScopeWhenActiveExamMissing(t *testing.T) {
@@ -24,7 +26,7 @@ func TestExtractBlueprintSlotPositionsSupportsNomerNoRange(t *testing.T) {
 		"ubah nomor 7":         {7},
 	}
 	for input, want := range cases {
-		got := extractBlueprintSlotPositions(input)
+		got := blueprint.ExtractSlotPositions(input)
 		if len(got) != len(want) {
 			t.Fatalf("%q expected %v, got %v", input, want, got)
 		}

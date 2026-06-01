@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 type blueprintAgentStoreAdapter struct {
@@ -40,7 +41,7 @@ func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, session
 func (s blueprintAgentStoreAdapter) LoadSlotsByPosition(ctx context.Context, tenantID, examID string, positions []int) ([]blueprint.SlotSummary, error) {
 	out := make([]blueprint.SlotSummary, 0, len(positions))
 	for _, position := range positions {
-		slotID, err := s.app.findExamBlueprintSlotIDByPosition(ctx, tenantID, examID, position)
+		slotID, err := blueprintsmodule.FindExamBlueprintSlotIDByPosition(ctx, s.app.db, tenantID, examID, position)
 		if err != nil || slotID == "" {
 			continue
 		}
