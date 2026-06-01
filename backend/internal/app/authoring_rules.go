@@ -20,65 +20,7 @@ func validateMerdekaKisiKisiPayload(p slotPayload) map[string]string {
 }
 
 func mergeSlotPayload(current, patch slotPayload) slotPayload {
-	merged := current
-	if patch.Position != nil {
-		merged.Position = patch.Position
-	}
-	if patch.CompetencyID != nil {
-		merged.CompetencyID = patch.CompetencyID
-	}
-	if patch.CompetencyCode != nil {
-		merged.CompetencyCode = patch.CompetencyCode
-	}
-	if patch.CompetencyDescription != nil {
-		merged.CompetencyDescription = patch.CompetencyDescription
-	}
-	if patch.Materi != nil {
-		merged.Materi = patch.Materi
-	}
-	if patch.Indikator != nil {
-		merged.Indikator = patch.Indikator
-	}
-	if patch.CognitiveLevel != nil {
-		merged.CognitiveLevel = patch.CognitiveLevel
-	}
-	if patch.Difficulty != nil {
-		merged.Difficulty = patch.Difficulty
-	}
-	if patch.QuestionType != nil {
-		merged.QuestionType = patch.QuestionType
-	}
-	if patch.Points != nil {
-		merged.Points = patch.Points
-	}
-	if patch.StimulusID != nil {
-		merged.StimulusID = patch.StimulusID
-	}
-	if patch.CPElementID != nil {
-		merged.CPElementID = patch.CPElementID
-	}
-	if patch.CapaianPembelajaran != nil {
-		merged.CapaianPembelajaran = patch.CapaianPembelajaran
-	}
-	if patch.ElemenCP != nil {
-		merged.ElemenCP = patch.ElemenCP
-	}
-	if patch.TujuanPembelajaran != nil {
-		merged.TujuanPembelajaran = patch.TujuanPembelajaran
-	}
-	if patch.MateriPokok != nil {
-		merged.MateriPokok = patch.MateriPokok
-	}
-	if patch.Kelas != nil {
-		merged.Kelas = patch.Kelas
-	}
-	if patch.Semester != nil {
-		merged.Semester = patch.Semester
-	}
-	if patch.IndikatorSoal != nil {
-		merged.IndikatorSoal = patch.IndikatorSoal
-	}
-	return merged
+	return fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(patch)))
 }
 
 func nullableStringPtr(ns sql.NullString) *string {
