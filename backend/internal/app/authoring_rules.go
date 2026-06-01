@@ -115,7 +115,7 @@ func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string
 		}
 	}
 	if p.ElemenCP != nil && strings.TrimSpace(*p.ElemenCP) != "" {
-		fields := a.validateElemenCPNameForTenant(ctx, tenantID, strings.TrimSpace(*p.ElemenCP))
+		fields := blueprintsmodule.ValidateCPElementName(ctx, a.db, strings.TrimSpace(*p.ElemenCP))
 		for k, v := range fields {
 			errs[k] = v
 		}
@@ -125,42 +125,14 @@ func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string
 		if p.Kelas != nil {
 			phaseFromKelas = tenantdomain.GradeLevelToPhase(*p.Kelas)
 		}
-		fields := a.validateCPElementForTenantPhase(ctx, tenantID, strings.TrimSpace(*p.CPElementID), phaseFromKelas)
+		fields := blueprintsmodule.ValidateCPElementPhase(ctx, a.db, func(ctx context.Context, tenantID string) (tenantdomain.EducationProfile, error) {
+			return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+		}, tenantID, strings.TrimSpace(*p.CPElementID), phaseFromKelas)
 		for k, v := range fields {
 			errs[k] = v
 		}
 	}
 	return errs
-}
-
-func (a *App) validateElemenCPNameForTenant(ctx context.Context, tenantID, elemen string) map[string]string {
-	elemen = strings.TrimSpace(strings.ToLower(elemen))
-	if elemen == "" {
-		return nil
-	}
-	exists, err := blueprintsmodule.ActiveCPElementNameExists(ctx, a.db, elemen)
-	if err != nil || !exists {
-		return map[string]string{"elemenCp": "Elemen CP harus cocok dengan elemen kurikulum resmi"}
-	}
-	return nil
-}
-
-func (a *App) validateCPElementForTenantPhase(ctx context.Context, tenantID, cpElementID, expectedPhase string) map[string]string {
-	phase, err := blueprintsmodule.ActiveCPElementPhase(ctx, a.db, cpElementID)
-	if err != nil || phase == "" {
-		return map[string]string{"cpElementId": "CP element not found"}
-	}
-	profile, err := tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
-	if err != nil {
-		return map[string]string{"cpElementId": "Could not validate CP element phase"}
-	}
-	if !profile.AllowsPhase(phase) {
-		return map[string]string{"cpElementId": "CP element phase is outside this tenant's enabled phases"}
-	}
-	if expectedPhase != "" && expectedPhase != phase {
-		return map[string]string{"cpElementId": "CP element phase does not match selected kelas"}
-	}
-	return nil
 }
 
 func slotPayloadFromQuestionMeta(req struct {
