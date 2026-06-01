@@ -96,3 +96,14 @@ func IsTemplateSlotLocked(ctx context.Context, db Queryer, tenantID, slotID stri
 	}
 	return templateID.Valid && templateID.String != "", nil
 }
+
+func UpdateExamBlueprintSlot(ctx context.Context, tx Execer, slotID string, p blueprintsdomain.SlotPayload) (bool, error) {
+	q, args := blueprintsdomain.BuildSlotUpdateSQL("exam_blueprint_slots", slotID, p)
+	if q == "" {
+		return false, nil
+	}
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return false, err
+	}
+	return true, nil
+}

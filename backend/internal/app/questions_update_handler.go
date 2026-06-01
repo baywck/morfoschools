@@ -385,13 +385,13 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if effectiveSlotID != "" {
-			sq, sargs := buildSlotUpdateSQL("exam_blueprint_slots", effectiveSlotID, slotPatch)
-			if sq != "" {
-				if _, err := tx.ExecContext(r.Context(), sq, sargs...); err != nil {
-					a.logger.Error("slot writeback failed", "error", err)
-					writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not patch slot metadata", r)
-					return
-				}
+			updated, err := a.updateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, slotPatch)
+			if err != nil {
+				a.logger.Error("slot writeback failed", "error", err)
+				writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not patch slot metadata", r)
+				return
+			}
+			if updated {
 				a.audit(r.Context(), &tenantID, auth.UserID, "exam_blueprints.slot_updated", "exam_blueprint_slot", effectiveSlotID, r)
 			}
 		}
