@@ -192,21 +192,11 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 			  WHERE id = $1 AND tenant_id = $2`,
 			qid, tenantID,
 		).Scan(&slotID)
-		if slotID.Valid && slotID.String != "" {
-			var templateID sql.NullString
-			_ = a.db.QueryRowContext(r.Context(), `
-				SELECT b.template_id::text
-				  FROM exam_blueprint_slots s
-				  JOIN exam_blueprints b ON b.id = s.blueprint_id
-				 WHERE s.id = $1 AND s.tenant_id = $2`,
-				slotID.String, tenantID,
-			).Scan(&templateID)
-			if templateID.Valid && templateID.String != "" && *req.QuestionType != curType {
-				writeValidationError(w, map[string]string{
-					"questionType": "Type is locked from template; unlink the slot first",
-				}, r)
-				return
-			}
+		if slotID.Valid && slotID.String != "" && a.isTemplateSlotLocked(r.Context(), tenantID, slotID.String) && *req.QuestionType != curType {
+			writeValidationError(w, map[string]string{
+				"questionType": "Type is locked from template; unlink the slot first",
+			}, r)
+			return
 		}
 		switch *req.QuestionType {
 		case "multiple_choice", "true_false", "short_answer", "essay":

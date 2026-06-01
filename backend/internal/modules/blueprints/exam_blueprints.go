@@ -81,3 +81,18 @@ func RecomputeExamBlueprintTotals(ctx context.Context, tx Execer, blueprintID st
 	)
 	return err
 }
+
+func IsTemplateSlotLocked(ctx context.Context, db Queryer, tenantID, slotID string) (bool, error) {
+	var templateID sql.NullString
+	err := db.QueryRowContext(ctx, `
+		SELECT b.source_template_id::text
+		  FROM exam_blueprint_slots s
+		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
+		 WHERE s.id = $1 AND s.tenant_id = $2`,
+		slotID, tenantID,
+	).Scan(&templateID)
+	if err != nil {
+		return false, err
+	}
+	return templateID.Valid && templateID.String != "", nil
+}

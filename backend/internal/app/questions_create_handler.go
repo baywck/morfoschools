@@ -373,6 +373,12 @@ func (a *App) loadExamUsesKisiKisi(ctx context.Context, tenantID, examID string)
 // ensureExamBlueprint returns the exam's blueprint id, creating an
 // ad-hoc one when missing. Runs inside the supplied transaction so the
 // question insert and blueprint creation share a fate.
+
+func (a *App) isTemplateSlotLocked(ctx context.Context, tenantID, slotID string) bool {
+	locked, err := blueprintsmodule.IsTemplateSlotLocked(ctx, a.db, tenantID, slotID)
+	return err == nil && locked
+}
+
 func (a *App) ensureExamBlueprint(ctx context.Context, tx *sql.Tx, tenantID, examID string) (string, error) {
 	return blueprintsmodule.EnsureExamBlueprint(ctx, tx, tenantID, examID)
 }
