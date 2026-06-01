@@ -2,8 +2,8 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"strings"
 )
 
@@ -170,13 +170,6 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 	return out
 }
 
-func truncateNullStringForPrompt(value sql.NullString, maxChars int) string {
-	if !value.Valid {
-		return ""
-	}
-	return truncateForPrompt(strings.TrimSpace(value.String), maxChars)
-}
-
 func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []agentContextSlotSummary {
 	positions := extractBlueprintSlotPositions(message)
 	if len(positions) == 0 || a.db == nil || examID == "" {
@@ -193,31 +186,21 @@ func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID,
 }
 
 func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenantID, examID string, position int) (agentContextSlotSummary, bool) {
-	var slot agentContextSlotSummary
-	var cp, tp, material, indicator sql.NullString
-	err := a.db.QueryRowContext(ctx, `
-		SELECT s.position,
-		       COALESCE(NULLIF(TRIM(s.elemen_cp), ''), 'unknown') AS elemen_cp,
-		       COALESCE(NULLIF(TRIM(s.cognitive_level), ''), 'unknown') AS cognitive_level,
-		       COALESCE(NULLIF(TRIM(s.question_type), ''), 'unknown') AS question_type,
-		       NULLIF(TRIM(COALESCE(s.materi_pokok, s.materi, '')), '') AS materi,
-		       NULLIF(TRIM(COALESCE(s.indikator_soal, s.indikator, '')), '') AS indikator,
-		       NULLIF(TRIM(s.capaian_pembelajaran), '') AS capaian_pembelajaran,
-		       NULLIF(TRIM(s.tujuan_pembelajaran), '') AS tujuan_pembelajaran,
-		       EXISTS(SELECT 1 FROM exam_questions eq WHERE eq.blueprint_slot_id=s.id) AS connected
-		FROM exam_blueprint_slots s
-		JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		WHERE (NULLIF($1,'')::uuid IS NULL OR b.tenant_id=NULLIF($1,'')::uuid) AND b.exam_id=$2 AND s.position=$3
-		LIMIT 1
-	`, tenantID, examID, position).Scan(&slot.Position, &slot.ElemenCP, &slot.CognitiveLevel, &slot.QuestionType, &material, &indicator, &cp, &tp, &slot.Connected)
-	if err != nil {
+	slot, ok := blueprintsmodule.LoadAgentContextSlotByPosition(ctx, a.db, tenantID, examID, position)
+	if !ok {
 		return agentContextSlotSummary{}, false
 	}
-	slot.CapaianPembelajaran = truncateNullStringForPrompt(cp, 360)
-	slot.TujuanPembelajaran = truncateNullStringForPrompt(tp, 280)
-	slot.MateriPokok = truncateNullStringForPrompt(material, 160)
-	slot.IndikatorSoal = truncateNullStringForPrompt(indicator, 320)
-	return slot, true
+	return agentContextSlotSummary{
+		Position:            slot.Position,
+		ElemenCP:            slot.ElemenCP,
+		CapaianPembelajaran: slot.CapaianPembelajaran,
+		TujuanPembelajaran:  slot.TujuanPembelajaran,
+		MateriPokok:         slot.MateriPokok,
+		CognitiveLevel:      slot.CognitiveLevel,
+		QuestionType:        slot.QuestionType,
+		IndikatorSoal:       slot.IndikatorSoal,
+		Connected:           slot.Connected,
+	}, true
 }
 
 func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID string) agentContextBlueprint {
@@ -230,62 +213,30 @@ func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID st
 	if a.db == nil || examID == "" {
 		return bp
 	}
-	rows, err := a.db.QueryContext(ctx, `
-		SELECT s.position,
-		       COALESCE(NULLIF(TRIM(s.elemen_cp), ''), 'unknown') AS elemen_cp,
-		       COALESCE(NULLIF(TRIM(s.cognitive_level), ''), 'unknown') AS cognitive_level,
-		       COALESCE(NULLIF(TRIM(s.question_type), ''), 'unknown') AS question_type,
-		       NULLIF(TRIM(COALESCE(s.materi_pokok, s.materi, '')), '') AS materi,
-		       NULLIF(TRIM(COALESCE(s.indikator_soal, s.indikator, '')), '') AS indikator,
-		       NULLIF(TRIM(s.capaian_pembelajaran), '') AS capaian_pembelajaran,
-		       NULLIF(TRIM(s.tujuan_pembelajaran), '') AS tujuan_pembelajaran,
-		       EXISTS(SELECT 1 FROM exam_questions eq WHERE eq.blueprint_slot_id=s.id) AS connected
-		FROM exam_blueprint_slots s
-		JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		WHERE (NULLIF($1,'')::uuid IS NULL OR b.tenant_id=NULLIF($1,'')::uuid) AND b.exam_id=$2
-		ORDER BY s.position ASC
-		LIMIT 80
-	`, tenantID, examID)
+	loaded, err := blueprintsmodule.LoadAgentBlueprintContext(ctx, a.db, tenantID, examID)
 	if err != nil {
 		a.logger.Error("loadAgentBlueprintContext query failed", "tenantID", tenantID, "examID", examID, "error", err)
 		return bp
 	}
-	defer rows.Close()
-	seenMaterial := map[string]bool{}
-	seenIndicator := map[string]bool{}
-	for rows.Next() {
-		var position int
-		var element, level, qType string
-		var material, indicator, cp, tp sql.NullString
-		var connected bool
-		if err := rows.Scan(&position, &element, &level, &qType, &material, &indicator, &cp, &tp, &connected); err != nil {
-			continue
-		}
-		bp.ExistingSlotCount++
-		bp.ByElement[element]++
-		bp.ByCognitiveLevel[level]++
-		bp.ByQuestionType[qType]++
-		bp.Slots = append(bp.Slots, agentContextSlotSummary{Position: position, ElemenCP: element, CapaianPembelajaran: truncateNullStringForPrompt(cp, 360), TujuanPembelajaran: truncateNullStringForPrompt(tp, 280), MateriPokok: truncateNullStringForPrompt(material, 160), CognitiveLevel: level, QuestionType: qType, IndikatorSoal: truncateNullStringForPrompt(indicator, 320), Connected: connected})
-		if material.Valid {
-			m := strings.TrimSpace(material.String)
-			key := strings.ToLower(m)
-			if m != "" && !seenMaterial[key] && len(bp.RecentMaterials) < 20 {
-				seenMaterial[key] = true
-				bp.RecentMaterials = append(bp.RecentMaterials, truncateForPrompt(m, 180))
-			} else if m != "" && seenMaterial[key] && len(bp.PotentialDuplicateHint) < 10 {
-				bp.PotentialDuplicateHint = append(bp.PotentialDuplicateHint, "materi repeated: "+truncateForPrompt(m, 120))
-			}
-		}
-		if indicator.Valid {
-			ind := strings.TrimSpace(indicator.String)
-			key := strings.ToLower(ind)
-			if ind != "" && !seenIndicator[key] && len(bp.RecentIndicators) < 20 {
-				seenIndicator[key] = true
-				bp.RecentIndicators = append(bp.RecentIndicators, truncateForPrompt(ind, 220))
-			} else if ind != "" && seenIndicator[key] && len(bp.PotentialDuplicateHint) < 10 {
-				bp.PotentialDuplicateHint = append(bp.PotentialDuplicateHint, "indikator repeated: "+truncateForPrompt(ind, 120))
-			}
-		}
+	bp.ExistingSlotCount = loaded.ExistingSlotCount
+	bp.ByElement = loaded.ByElement
+	bp.ByCognitiveLevel = loaded.ByCognitiveLevel
+	bp.ByQuestionType = loaded.ByQuestionType
+	bp.RecentMaterials = loaded.RecentMaterials
+	bp.RecentIndicators = loaded.RecentIndicators
+	bp.PotentialDuplicateHint = loaded.PotentialDuplicateHint
+	for _, slot := range loaded.Slots {
+		bp.Slots = append(bp.Slots, agentContextSlotSummary{
+			Position:            slot.Position,
+			ElemenCP:            slot.ElemenCP,
+			CapaianPembelajaran: slot.CapaianPembelajaran,
+			TujuanPembelajaran:  slot.TujuanPembelajaran,
+			MateriPokok:         slot.MateriPokok,
+			CognitiveLevel:      slot.CognitiveLevel,
+			QuestionType:        slot.QuestionType,
+			IndikatorSoal:       slot.IndikatorSoal,
+			Connected:           slot.Connected,
+		})
 	}
 	return bp
 }
