@@ -29,6 +29,8 @@ type Deps struct {
 	RequireEffectiveTenant func(http.ResponseWriter, *http.Request) string
 	RequireCSRF            func(http.ResponseWriter, *http.Request) bool
 	RequireExamAccess      func(http.ResponseWriter, *http.Request, string, ExamAction) bool
+	RequireSubjectAccess   func(http.ResponseWriter, *http.Request, string, AuthContext, string) bool
+	IsAdminOverrideRole    func(AuthContext) bool
 	ValidateGradeLevel     func(*http.Request, string, string) map[string]string
 	ExamAccessBatch        func(*http.Request, string, AuthContext, []string) map[string]ResourceAccess
 	IsTenantAdmin          func(AuthContext) bool

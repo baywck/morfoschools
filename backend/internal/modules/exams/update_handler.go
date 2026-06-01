@@ -1,4 +1,4 @@
-package app
+package exams
 
 import (
 	"fmt"
@@ -7,25 +7,25 @@ import (
 	"strings"
 )
 
-func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) HandleUpdateExam(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	examID := r.PathValue("id")
 	if examID == "" {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Exam ID is required", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Exam ID is required", r)
 		return
 	}
 	// Layered access: owner / collaborator(editor) / admin / subject fallback.
 	// Replaces the prior subject-only gate per ADR-0009.
-	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+	if !h.deps.RequireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
 
@@ -35,16 +35,16 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 		GradeLevel   *string
 		UsesKisiKisi bool
 	}
-	err := a.db.QueryRowContext(r.Context(),
+	err := h.deps.DB.QueryRowContext(r.Context(),
 		`SELECT status, subject_id::text, grade_level, uses_kisi_kisi FROM exams WHERE id = $1 AND tenant_id = $2`,
 		examID, tenantID,
 	).Scan(&current.Status, &current.SubjectID, &current.GradeLevel, &current.UsesKisiKisi)
 	if err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Exam not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Exam not found", r)
 		return
 	}
 
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 
 	var req struct {
 		Title                 *string  `json:"title"`
@@ -60,8 +60,8 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 		ShowResultImmediately *bool    `json:"showResultImmediately"`
 		UsesKisiKisi          *bool    `json:"usesKisiKisi"`
 	}
-	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+	if err := h.readJSON(r, &req); err != nil {
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
@@ -83,14 +83,14 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 		if strings.TrimSpace(*req.GradeLevel) != currentGrade {
 			immutableFields["gradeLevel"] = "Grade cannot be changed after exam creation"
 		}
-		if fields := a.validateTenantGradeLevel(r.Context(), tenantID, *req.GradeLevel); len(fields) > 0 {
+		if fields := h.deps.ValidateGradeLevel(r, tenantID, *req.GradeLevel); len(fields) > 0 {
 			for k, v := range fields {
 				immutableFields[k] = v
 			}
 		}
 	}
 	if len(immutableFields) > 0 {
-		writeValidationError(w, immutableFields, r)
+		h.deps.WriteValidation(w, immutableFields, r)
 		return
 	}
 
@@ -101,15 +101,15 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 	var toggleWarning string
 	var toggleHint string
 	if req.UsesKisiKisi != nil && *req.UsesKisiKisi != current.UsesKisiKisi {
-		if current.Status != "draft" && !isAdminOverrideRole(auth) {
-			writeErrorJSON(w, http.StatusConflict, "invalid_state",
+		if current.Status != "draft" && !h.deps.IsAdminOverrideRole(auth) {
+			h.deps.WriteError(w, http.StatusConflict, "invalid_state",
 				"Kisi-kisi toggle can only change while exam is draft", r)
 			return
 		}
 		isDisable := current.UsesKisiKisi && !*req.UsesKisiKisi
 		if isDisable {
 			var boundCount int
-			_ = a.db.QueryRowContext(r.Context(), `
+			_ = h.deps.DB.QueryRowContext(r.Context(), `
 				SELECT COUNT(*) FROM exam_questions q
 				 WHERE q.exam_id = $1 AND q.tenant_id = $2 AND q.blueprint_slot_id IS NOT NULL`,
 				examID, tenantID,
@@ -124,11 +124,11 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 			// but no blueprint, the user will land on an empty canvas.
 			// Surface a CTA to apply a template or generate from existing.
 			var questionCount, blueprintCount int
-			_ = a.db.QueryRowContext(r.Context(),
+			_ = h.deps.DB.QueryRowContext(r.Context(),
 				`SELECT COUNT(*) FROM exam_questions WHERE exam_id = $1 AND tenant_id = $2`,
 				examID, tenantID,
 			).Scan(&questionCount)
-			_ = a.db.QueryRowContext(r.Context(),
+			_ = h.deps.DB.QueryRowContext(r.Context(),
 				`SELECT COUNT(*) FROM exam_blueprints WHERE exam_id = $1 AND tenant_id = $2`,
 				examID, tenantID,
 			).Scan(&blueprintCount)
@@ -148,7 +148,7 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 			curSubject = *current.SubjectID
 		}
 		if *req.SubjectID != curSubject {
-			if !a.requireExamSubjectAccess(w, r, tenantID, auth, *req.SubjectID) {
+			if !h.deps.RequireSubjectAccess(w, r, tenantID, auth, *req.SubjectID) {
 				return
 			}
 		}
@@ -189,7 +189,7 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.DurationMinutes != nil {
 		if *req.DurationMinutes < 0 || *req.DurationMinutes > 9999 {
-			writeValidationError(w, map[string]string{"durationMinutes": "Duration must be a maximum of 4 digits"}, r)
+			h.deps.WriteValidation(w, map[string]string{"durationMinutes": "Duration must be a maximum of 4 digits"}, r)
 			return
 		}
 		add("duration_minutes", *req.DurationMinutes)
@@ -214,7 +214,7 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(args) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"id": examID, "status": "no_change"})
+		h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": examID, "status": "no_change"})
 		return
 	}
 
@@ -223,13 +223,13 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 		" AND tenant_id = $" + strconv.Itoa(idx+1)
 	args = append(args, examID, tenantID)
 
-	if _, err := a.db.ExecContext(r.Context(), q, args...); err != nil {
-		a.logger.Error("update exam failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update exam", r)
+	if _, err := h.deps.DB.ExecContext(r.Context(), q, args...); err != nil {
+		h.deps.Logger.Error("update exam failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update exam", r)
 		return
 	}
 
-	a.audit(r.Context(), &tenantID, auth.UserID, "exams.update", "exam", examID, r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "exams.update", "exam", examID)
 	resp := map[string]any{"id": examID, "status": "updated"}
 	if toggleWarning != "" {
 		resp["warning"] = toggleWarning
@@ -237,5 +237,5 @@ func (a *App) handleUpdateExam(w http.ResponseWriter, r *http.Request) {
 	if toggleHint != "" {
 		resp["hint"] = toggleHint
 	}
-	writeJSON(w, http.StatusOK, resp)
+	h.deps.WriteJSON(w, http.StatusOK, resp)
 }

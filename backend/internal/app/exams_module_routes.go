@@ -19,11 +19,17 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		ValidateGradeLevel: func(r *http.Request, tenantID string, gradeLevel string) map[string]string {
 			return a.validateTenantGradeLevel(r.Context(), tenantID, gradeLevel)
 		},
+		RequireSubjectAccess: func(w http.ResponseWriter, r *http.Request, tenantID string, auth examsmodule.AuthContext, subjectID string) bool {
+			return a.requireExamSubjectAccess(w, r, tenantID, &AuthContext{UserID: auth.UserID, Roles: auth.Roles}, subjectID)
+		},
 		ExamAccessBatch: func(r *http.Request, tenantID string, auth examsmodule.AuthContext, ids []string) map[string]examsmodule.ResourceAccess {
 			return a.examAccessBatch(r.Context(), tenantID, &AuthContext{UserID: auth.UserID, Roles: auth.Roles}, ids)
 		},
 		IsTenantAdmin: func(auth examsmodule.AuthContext) bool {
 			return isTenantAdmin(&AuthContext{UserID: auth.UserID, Roles: auth.Roles})
+		},
+		IsAdminOverrideRole: func(auth examsmodule.AuthContext) bool {
+			return isAdminOverrideRole(&AuthContext{UserID: auth.UserID, Roles: auth.Roles})
 		},
 		AuthFromContext: func(r *http.Request) examsmodule.AuthContext {
 			auth := AuthFromContext(r.Context())
