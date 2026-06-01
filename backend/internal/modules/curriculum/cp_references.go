@@ -283,6 +283,10 @@ func SaveCPElement(ctx context.Context, db Queryer, cmd SaveCPElementCommand) (s
 
 var cpWhitespace = regexp.MustCompile(`\s+`)
 
-func normalizeCPText(s string) string {
+func NormalizeCPText(s string) string {
 	return cpWhitespace.ReplaceAllString(strings.TrimSpace(s), " ")
+}
+
+func normalizeCPText(s string) string {
+	return NormalizeCPText(s)
 }

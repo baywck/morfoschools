@@ -354,7 +354,7 @@ func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelN
 	subjectCode = normalizeCPToken(subjectCode)
 	phase = strings.ToLower(strings.TrimSpace(phase))
 	subjectName = strings.TrimSpace(subjectName)
-	generalCP = normalizeCPText(generalCP)
+	generalCP = curriculummodule.NormalizeCPText(generalCP)
 	fields := map[string]string{}
 	if levelCode == "" {
 		fields["levelCode"] = "Level is required"
