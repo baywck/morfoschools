@@ -3,10 +3,13 @@ package curriculum
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"regexp"
 	"strconv"
 	"strings"
 )
+
+const CPSourceName = "Kemendikdasmen Capaian Pembelajaran"
 
 type CPElementRow struct {
 	ID        string `json:"id"`
@@ -84,10 +87,14 @@ type UpsertCPReferenceCommand struct {
 	SourceName  string
 	SourceURL   string
 	Compiled    []byte
+	CompiledAny any
 	FromSeed    bool
 }
 
 func UpsertCPReference(ctx context.Context, db Queryer, cmd UpsertCPReferenceCommand) (string, error) {
+	if len(cmd.Compiled) == 0 && cmd.CompiledAny != nil {
+		cmd.Compiled, _ = json.Marshal(cmd.CompiledAny)
+	}
 	if len(cmd.Compiled) == 0 {
 		cmd.Compiled = []byte(`{}`)
 	}

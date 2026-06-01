@@ -3,15 +3,12 @@ package app
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"net/http"
 	"strings"
 
 	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 	"morfoschools/backend/internal/platform/httpx"
 )
-
-const cpSourceName = "Kemendikdasmen Capaian Pembelajaran"
 
 type cpElementRow = curriculummodule.CPElementRow
 
@@ -107,7 +104,10 @@ func (a *App) handleCreateCPReference(w http.ResponseWriter, r *http.Request) {
 	for i, el := range req.Elements {
 		elements = append(elements, curriculummodule.SaveCPReferenceElement{Name: el.Name, Content: el.Content, SortOrder: i + 1})
 	}
-	refID, fields, err := a.saveCPReferenceWithElements(r.Context(), req.LevelCode, req.LevelName, req.SubjectCode, req.SubjectName, req.Phase, req.GeneralCP, req.SourceURL, nil, false, elements)
+	refID, fields, err := curriculummodule.SaveValidatedCPReferenceWithElements(r.Context(), a.db, curriculummodule.SaveCPReferenceCommand{
+		Reference: curriculummodule.UpsertCPReferenceCommand{LevelCode: req.LevelCode, LevelName: req.LevelName, SubjectCode: req.SubjectCode, SubjectName: req.SubjectName, Phase: req.Phase, GeneralCP: req.GeneralCP, SourceName: curriculummodule.CPSourceName, SourceURL: req.SourceURL},
+		Elements:  elements,
+	})
 	if len(fields) > 0 {
 		writeValidationError(w, fields, r)
 		return
@@ -260,34 +260,14 @@ func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, 
 	if len(fields) > 0 || err != nil {
 		return cpReferenceRow{}, fields, err
 	}
-	refID, vfields, err := a.saveCPReferenceWithElements(ctx, result.Payload.Compiled.Params.Level, curriculummodule.CPLevelName(result.Payload.Compiled.Params.Level), result.Payload.Compiled.Params.Subject, result.Payload.Subject, result.Payload.Compiled.Params.Phase, result.Payload.Compiled.GeneralInfo, result.URL, result.Compiled, true, result.Elements)
+	refID, vfields, err := curriculummodule.SaveValidatedCPReferenceWithElements(ctx, a.db, curriculummodule.SaveCPReferenceCommand{
+		Reference: curriculummodule.UpsertCPReferenceCommand{LevelCode: result.Payload.Compiled.Params.Level, LevelName: curriculummodule.CPLevelName(result.Payload.Compiled.Params.Level), SubjectCode: result.Payload.Compiled.Params.Subject, SubjectName: result.Payload.Subject, Phase: result.Payload.Compiled.Params.Phase, GeneralCP: result.Payload.Compiled.GeneralInfo, SourceName: curriculummodule.CPSourceName, SourceURL: result.URL, CompiledAny: result.Compiled, FromSeed: true},
+		Elements:  result.Elements,
+	})
 	if len(vfields) > 0 || err != nil {
 		return cpReferenceRow{}, vfields, err
 	}
 	return a.loadCPReferenceNoHTTP(ctx, refID)
-}
-
-func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelName, subjectCode, subjectName, phase, generalCP, sourceURL string, compiled any, fromSeed bool, elements []curriculummodule.SaveCPReferenceElement) (string, map[string]string, error) {
-	b, _ := json.Marshal(compiled)
-	if compiled == nil {
-		b = []byte(`{}`)
-	}
-	id, fields, err := curriculummodule.SaveValidatedCPReferenceWithElements(ctx, a.db, curriculummodule.SaveCPReferenceCommand{
-		Reference: curriculummodule.UpsertCPReferenceCommand{
-			LevelCode:   levelCode,
-			LevelName:   levelName,
-			SubjectCode: subjectCode,
-			SubjectName: subjectName,
-			Phase:       phase,
-			GeneralCP:   generalCP,
-			SourceName:  cpSourceName,
-			SourceURL:   sourceURL,
-			Compiled:    b,
-			FromSeed:    fromSeed,
-		},
-		Elements: elements,
-	})
-	return id, fields, err
 }
 
 func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReferenceRow, map[string]string, error) {
@@ -297,11 +277,4 @@ func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReference
 
 func (a *App) loadCPReferenceRow(ctx context.Context, id string) (cpReferenceRow, error) {
 	return curriculummodule.LoadCPReference(ctx, a.db, id)
-}
-
-func ptrString(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return strings.TrimSpace(*p)
 }
