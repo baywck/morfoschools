@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	tenantdomain "morfoschools/backend/internal/domain/tenancy"
 )
@@ -49,6 +50,46 @@ func NormalizeTenantEducationProfile(schoolType string, phases []string, include
 
 func ParseDBTextArray(value string) []string {
 	return tenantdomain.ParseDBTextArray(value)
+}
+
+type EducationProfileLoader func(ctx context.Context, tenantID string) (EducationProfile, error)
+
+func ValidateTenantPhaseValue(ctx context.Context, loadProfile EducationProfileLoader, tenantID, field, value string) map[string]string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	phase := tenantdomain.GradeOrPhaseToPhase(value)
+	if phase == "" {
+		return map[string]string{field: "Must be phase A-F or grade level 1-12/I-XII"}
+	}
+	profile, err := loadProfile(ctx, tenantID)
+	if err != nil {
+		return map[string]string{field: "Could not validate tenant enabled phases"}
+	}
+	if !profile.AllowsPhase(phase) {
+		return map[string]string{field: "Value is outside this tenant's enabled phases"}
+	}
+	return nil
+}
+
+func ValidateTenantGradeLevel(ctx context.Context, loadProfile EducationProfileLoader, tenantID, gradeLevel string) map[string]string {
+	gradeLevel = strings.TrimSpace(gradeLevel)
+	if gradeLevel == "" {
+		return nil
+	}
+	phase := tenantdomain.GradeLevelToPhase(gradeLevel)
+	if phase == "" {
+		return map[string]string{"gradeLevel": "Grade level must be 1-12 or I-XII"}
+	}
+	profile, err := loadProfile(ctx, tenantID)
+	if err != nil {
+		return map[string]string{"gradeLevel": "Could not validate tenant grade range"}
+	}
+	if !profile.AllowsPhase(phase) {
+		return map[string]string{"gradeLevel": "Grade level is outside this tenant's enabled phases"}
+	}
+	return nil
 }
 
 func LoadTenantEducationProfile(ctx context.Context, db Queryer, tenantID string) (EducationProfile, error) {
