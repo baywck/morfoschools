@@ -240,7 +240,7 @@ func (a *App) validateCPElementForTenantPhase(ctx context.Context, tenantID, cpE
 	if err != nil {
 		return map[string]string{"cpElementId": "Could not validate CP element phase"}
 	}
-	if !profile.allowsPhase(phase) {
+	if !tenantEducationProfileAllowsPhase(profile, phase) {
 		return map[string]string{"cpElementId": "CP element phase is outside this tenant's enabled phases"}
 	}
 	if expectedPhase != "" && expectedPhase != phase {
