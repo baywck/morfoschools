@@ -87,7 +87,7 @@ func (h *Handler) handleCreateExamSection(w http.ResponseWriter, r *http.Request
 		Description string `json:"description"`
 		SortOrder   *int   `json:"sortOrder"`
 	}
-	if err := readJSON(r, &req); err != nil {
+	if err := h.readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
@@ -153,7 +153,7 @@ func (h *Handler) handleUpdateExamSection(w http.ResponseWriter, r *http.Request
 		Description *string `json:"description"`
 		SortOrder   *int    `json:"sortOrder"`
 	}
-	if err := readJSON(r, &req); err != nil {
+	if err := h.readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}

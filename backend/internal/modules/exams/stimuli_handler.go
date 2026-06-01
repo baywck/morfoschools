@@ -1,4 +1,4 @@
-package app
+package exams
 
 import (
 	"context"
@@ -30,14 +30,14 @@ import (
 // collaborator junction table for stimuli — too granular, and the
 // snapshot semantics protect exams from rogue edits anyway).
 
-func (a *App) registerStimuliRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/stimuli", a.handleListStimuli)
-	mux.HandleFunc("POST /api/v1/stimuli", a.handleCreateStimulus)
-	mux.HandleFunc("GET /api/v1/stimuli/{id}", a.handleGetStimulus)
-	mux.HandleFunc("PATCH /api/v1/stimuli/{id}", a.handleUpdateStimulus)
-	mux.HandleFunc("PATCH /api/v1/stimuli/{id}/archive", a.handleArchiveStimulus)
-	mux.HandleFunc("PATCH /api/v1/stimuli/{id}/promote", a.handlePromoteStimulus)
-	mux.HandleFunc("POST /api/v1/stimuli/{id}/sync-snapshot", a.handleSyncStimulusSnapshot)
+func (h *Handler) RegisterStimuliRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/stimuli", h.handleListStimuli)
+	mux.HandleFunc("POST /api/v1/stimuli", h.handleCreateStimulus)
+	mux.HandleFunc("GET /api/v1/stimuli/{id}", h.handleGetStimulus)
+	mux.HandleFunc("PATCH /api/v1/stimuli/{id}", h.handleUpdateStimulus)
+	mux.HandleFunc("PATCH /api/v1/stimuli/{id}/archive", h.handleArchiveStimulus)
+	mux.HandleFunc("PATCH /api/v1/stimuli/{id}/promote", h.handlePromoteStimulus)
+	mux.HandleFunc("POST /api/v1/stimuli/{id}/sync-snapshot", h.handleSyncStimulusSnapshot)
 }
 
 type stimulusRow struct {
@@ -55,15 +55,15 @@ type stimulusRow struct {
 	UpdatedAt    string  `json:"updatedAt"`
 }
 
-func (a *App) handleListStimuli(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:read") {
+func (h *Handler) handleListStimuli(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:read") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 
 	p := httpx.ParsePagination(r)
 	search := httpx.QueryString(r, "search", "")
@@ -80,33 +80,33 @@ func (a *App) handleListStimuli(w http.ResponseWriter, r *http.Request) {
 
 	switch lifecycle {
 	case "all":
-		if !isTenantAdmin(auth) {
-			writeErrorJSON(w, http.StatusForbidden, "forbidden",
+		if !h.deps.IsTenantAdmin(auth) {
+			h.deps.WriteError(w, http.StatusForbidden, "forbidden",
 				"lifecycle=all is restricted to tenant admins", r)
 			return
 		}
 	case "exam_scoped":
 		if parentExamID == "" {
-			writeErrorJSON(w, http.StatusBadRequest, "invalid_request",
+			h.deps.WriteError(w, http.StatusBadRequest, "invalid_request",
 				"lifecycle=exam_scoped requires parentExamId", r)
 			return
 		}
-		if !a.requireExamAccess(w, r, parentExamID, ActionRead) {
+		if !h.deps.RequireExamAccess(w, r, parentExamID, ActionRead) {
 			return
 		}
 	case "archived":
 		// Allowed only to tenant admins; otherwise users could enumerate
 		// other teachers' archived stimuli. Owners can still see their
 		// own archives via the dedicated owner filter (future).
-		if !isTenantAdmin(auth) {
-			writeErrorJSON(w, http.StatusForbidden, "forbidden",
+		if !h.deps.IsTenantAdmin(auth) {
+			h.deps.WriteError(w, http.StatusForbidden, "forbidden",
 				"lifecycle=archived is restricted to tenant admins", r)
 			return
 		}
 	case "shared", "":
 		lifecycle = "shared"
 	default:
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request",
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request",
 			"lifecycle must be shared/exam_scoped/archived/all", r)
 		return
 	}
@@ -141,11 +141,11 @@ func (a *App) handleListStimuli(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var total int
-	if err := a.db.QueryRowContext(r.Context(),
+	if err := h.deps.DB.QueryRowContext(r.Context(),
 		"SELECT COUNT(*) FROM stimuli"+whereClause, args...,
 	).Scan(&total); err != nil {
-		a.logger.Error("count stimuli failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
+		h.deps.Logger.Error("count stimuli failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load stimuli", r)
 		return
 	}
@@ -156,7 +156,7 @@ func (a *App) handleListStimuli(w http.ResponseWriter, r *http.Request) {
 	offsetArg := "$" + strconv.Itoa(idx)
 	args = append(args, p.PageSize, p.Offset)
 
-	rows, err := a.db.QueryContext(r.Context(),
+	rows, err := h.deps.DB.QueryContext(r.Context(),
 		`SELECT s.id::text, s.owner_user_id::text, COALESCE(u.display_name, ''),
 		        s.type, s.title, s.content, s.source, s.lifecycle,
 		        COALESCE(s.parent_exam_id::text, ''), s.usage_count,
@@ -166,8 +166,8 @@ func (a *App) handleListStimuli(w http.ResponseWriter, r *http.Request) {
 			` ORDER BY s.updated_at DESC LIMIT `+limitArg+` OFFSET `+offsetArg, args...,
 	)
 	if err != nil {
-		a.logger.Error("list stimuli failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
+		h.deps.Logger.Error("list stimuli failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load stimuli", r)
 		return
 	}
@@ -188,23 +188,23 @@ func (a *App) handleListStimuli(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(out, p, total))
+	h.deps.WriteJSON(w, http.StatusOK, httpx.NewPaginatedResponse(out, p, total))
 }
 
-func (a *App) handleGetStimulus(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:read") {
+func (h *Handler) handleGetStimulus(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:read") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
 	id := r.PathValue("id")
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 
 	var s stimulusRow
 	var parentRaw string
-	err := a.db.QueryRowContext(r.Context(), `
+	err := h.deps.DB.QueryRowContext(r.Context(), `
 		SELECT s.id::text, s.owner_user_id::text, COALESCE(u.display_name, ''),
 		       s.type, s.title, s.content, s.source, s.lifecycle,
 		       COALESCE(s.parent_exam_id::text, ''), s.usage_count,
@@ -217,7 +217,7 @@ func (a *App) handleGetStimulus(w http.ResponseWriter, r *http.Request) {
 		&s.Type, &s.Title, &s.Content, &s.Source, &s.Lifecycle,
 		&parentRaw, &s.UsageCount, &s.CreatedAt, &s.UpdatedAt)
 	if err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
 		return
 	}
 
@@ -232,33 +232,33 @@ func (a *App) handleGetStimulus(w http.ResponseWriter, r *http.Request) {
 		if parentRaw == "" {
 			// Defensive: exam_scoped without parent should never happen,
 			// but if data drift produced it, deny rather than leak.
-			writeErrorJSON(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
+			h.deps.WriteError(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
 			return
 		}
-		if !a.requireExamAccess(w, r, parentRaw, ActionRead) {
+		if !h.deps.RequireExamAccess(w, r, parentRaw, ActionRead) {
 			return
 		}
 	case "archived":
-		if !isTenantAdmin(auth) && (auth == nil || auth.UserID != s.OwnerUserID) {
-			writeErrorJSON(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
+		if !h.deps.IsTenantAdmin(auth) && (auth.UserID != s.OwnerUserID) {
+			h.deps.WriteError(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
 			return
 		}
 	}
 	if parentRaw != "" {
 		s.ParentExamID = &parentRaw
 	}
-	writeJSON(w, http.StatusOK, s)
+	h.deps.WriteJSON(w, http.StatusOK, s)
 }
 
-func (a *App) handleCreateStimulus(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handleCreateStimulus(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
@@ -269,8 +269,8 @@ func (a *App) handleCreateStimulus(w http.ResponseWriter, r *http.Request) {
 		Lifecycle    string  `json:"lifecycle"`    // "exam_scoped" | "shared"
 		ParentExamID *string `json:"parentExamId"` // required when lifecycle=exam_scoped
 	}
-	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+	if err := h.deps.ReadJSON(r, &req); err != nil {
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
 		return
 	}
 	req.Title = strings.TrimSpace(req.Title)
@@ -294,25 +294,25 @@ func (a *App) handleCreateStimulus(w http.ResponseWriter, r *http.Request) {
 		fields["parentExamId"] = "parentExamId is required for exam_scoped stimuli"
 	}
 	if len(fields) > 0 {
-		writeValidationError(w, fields, r)
+		h.deps.WriteValidation(w, fields, r)
 		return
 	}
 
 	// If exam_scoped, verify the caller can write to the parent exam.
 	if req.Lifecycle == "exam_scoped" && req.ParentExamID != nil {
-		if !a.requireExamAccess(w, r, *req.ParentExamID, ActionWrite) {
+		if !h.deps.RequireExamAccess(w, r, *req.ParentExamID, ActionWrite) {
 			return
 		}
 	}
 
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 	parent := ""
 	if req.ParentExamID != nil {
 		parent = *req.ParentExamID
 	}
 
 	var id string
-	err := a.db.QueryRowContext(r.Context(), `
+	err := h.deps.DB.QueryRowContext(r.Context(), `
 		INSERT INTO stimuli (
 		    tenant_id, owner_user_id, type, title, content, source,
 		    lifecycle, parent_exam_id
@@ -323,31 +323,31 @@ func (a *App) handleCreateStimulus(w http.ResponseWriter, r *http.Request) {
 		req.Lifecycle, parent,
 	).Scan(&id)
 	if err != nil {
-		a.logger.Error("create stimulus failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
+		h.deps.Logger.Error("create stimulus failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed",
 			"Could not create stimulus", r)
 		return
 	}
 
-	a.audit(r.Context(), &tenantID, auth.UserID, "stimuli.create", "stimulus", id, r)
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "lifecycle": req.Lifecycle})
+	h.deps.Audit(r, &tenantID, auth.UserID, "stimuli.create", "stimulus", id)
+	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{"id": id, "lifecycle": req.Lifecycle})
 }
 
-func (a *App) handleUpdateStimulus(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handleUpdateStimulus(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	id := r.PathValue("id")
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 
-	if !a.requireStimulusEditAccess(w, r, tenantID, auth, id) {
+	if !h.requireStimulusEditAccess(w, r, tenantID, auth, id) {
 		return
 	}
 
@@ -356,8 +356,8 @@ func (a *App) handleUpdateStimulus(w http.ResponseWriter, r *http.Request) {
 		Content *string `json:"content"`
 		Source  *string `json:"source"`
 	}
-	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+	if err := h.deps.ReadJSON(r, &req); err != nil {
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
 		return
 	}
 
@@ -369,8 +369,8 @@ func (a *App) handleUpdateStimulus(w http.ResponseWriter, r *http.Request) {
 	// (citation) are always allowed because the snapshot does not store
 	// it.
 	if req.Title != nil || req.Content != nil {
-		if locked, msg := a.stimulusContentLocked(r.Context(), id, tenantID); locked {
-			writeErrorJSON(w, http.StatusConflict, "invalid_state", msg, r)
+		if locked, msg := h.stimulusContentLocked(r.Context(), id, tenantID); locked {
+			h.deps.WriteError(w, http.StatusConflict, "invalid_state", msg, r)
 			return
 		}
 	}
@@ -397,20 +397,20 @@ func (a *App) handleUpdateStimulus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(args) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"id": id, "status": "no_change"})
+		h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": "no_change"})
 		return
 	}
 
 	q := "UPDATE stimuli SET " + strings.Join(parts, ", ") +
 		" WHERE id = $" + strconv.Itoa(idx) + " AND tenant_id = $" + strconv.Itoa(idx+1)
 	args = append(args, id, tenantID)
-	if _, err := a.db.ExecContext(r.Context(), q, args...); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
+	if _, err := h.deps.DB.ExecContext(r.Context(), q, args...); err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed",
 			"Could not update stimulus", r)
 		return
 	}
-	a.audit(r.Context(), &tenantID, auth.UserID, "stimuli.update", "stimulus", id, r)
-	writeJSON(w, http.StatusOK, map[string]any{"id": id, "status": "updated"})
+	h.deps.Audit(r, &tenantID, auth.UserID, "stimuli.update", "stimulus", id)
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": "updated"})
 }
 
 // stimulusContentLocked checks whether any exam_question_group references
@@ -419,9 +419,9 @@ func (a *App) handleUpdateStimulus(w http.ResponseWriter, r *http.Request) {
 // must not change — even owner/admin should not alter the source while
 // frozen snapshots reference it. Source-only metadata edits are
 // permitted because snapshots do not include source.
-func (a *App) stimulusContentLocked(ctx context.Context, stimulusID, tenantID string) (bool, string) {
+func (h *Handler) stimulusContentLocked(ctx context.Context, stimulusID, tenantID string) (bool, string) {
 	var publishedCount, attemptedCount int
-	_ = a.db.QueryRowContext(ctx, `
+	_ = h.deps.DB.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(CASE WHEN e.status = 'published' THEN 1 ELSE 0 END), 0),
 		       COALESCE(SUM(CASE WHEN EXISTS(
 		           SELECT 1 FROM exam_attempts a WHERE a.exam_id = e.id
@@ -445,26 +445,26 @@ func (a *App) stimulusContentLocked(ctx context.Context, stimulusID, tenantID st
 // every exam_question_group referencing this stimulus. Allowed only
 // when ALL linked exams are status='draft' AND have zero attempts —
 // once any exam is published or attempted, the snapshot is frozen.
-func (a *App) handleSyncStimulusSnapshot(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handleSyncStimulusSnapshot(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	id := r.PathValue("id")
-	auth := AuthFromContext(r.Context())
-	if !a.requireStimulusEditAccess(w, r, tenantID, auth, id) {
+	auth := h.deps.AuthFromContext(r)
+	if !h.requireStimulusEditAccess(w, r, tenantID, auth, id) {
 		return
 	}
 
 	// Verify all linked groups belong to draft exams with zero attempts.
 	var nonDraft, attempted int
-	_ = a.db.QueryRowContext(r.Context(), `
+	_ = h.deps.DB.QueryRowContext(r.Context(), `
 		SELECT COALESCE(SUM(CASE WHEN e.status != 'draft' THEN 1 ELSE 0 END), 0),
 		       COALESCE(SUM(CASE WHEN EXISTS(
 		           SELECT 1 FROM exam_attempts a WHERE a.exam_id = e.id
@@ -475,12 +475,12 @@ func (a *App) handleSyncStimulusSnapshot(w http.ResponseWriter, r *http.Request)
 		id, tenantID,
 	).Scan(&nonDraft, &attempted)
 	if nonDraft > 0 || attempted > 0 {
-		writeErrorJSON(w, http.StatusConflict, "invalid_state",
+		h.deps.WriteError(w, http.StatusConflict, "invalid_state",
 			"Sync requires every linked exam to be draft with zero attempts. Cannot refresh frozen snapshots.", r)
 		return
 	}
 
-	res, err := a.db.ExecContext(r.Context(), `
+	res, err := h.deps.DB.ExecContext(r.Context(), `
 		UPDATE exam_question_groups g SET
 		    stimulus_title_snapshot = s.title,
 		    stimulus_body_snapshot  = s.content,
@@ -491,120 +491,120 @@ func (a *App) handleSyncStimulusSnapshot(w http.ResponseWriter, r *http.Request)
 		id, tenantID,
 	)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "sync_failed",
+		h.deps.WriteError(w, http.StatusInternalServerError, "sync_failed",
 			"Could not sync stimulus snapshots", r)
 		return
 	}
 	count, _ := res.RowsAffected()
-	a.audit(r.Context(), &tenantID, auth.UserID, "stimuli.sync_snapshot", "stimulus", id, r)
-	writeJSON(w, http.StatusOK, map[string]any{
+	h.deps.Audit(r, &tenantID, auth.UserID, "stimuli.sync_snapshot", "stimulus", id)
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{
 		"id":            id,
 		"status":        "synced",
 		"groupsUpdated": count,
 	})
 }
 
-func (a *App) handleArchiveStimulus(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handleArchiveStimulus(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	id := r.PathValue("id")
-	auth := AuthFromContext(r.Context())
-	if !a.requireStimulusEditAccess(w, r, tenantID, auth, id) {
+	auth := h.deps.AuthFromContext(r)
+	if !h.requireStimulusEditAccess(w, r, tenantID, auth, id) {
 		return
 	}
 
-	if _, err := a.db.ExecContext(r.Context(),
+	if _, err := h.deps.DB.ExecContext(r.Context(),
 		`UPDATE stimuli SET lifecycle = 'archived', updated_at = now()
 		  WHERE id = $1 AND tenant_id = $2 AND lifecycle != 'archived'`,
 		id, tenantID,
 	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "archive_failed",
+		h.deps.WriteError(w, http.StatusInternalServerError, "archive_failed",
 			"Could not archive stimulus", r)
 		return
 	}
-	a.audit(r.Context(), &tenantID, auth.UserID, "stimuli.archive", "stimulus", id, r)
-	writeJSON(w, http.StatusOK, map[string]any{"id": id, "status": "archived"})
+	h.deps.Audit(r, &tenantID, auth.UserID, "stimuli.archive", "stimulus", id)
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": "archived"})
 }
 
 // handlePromoteStimulus moves an exam_scoped stimulus into the
 // tenant-wide library (lifecycle = shared, parent_exam_id cleared).
 // Useful when a stimulus created inline turns out to be reusable.
-func (a *App) handlePromoteStimulus(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) handlePromoteStimulus(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 	id := r.PathValue("id")
-	auth := AuthFromContext(r.Context())
-	if !a.requireStimulusEditAccess(w, r, tenantID, auth, id) {
+	auth := h.deps.AuthFromContext(r)
+	if !h.requireStimulusEditAccess(w, r, tenantID, auth, id) {
 		return
 	}
 
-	res, err := a.db.ExecContext(r.Context(), `
+	res, err := h.deps.DB.ExecContext(r.Context(), `
 		UPDATE stimuli SET lifecycle = 'shared', parent_exam_id = NULL, updated_at = now()
 		 WHERE id = $1 AND tenant_id = $2 AND lifecycle = 'exam_scoped'`,
 		id, tenantID,
 	)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "promote_failed",
+		h.deps.WriteError(w, http.StatusInternalServerError, "promote_failed",
 			"Could not promote stimulus", r)
 		return
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		writeErrorJSON(w, http.StatusConflict, "invalid_state",
+		h.deps.WriteError(w, http.StatusConflict, "invalid_state",
 			"Stimulus is not exam_scoped", r)
 		return
 	}
-	a.audit(r.Context(), &tenantID, auth.UserID, "stimuli.promote", "stimulus", id, r)
-	writeJSON(w, http.StatusOK, map[string]any{"id": id, "status": "shared"})
+	h.deps.Audit(r, &tenantID, auth.UserID, "stimuli.promote", "stimulus", id)
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": "shared"})
 }
 
 // requireStimulusEditAccess checks owner-or-admin for stimulus mutations.
 // Stimuli have no collaborator table (per ADR), so the rule is simpler
 // than the exam/course/blueprint helpers.
-func (a *App) requireStimulusEditAccess(
+func (h *Handler) requireStimulusEditAccess(
 	w http.ResponseWriter, r *http.Request,
-	tenantID string, auth *AuthContext, stimulusID string,
+	tenantID string, auth AuthContext, stimulusID string,
 ) bool {
-	if isTenantAdmin(auth) {
+	if h.deps.IsTenantAdmin(auth) {
 		// Confirm existence in tenant
 		var exists bool
-		_ = a.db.QueryRowContext(r.Context(),
+		_ = h.deps.DB.QueryRowContext(r.Context(),
 			`SELECT EXISTS(SELECT 1 FROM stimuli WHERE id = $1 AND tenant_id = $2)`,
 			stimulusID, tenantID,
 		).Scan(&exists)
 		if !exists {
-			writeErrorJSON(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
+			h.deps.WriteError(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
 			return false
 		}
 		return true
 	}
 
 	var ownerID string
-	err := a.db.QueryRowContext(r.Context(),
+	err := h.deps.DB.QueryRowContext(r.Context(),
 		`SELECT owner_user_id::text FROM stimuli WHERE id = $1 AND tenant_id = $2`,
 		stimulusID, tenantID,
 	).Scan(&ownerID)
 	if err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Stimulus not found", r)
 		return false
 	}
 	if ownerID != auth.UserID {
-		writeErrorJSON(w, http.StatusForbidden, "forbidden",
+		h.deps.WriteError(w, http.StatusForbidden, "forbidden",
 			"Only the owner or a tenant admin can edit this stimulus", r)
 		return false
 	}
