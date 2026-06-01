@@ -1,12 +1,15 @@
 package app
 
-import "testing"
+import (
+	questionsdomain "morfoschools/backend/internal/domain/questions"
+	"testing"
+)
 
 func TestValidateAgentCreateBlueprintSlotsDoesNotBlockPedagogicalIssues(t *testing.T) {
 	a := &App{}
 	args := agentCreateBlueprintSlotsArgs{
 		ExamID: "",
-		Slots: []agentBlueprintSlotDraft{{
+		Slots: []questionsdomain.BlueprintSlotDraft{{
 			CapaianPembelajaran: "KD 3.1 contoh lama",
 			ElemenCP:            "Pancasila",
 			TujuanPembelajaran:  "Menganalisis nilai Pancasila",
@@ -26,7 +29,7 @@ func TestValidateAgentCreateBlueprintSlotsDoesNotBlockPedagogicalIssues(t *testi
 }
 
 func TestAppendBlueprintSlotQualityWarningsIncludesFatalCurriculumIssues(t *testing.T) {
-	args := appendBlueprintSlotQualityWarnings(agentCreateBlueprintSlotsArgs{Slots: []agentBlueprintSlotDraft{{
+	args := appendBlueprintSlotQualityWarnings(agentCreateBlueprintSlotsArgs{Slots: []questionsdomain.BlueprintSlotDraft{{
 		Position:            21,
 		CapaianPembelajaran: "KD 3.1 contoh lama",
 		ElemenCP:            "Pancasila",

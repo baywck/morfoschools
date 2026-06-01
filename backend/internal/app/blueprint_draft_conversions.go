@@ -1,15 +1,16 @@
 package app
 
 import (
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"time"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 )
 
-func appDraftsFromBlueprintSlots(slots []blueprint.SlotDraft) []agentBlueprintSlotDraft {
-	out := make([]agentBlueprintSlotDraft, 0, len(slots))
+func appDraftsFromBlueprintSlots(slots []blueprint.SlotDraft) []questionsdomain.BlueprintSlotDraft {
+	out := make([]questionsdomain.BlueprintSlotDraft, 0, len(slots))
 	for _, slot := range slots {
-		out = append(out, agentBlueprintSlotDraft{
+		out = append(out, questionsdomain.BlueprintSlotDraft{
 			Position:            slot.Position,
 			CapaianPembelajaran: slot.CapaianPembelajaran,
 			ElemenCP:            slot.ElemenCP,

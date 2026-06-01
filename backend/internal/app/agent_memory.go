@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"time"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
@@ -17,12 +18,12 @@ type agentSessionMemory struct {
 }
 
 type agentBlueprintDraftMemo struct {
-	DraftID   string                    `json:"draftId"`
-	Range     string                    `json:"range,omitempty"`
-	Status    string                    `json:"status"`
-	Source    string                    `json:"source,omitempty"`
-	Slots     []agentBlueprintSlotDraft `json:"slots,omitempty"`
-	CreatedAt string                    `json:"createdAt,omitempty"`
+	DraftID   string                               `json:"draftId"`
+	Range     string                               `json:"range,omitempty"`
+	Status    string                               `json:"status"`
+	Source    string                               `json:"source,omitempty"`
+	Slots     []questionsdomain.BlueprintSlotDraft `json:"slots,omitempty"`
+	CreatedAt string                               `json:"createdAt,omitempty"`
 }
 
 func (a *App) loadAgentSessionMemory(ctx context.Context, tenantID, sessionID, scopeKey string) agentSessionMemory {

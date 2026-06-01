@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
@@ -31,7 +32,7 @@ func (a *App) executeAgentCreateBlueprintSlots(ctx context.Context, tenantID, us
 	return agentWorkflowResult{Workflow: agentWorkflowCreateBlueprintSlots, Data: map[string]any{"examId": args.ExamID, "blueprintId": blueprintID, "createdSlots": created}}, nil
 }
 
-func toBlueprintModuleAgentSlotDrafts(slots []agentBlueprintSlotDraft) []blueprintsmodule.AgentSlotDraft {
+func toBlueprintModuleAgentSlotDrafts(slots []questionsdomain.BlueprintSlotDraft) []blueprintsmodule.AgentSlotDraft {
 	out := make([]blueprintsmodule.AgentSlotDraft, 0, len(slots))
 	for _, slot := range slots {
 		out = append(out, blueprintsmodule.AgentSlotDraft{
