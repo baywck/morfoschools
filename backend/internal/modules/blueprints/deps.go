@@ -21,3 +21,8 @@ type DBTX interface {
 	Queryer
 	Execer
 }
+
+type DB interface {
+	Queryer
+	Querier
+}

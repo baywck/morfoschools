@@ -416,188 +416,22 @@ func (a *App) handleListSlotsWithQuestions(w http.ResponseWriter, r *http.Reques
 	}
 	tenantID := a.RequireEffectiveTenant(w, r)
 
-	type stimulusRef struct {
-		ID    string `json:"id"`
-		Title string `json:"title"`
-	}
-	type groupRef struct {
-		ID            string  `json:"id"`
-		StimulusTitle *string `json:"stimulusTitle,omitempty"`
-	}
-	type slotQuestion struct {
-		ID           string       `json:"id"`
-		Content      string       `json:"content"`
-		QuestionType string       `json:"questionType"`
-		Points       float64      `json:"points"`
-		SortOrder    int          `json:"sortOrder"`
-		Stimulus     *stimulusRef `json:"stimulus,omitempty"`
-		Group        *groupRef    `json:"group,omitempty"`
-	}
-	type slotWithQuestion struct {
-		slotRow
-		Question *slotQuestion `json:"question"`
-	}
-
-	// Pull source template id up-front so response can mark template-cloned slots.
-	var bpTemplateID sql.NullString
-	_ = a.db.QueryRowContext(r.Context(),
-		`SELECT source_template_id::text FROM exam_blueprints WHERE exam_id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&bpTemplateID)
-
-	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT s.id::text, s.position, s.competency_id::text, s.competency_code,
-		       s.competency_description, s.materi, s.indikator, s.cognitive_level,
-		       s.difficulty, s.question_type, s.points, s.stimulus_id::text,
-		       s.cp_element_id::text, s.capaian_pembelajaran, s.elemen_cp,
-		       s.tujuan_pembelajaran, s.materi_pokok, s.kelas, s.semester, s.indikator_soal,
-		       s.created_at::text,
-		       q.id::text, q.content, q.question_type, q.points, q.sort_order,
-		       q.stimulus_id::text, q.group_id::text,
-		       st.title, g.stimulus_title_snapshot
-		  FROM exam_blueprint_slots s
-		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		  LEFT JOIN exam_questions q ON q.blueprint_slot_id = s.id
-		  LEFT JOIN stimuli st ON st.id = q.stimulus_id
-		  LEFT JOIN exam_question_groups g ON g.id = q.group_id
-		 WHERE b.exam_id = $1 AND b.tenant_id = $2
-		 ORDER BY s.position`,
-		examID, tenantID,
-	)
+	result, err := blueprintsmodule.ListSlotsWithQuestions(r.Context(), a.db, examID, tenantID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load slots with questions", r)
 		return
 	}
-	defer rows.Close()
-
-	slots := make([]slotWithQuestion, 0)
-	filled := 0
-	for rows.Next() {
-		var s slotWithQuestion
-		var compID, stimID sql.NullString
-		var qID, qContent, qType sql.NullString
-		var qPoints sql.NullFloat64
-		var qSortOrder sql.NullInt64
-		var qStimulusID, qGroupID, qStimulusTitle, qGroupSnapTitle sql.NullString
-		if err := rows.Scan(&s.ID, &s.Position,
-			&compID, &s.CompetencyCode,
-			&s.CompetencyDescription, &s.Materi, &s.Indikator,
-			&s.CognitiveLevel, &s.Difficulty, &s.QuestionType,
-			&s.Points, &stimID,
-			&s.CPElementID, &s.CapaianPembelajaran, &s.ElemenCP,
-			&s.TujuanPembelajaran, &s.MateriPokok, &s.Kelas, &s.Semester, &s.IndikatorSoal,
-			&s.CreatedAt,
-			&qID, &qContent, &qType, &qPoints, &qSortOrder,
-			&qStimulusID, &qGroupID,
-			&qStimulusTitle, &qGroupSnapTitle); err != nil {
-			continue
-		}
-		if compID.Valid {
-			v := compID.String
-			s.CompetencyID = &v
-		}
-		if stimID.Valid {
-			v := stimID.String
-			s.StimulusID = &v
-		}
-		if qID.Valid {
-			s.QuestionID = &qID.String
-			s.Filled = true
-			filled++
-			s.Question = &slotQuestion{
-				ID:      qID.String,
-				Content: qContent.String,
-			}
-			if qType.Valid {
-				s.Question.QuestionType = qType.String
-			}
-			if qPoints.Valid {
-				s.Question.Points = qPoints.Float64
-			}
-			if qSortOrder.Valid {
-				s.Question.SortOrder = int(qSortOrder.Int64)
-			}
-			if qStimulusID.Valid {
-				ref := stimulusRef{ID: qStimulusID.String}
-				if qStimulusTitle.Valid {
-					ref.Title = qStimulusTitle.String
-				}
-				s.Question.Stimulus = &ref
-			}
-			if qGroupID.Valid {
-				ref := groupRef{ID: qGroupID.String}
-				if qGroupSnapTitle.Valid {
-					t := qGroupSnapTitle.String
-					ref.StimulusTitle = &t
-				}
-				s.Question.Group = &ref
-			}
-		}
-		slots = append(slots, s)
-	}
-
-	// Unlinked questions: any question in this exam without a
-	// blueprint_slot_id. Carries stimulus + group summaries so the
-	// canvas's "unlinked" pane can render the same affordances.
-	unlinkedRows, uerr := a.db.QueryContext(r.Context(), `
-		SELECT q.id::text, q.content, q.question_type, q.points, q.sort_order,
-		       q.stimulus_id::text, q.group_id::text,
-		       st.title, g.stimulus_title_snapshot
-		  FROM exam_questions q
-		  LEFT JOIN stimuli st ON st.id = q.stimulus_id
-		  LEFT JOIN exam_question_groups g ON g.id = q.group_id
-		 WHERE q.exam_id = $1 AND q.tenant_id = $2 AND q.blueprint_slot_id IS NULL
-		 ORDER BY q.sort_order, q.created_at`,
-		examID, tenantID,
-	)
-	type unlinkedRow struct {
-		ID           string       `json:"id"`
-		Content      string       `json:"content"`
-		QuestionType string       `json:"questionType"`
-		Points       float64      `json:"points"`
-		SortOrder    int          `json:"sortOrder"`
-		Stimulus     *stimulusRef `json:"stimulus,omitempty"`
-		Group        *groupRef    `json:"group,omitempty"`
-	}
-	unlinked := make([]unlinkedRow, 0)
-	if uerr == nil {
-		defer unlinkedRows.Close()
-		for unlinkedRows.Next() {
-			var u unlinkedRow
-			var stimID, groupID, stimTitle, groupTitle sql.NullString
-			if err := unlinkedRows.Scan(&u.ID, &u.Content, &u.QuestionType, &u.Points, &u.SortOrder,
-				&stimID, &groupID, &stimTitle, &groupTitle); err == nil {
-				if stimID.Valid {
-					ref := stimulusRef{ID: stimID.String}
-					if stimTitle.Valid {
-						ref.Title = stimTitle.String
-					}
-					u.Stimulus = &ref
-				}
-				if groupID.Valid {
-					ref := groupRef{ID: groupID.String}
-					if groupTitle.Valid {
-						t := groupTitle.String
-						ref.StimulusTitle = &t
-					}
-					u.Group = &ref
-				}
-				unlinked = append(unlinked, u)
-			}
-		}
-	}
-
 	resp := map[string]any{
-		"slots":    slots,
-		"unlinked": unlinked,
+		"slots":    result.Slots,
+		"unlinked": result.Unlinked,
 		"coverage": map[string]int{
-			"filled": filled,
-			"total":  len(slots),
+			"filled": result.Filled,
+			"total":  len(result.Slots),
 		},
 	}
-	if bpTemplateID.Valid && bpTemplateID.String != "" {
-		resp["sourceTemplateId"] = bpTemplateID.String
+	if result.SourceTemplateID != nil {
+		resp["sourceTemplateId"] = *result.SourceTemplateID
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
