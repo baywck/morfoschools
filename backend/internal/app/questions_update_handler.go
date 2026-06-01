@@ -8,6 +8,19 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
+func toOptionReplacements(options []questionOption) []examsmodule.OptionReplacement {
+	out := make([]examsmodule.OptionReplacement, 0, len(options))
+	for _, opt := range options {
+		out = append(out, examsmodule.OptionReplacement{
+			Content:      opt.Content,
+			IsCorrect:    opt.IsCorrect,
+			SortOrder:    opt.SortOrder,
+			PointsWeight: opt.PointsWeight,
+		})
+	}
+	return out
+}
+
 func hashContentValue(content *string) string {
 	if content == nil {
 		return ""
@@ -334,28 +347,9 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// invalid set rolls back cleanly. Validation already ran above against
 	// the post-state, so by this point the new set is known-valid.
 	if req.Options != nil {
-		if _, err := tx.ExecContext(r.Context(),
-			`DELETE FROM exam_question_options WHERE question_id = $1 AND tenant_id = $2`,
-			qid, tenantID,
-		); err != nil {
+		if err := examsmodule.ReplaceQuestionOptions(r.Context(), tx, tenantID, qid, toOptionReplacements(*req.Options)); err != nil {
 			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not replace options", r)
 			return
-		}
-		for i, opt := range *req.Options {
-			order := opt.SortOrder
-			if order == 0 {
-				order = i
-			}
-			_, err := tx.ExecContext(r.Context(), `
-				INSERT INTO exam_question_options
-				    (tenant_id, question_id, content, is_correct, sort_order, points_weight)
-				VALUES ($1, $2, $3, $4, $5, $6)`,
-				tenantID, qid, opt.Content, opt.IsCorrect, order, opt.PointsWeight,
-			)
-			if err != nil {
-				writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not insert option", r)
-				return
-			}
 		}
 	}
 
