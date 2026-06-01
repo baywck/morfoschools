@@ -19,6 +19,7 @@ type Execer interface {
 
 type DBTX interface {
 	Queryer
+	Querier
 	Execer
 }
 
