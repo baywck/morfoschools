@@ -13,30 +13,9 @@ import (
 
 const cpSourceName = "Kemendikdasmen Capaian Pembelajaran"
 
-type cpElementRow struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Content   string `json:"content"`
-	SortOrder int    `json:"sortOrder"`
-}
+type cpElementRow = curriculummodule.CPElementRow
 
-type cpReferenceRow struct {
-	ID             string         `json:"id"`
-	CurriculumCode string         `json:"curriculumCode"`
-	LevelCode      string         `json:"levelCode"`
-	LevelName      *string        `json:"levelName"`
-	SubjectCode    string         `json:"subjectCode"`
-	SubjectName    string         `json:"subjectName"`
-	Phase          string         `json:"phase"`
-	GeneralCP      string         `json:"generalCp"`
-	SourceName     string         `json:"sourceName"`
-	SourceURL      *string        `json:"sourceUrl"`
-	Status         string         `json:"status"`
-	ElementsCount  int            `json:"elementsCount"`
-	Elements       []cpElementRow `json:"elements,omitempty"`
-	CreatedAt      string         `json:"createdAt"`
-	UpdatedAt      string         `json:"updatedAt"`
-}
+type cpReferenceRow = curriculummodule.CPReferenceRow
 
 func (a *App) registerCurriculumCPRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/curriculum/cp-references", a.handleListCPReferences)
@@ -66,7 +45,7 @@ func (a *App) handleListCPReferences(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusInternalServerError, "cp_lookup_failed", "Could not load CP references", r)
 		return
 	}
-	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(fromModuleCPReferenceRows(items), p, total))
+	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(items, p, total))
 }
 
 func (a *App) handleGetCPReference(w http.ResponseWriter, r *http.Request) {
@@ -317,24 +296,7 @@ func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReference
 }
 
 func (a *App) loadCPReferenceRow(ctx context.Context, id string) (cpReferenceRow, error) {
-	row, err := curriculummodule.LoadCPReference(ctx, a.db, id)
-	return fromModuleCPReferenceRow(row), err
-}
-
-func fromModuleCPReferenceRows(rows []curriculummodule.CPReferenceRow) []cpReferenceRow {
-	out := make([]cpReferenceRow, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, fromModuleCPReferenceRow(row))
-	}
-	return out
-}
-
-func fromModuleCPReferenceRow(row curriculummodule.CPReferenceRow) cpReferenceRow {
-	elements := make([]cpElementRow, 0, len(row.Elements))
-	for _, el := range row.Elements {
-		elements = append(elements, cpElementRow{ID: el.ID, Name: el.Name, Content: el.Content, SortOrder: el.SortOrder})
-	}
-	return cpReferenceRow{ID: row.ID, CurriculumCode: row.CurriculumCode, LevelCode: row.LevelCode, LevelName: row.LevelName, SubjectCode: row.SubjectCode, SubjectName: row.SubjectName, Phase: row.Phase, GeneralCP: row.GeneralCP, SourceName: row.SourceName, SourceURL: row.SourceURL, Status: row.Status, ElementsCount: row.ElementsCount, Elements: elements, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	return curriculummodule.LoadCPReference(ctx, a.db, id)
 }
 
 func ptrString(p *string) string {
