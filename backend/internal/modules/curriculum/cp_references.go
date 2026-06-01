@@ -71,3 +71,31 @@ func FindActiveCPReferenceIDBySubject(ctx context.Context, db Queryer, levelCode
 	}
 	return id, true, nil
 }
+
+type UpsertCPReferenceCommand struct {
+	LevelCode   string
+	LevelName   string
+	SubjectCode string
+	SubjectName string
+	Phase       string
+	GeneralCP   string
+	SourceName  string
+	SourceURL   string
+	Compiled    []byte
+	FromSeed    bool
+}
+
+func UpsertCPReference(ctx context.Context, db Queryer, cmd UpsertCPReferenceCommand) (string, error) {
+	if len(cmd.Compiled) == 0 {
+		cmd.Compiled = []byte(`{}`)
+	}
+	var id string
+	err := db.QueryRowContext(ctx, `INSERT INTO curriculum_cp_references (curriculum_code,level_code,level_name,subject_code,subject_name,phase,general_cp,source_name,source_url,compiled_json,status) VALUES ('merdeka',$1,NULLIF($2,''),$3,$4,$5,$6,$7,NULLIF($8,''),$9,'active') ON CONFLICT (curriculum_code,level_code,subject_code,phase) DO UPDATE SET level_name=EXCLUDED.level_name, subject_name=EXCLUDED.subject_name, general_cp=EXCLUDED.general_cp, source_url=EXCLUDED.source_url, compiled_json=CASE WHEN $10 THEN EXCLUDED.compiled_json ELSE curriculum_cp_references.compiled_json END, status='active', updated_at=now() RETURNING id::text`, cmd.LevelCode, cmd.LevelName, cmd.SubjectCode, cmd.SubjectName, cmd.Phase, cmd.GeneralCP, cmd.SourceName, cmd.SourceURL, cmd.Compiled, cmd.FromSeed).Scan(&id)
+	return id, err
+}
+
+func UpsertCPElement(ctx context.Context, db Queryer, refID, name, content string, sortOrder int) (string, error) {
+	var id string
+	err := db.QueryRowContext(ctx, `INSERT INTO curriculum_cp_elements (reference_id,name,content,sort_order) VALUES ($1,$2,$3,$4) ON CONFLICT (reference_id,name) DO UPDATE SET content=EXCLUDED.content, sort_order=EXCLUDED.sort_order, updated_at=now() RETURNING id::text`, refID, name, content, sortOrder).Scan(&id)
+	return id, err
+}

@@ -424,8 +424,18 @@ func (a *App) upsertCPReference(ctx context.Context, levelCode, levelName, subje
 	if compiled == nil {
 		b = []byte(`{}`)
 	}
-	var id string
-	err := a.db.QueryRowContext(ctx, `INSERT INTO curriculum_cp_references (curriculum_code,level_code,level_name,subject_code,subject_name,phase,general_cp,source_name,source_url,compiled_json,status) VALUES ('merdeka',$1,NULLIF($2,''),$3,$4,$5,$6,$7,NULLIF($8,''),$9,'active') ON CONFLICT (curriculum_code,level_code,subject_code,phase) DO UPDATE SET level_name=EXCLUDED.level_name, subject_name=EXCLUDED.subject_name, general_cp=EXCLUDED.general_cp, source_url=EXCLUDED.source_url, compiled_json=CASE WHEN $10 THEN EXCLUDED.compiled_json ELSE curriculum_cp_references.compiled_json END, status='active', updated_at=now() RETURNING id::text`, levelCode, levelName, subjectCode, subjectName, phase, generalCP, cpSourceName, sourceURL, b, fromSeed).Scan(&id)
+	id, err := curriculummodule.UpsertCPReference(ctx, a.db, curriculummodule.UpsertCPReferenceCommand{
+		LevelCode:   levelCode,
+		LevelName:   levelName,
+		SubjectCode: subjectCode,
+		SubjectName: subjectName,
+		Phase:       phase,
+		GeneralCP:   generalCP,
+		SourceName:  cpSourceName,
+		SourceURL:   sourceURL,
+		Compiled:    b,
+		FromSeed:    fromSeed,
+	})
 	return id, nil, err
 }
 
@@ -438,9 +448,7 @@ func (a *App) upsertCPElement(ctx context.Context, refID, name, content string, 
 	if refID == "" || name == "" || content == "" {
 		return "", fmt.Errorf("invalid element")
 	}
-	var id string
-	err := a.db.QueryRowContext(ctx, `INSERT INTO curriculum_cp_elements (reference_id,name,content,sort_order) VALUES ($1,$2,$3,$4) ON CONFLICT (reference_id,name) DO UPDATE SET content=EXCLUDED.content, sort_order=EXCLUDED.sort_order, updated_at=now() RETURNING id::text`, refID, name, content, sortOrder).Scan(&id)
-	return id, err
+	return curriculummodule.UpsertCPElement(ctx, a.db, refID, name, content, sortOrder)
 }
 
 func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReferenceRow, map[string]string, error) {
