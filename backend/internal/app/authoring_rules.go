@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"strings"
 
+	tenantdomain "morfoschools/backend/internal/domain/tenancy"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 // validateMerdekaKisiKisiPayload is the shared policy for Kurikulum Merdeka
@@ -46,7 +48,7 @@ func validateMerdekaKisiKisiPayload(p slotPayload) map[string]string {
 	}
 	if p.Kelas != nil {
 		v := strings.TrimSpace(*p.Kelas)
-		if v != "" && gradeLevelToPhase(v) == "" {
+		if v != "" && tenantdomain.GradeLevelToPhase(v) == "" {
 			errs["kelas"] = "Kelas harus 1-12"
 		}
 	}
@@ -164,7 +166,7 @@ func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string
 	if p.CPElementID != nil && strings.TrimSpace(*p.CPElementID) != "" {
 		phaseFromKelas := ""
 		if p.Kelas != nil {
-			phaseFromKelas = gradeLevelToPhase(*p.Kelas)
+			phaseFromKelas = tenantdomain.GradeLevelToPhase(*p.Kelas)
 		}
 		fields := a.validateCPElementForTenantPhase(ctx, tenantID, strings.TrimSpace(*p.CPElementID), phaseFromKelas)
 		for k, v := range fields {
@@ -191,11 +193,11 @@ func (a *App) validateCPElementForTenantPhase(ctx context.Context, tenantID, cpE
 	if err != nil || phase == "" {
 		return map[string]string{"cpElementId": "CP element not found"}
 	}
-	profile, err := a.loadTenantEducationProfile(ctx, tenantID)
+	profile, err := tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
 	if err != nil {
 		return map[string]string{"cpElementId": "Could not validate CP element phase"}
 	}
-	if !tenantEducationProfileAllowsPhase(profile, phase) {
+	if !profile.AllowsPhase(phase) {
 		return map[string]string{"cpElementId": "CP element phase is outside this tenant's enabled phases"}
 	}
 	if expectedPhase != "" && expectedPhase != phase {

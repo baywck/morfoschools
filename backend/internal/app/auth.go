@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/argon2"
+
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 // AuthContext holds the authenticated user's context.
@@ -233,7 +235,7 @@ func (a *App) handleMe(w http.ResponseWriter, r *http.Request) {
 		}
 		var enabledPhases string
 		if err := a.db.QueryRowContext(r.Context(), `SELECT id, name, code, logo_url, school_type, array_to_string(enabled_phases, ','), include_vocational_subjects FROM tenants WHERE id = $1`, *auth.EffectiveTenantID).Scan(&tenant.ID, &tenant.Name, &tenant.Code, &tenant.LogoURL, &tenant.SchoolType, &enabledPhases, &tenant.IncludeVocationalSubjects); err == nil {
-			tenant.EnabledPhases = parseDBTextArray(enabledPhases)
+			tenant.EnabledPhases = tenancymodule.ParseDBTextArray(enabledPhases)
 			effectiveTenant = tenant
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	curriculumdomain "morfoschools/backend/internal/domain/curriculum"
+	tenantdomain "morfoschools/backend/internal/domain/tenancy"
 	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
@@ -75,8 +76,8 @@ func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID 
 	if !usesKisiKisi {
 		return resp, nil
 	}
-	levelCode := curriculumdomain.CPLevelCodeForGrade(gradeLevel, gradeLevelToPhase)
-	phase := gradeLevelToPhase(gradeLevel)
+	levelCode := curriculumdomain.CPLevelCodeForGrade(gradeLevel, tenantdomain.GradeLevelToPhase)
+	phase := tenantdomain.GradeLevelToPhase(gradeLevel)
 	resp.LevelCode = levelCode
 	resp.Phase = phase
 	if (subjectName == "" && subjectCode == "") || gradeLevel == "" || levelCode == "" || phase == "" {
