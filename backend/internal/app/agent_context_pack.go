@@ -3,9 +3,11 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"strings"
+
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
-	"strings"
+	"morfoschools/backend/internal/platform/textutil"
 )
 
 type agentContextPack struct {
@@ -160,7 +162,7 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 	for rows.Next() {
 		var m agentContextMessage
 		if err := rows.Scan(&m.Role, &m.Content); err == nil {
-			m.Content = truncateForPrompt(m.Content, maxChars)
+			m.Content = textutil.TruncateForPrompt(m.Content, maxChars)
 			reversed = append(reversed, m)
 		}
 	}

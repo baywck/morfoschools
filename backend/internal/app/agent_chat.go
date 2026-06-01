@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"morfoschools/backend/internal/platform/textutil"
 )
 
 func (a *App) registerAIChatRoutes(mux *http.ServeMux) {
@@ -235,12 +237,12 @@ func (a *App) discussionSystemPrompt(ctx context.Context, tenantID string, activ
 			}
 			if ctxResp.Reference != nil {
 				b.WriteString("CP umum ringkas: ")
-				b.WriteString(truncateForPrompt(ctxResp.Reference.GeneralCP, 2200))
+				b.WriteString(textutil.TruncateForPrompt(ctxResp.Reference.GeneralCP, 2200))
 				b.WriteString(" Elemen CP tersedia: ")
 				for _, el := range ctxResp.Elements {
 					b.WriteString(el.Name)
 					b.WriteString(" — ")
-					b.WriteString(truncateForPrompt(el.Content, 700))
+					b.WriteString(textutil.TruncateForPrompt(el.Content, 700))
 					b.WriteString(" | ")
 				}
 			}

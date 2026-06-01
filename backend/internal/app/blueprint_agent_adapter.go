@@ -8,6 +8,7 @@ import (
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	"morfoschools/backend/internal/platform/textutil"
 )
 
 type blueprintAgentStoreAdapter struct {
@@ -232,7 +233,7 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 
 func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
 	points := slot.Points
-	return slotPayload{CapaianPembelajaran: strPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: strPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: strPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: strPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: strPtrIfNotEmpty(slot.CognitiveLevel), IndikatorSoal: strPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: strPtrIfNotEmpty(slot.QuestionType), Points: &points}
+	return slotPayload{CapaianPembelajaran: textutil.StringPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: textutil.StringPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: textutil.StringPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: textutil.StringPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: textutil.StringPtrIfNotEmpty(slot.CognitiveLevel), IndikatorSoal: textutil.StringPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: textutil.StringPtrIfNotEmpty(slot.QuestionType), Points: &points}
 }
 
 func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
@@ -274,7 +275,7 @@ func slotPayloadSummary(slotID string, position int, payload slotPayload) bluepr
 }
 
 func slotPayloadFromSummary(slot blueprint.SlotSummary) slotPayload {
-	return slotPayload{CapaianPembelajaran: strPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: strPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: strPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: strPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: strPtrIfNotEmpty(slot.CognitiveLevel), Difficulty: strPtrIfNotEmpty(slot.Difficulty), IndikatorSoal: strPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: strPtrIfNotEmpty(slot.QuestionType)}
+	return slotPayload{CapaianPembelajaran: textutil.StringPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: textutil.StringPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: textutil.StringPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: textutil.StringPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: textutil.StringPtrIfNotEmpty(slot.CognitiveLevel), Difficulty: textutil.StringPtrIfNotEmpty(slot.Difficulty), IndikatorSoal: textutil.StringPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: textutil.StringPtrIfNotEmpty(slot.QuestionType)}
 }
 
 func blueprintDraftFromSlotPayload(position int, payload slotPayload) blueprint.SlotDraft {

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	"morfoschools/backend/internal/platform/textutil"
 )
 
 func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantID, examID, instruction string, before slotPayload) (slotPayload, bool) {
@@ -29,7 +30,7 @@ func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantI
 		return slotPayload{}, false
 	}
 	after := before
-	after.CapaianPembelajaran = strPtrIfNotEmpty(cp)
+	after.CapaianPembelajaran = textutil.StringPtrIfNotEmpty(cp)
 	return after, true
 }
 
