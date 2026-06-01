@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
@@ -423,9 +422,6 @@ func fromModuleCPReferenceRow(row curriculummodule.CPReferenceRow) cpReferenceRo
 }
 
 func normalizeCPToken(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
-func normalizeCPText(s string) string {
-	return strings.TrimSpace(regexp.MustCompile(`\s+`).ReplaceAllString(s, " "))
-}
 func cpLevelName(code string) string {
 	switch code {
 	case "sd-sma":
