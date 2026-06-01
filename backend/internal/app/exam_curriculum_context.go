@@ -75,7 +75,7 @@ func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID 
 	if !usesKisiKisi {
 		return resp, nil
 	}
-	levelCode := cpLevelCodeForGrade(gradeLevel)
+	levelCode := curriculumdomain.CPLevelCodeForGrade(gradeLevel, gradeLevelToPhase)
 	phase := gradeLevelToPhase(gradeLevel)
 	resp.LevelCode = levelCode
 	resp.Phase = phase
@@ -84,7 +84,7 @@ func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID 
 		resp.Warnings = append(resp.Warnings, "CP resmi belum bisa dimuat karena mata pelajaran atau kelas exam belum lengkap.")
 		return resp, nil
 	}
-	candidates := cpSubjectCodeCandidates(subjectCode, subjectName)
+	candidates := curriculumdomain.CPSubjectCodeCandidates(subjectCode, subjectName)
 	for _, candidate := range candidates {
 		ref, found, err := a.findCPReferenceBySubject(ctx, levelCode, candidate, phase)
 		if err != nil {
@@ -129,16 +129,4 @@ func (a *App) findCPReferenceBySubject(ctx context.Context, levelCode, subjectCo
 	}
 	ref, _, err := a.loadCPReferenceNoHTTP(ctx, id)
 	return ref, err == nil, err
-}
-
-func cpSubjectCodeCandidates(subjectCode, subjectName string) []string {
-	return curriculumdomain.CPSubjectCodeCandidates(subjectCode, subjectName)
-}
-
-func slugifyCPSubjectName(s string) string {
-	return curriculumdomain.SlugifyCPSubjectName(s)
-}
-
-func cpLevelCodeForGrade(gradeLevel string) string {
-	return curriculumdomain.CPLevelCodeForGrade(gradeLevel, gradeLevelToPhase)
 }
