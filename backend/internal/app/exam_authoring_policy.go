@@ -3,14 +3,13 @@ package app
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"strconv"
-	"strings"
+
+	questiondomain "morfoschools/backend/internal/domain/questions"
 )
 
 const (
-	kdPatternNumericDot = "numeric_dot"
-	kdPatternUnknown    = "unknown"
+	kdPatternNumericDot = questiondomain.KDPatternNumericDot
+	kdPatternUnknown    = questiondomain.KDPatternUnknown
 )
 
 type examAuthoringPolicy struct {
@@ -21,38 +20,11 @@ type examAuthoringPolicy struct {
 	QuestionRules generatedQuestionRules
 }
 
-type kdPattern struct {
-	Kind      string
-	Prefix    string
-	MaxSuffix int
-}
-
-type generatedQuestionRules struct {
-	DefaultQuestionType       string
-	MinStandaloneWords        int
-	MinStandaloneSent         int
-	RequireExplanation        bool
-	DefaultOptionCount        int
-	AllowConstructedResponse  bool
-	RequireHomogeneousOptions bool
-}
+type kdPattern = questiondomain.KDPattern
+type generatedQuestionRules = questiondomain.QuestionRules
 
 func defaultExamAuthoringPolicy(tenantID, examID string) examAuthoringPolicy {
-	return examAuthoringPolicy{
-		TenantID:     tenantID,
-		ExamID:       examID,
-		UsesKisiKisi: false,
-		KDPattern:    detectKDPattern(nil),
-		QuestionRules: generatedQuestionRules{
-			DefaultQuestionType:       "multiple_choice",
-			MinStandaloneWords:        35,
-			MinStandaloneSent:         2,
-			RequireExplanation:        true,
-			DefaultOptionCount:        5,
-			AllowConstructedResponse:  false,
-			RequireHomogeneousOptions: true,
-		},
-	}
+	return fromDomainAuthoringPolicy(questiondomain.DefaultAuthoringPolicy(tenantID, examID))
 }
 
 func loadExamAuthoringPolicy(ctx context.Context, tx *sql.Tx, tenantID, examID string) (examAuthoringPolicy, error) {
@@ -88,34 +60,11 @@ func loadExamAuthoringPolicy(ctx context.Context, tx *sql.Tx, tenantID, examID s
 }
 
 func detectKDPattern(codes []string) kdPattern {
-	p := kdPattern{Kind: kdPatternUnknown}
-	for _, raw := range codes {
-		code := strings.TrimSpace(raw)
-		if code == "" || strings.HasPrefix(code, "KOMP-") {
-			continue
-		}
-		lastDot := strings.LastIndex(code, ".")
-		if lastDot < 0 || lastDot >= len(code)-1 {
-			continue
-		}
-		n, err := strconv.Atoi(code[lastDot+1:])
-		if err != nil {
-			continue
-		}
-		if n > p.MaxSuffix {
-			p.Kind = kdPatternNumericDot
-			p.Prefix = code[:lastDot+1]
-			p.MaxSuffix = n
-		}
-	}
-	return p
+	return questiondomain.DetectKDPattern(codes)
 }
 
 func (p examAuthoringPolicy) nextCompetencyCode(fallbackPos int) string {
-	if p.KDPattern.Kind == kdPatternNumericDot && p.KDPattern.Prefix != "" && p.KDPattern.MaxSuffix > 0 {
-		return fmt.Sprintf("%s%d", p.KDPattern.Prefix, p.KDPattern.MaxSuffix+1)
-	}
-	return fallbackCompetencyCode(fallbackPos)
+	return questiondomain.AuthoringPolicy{KDPattern: p.KDPattern}.NextCompetencyCode(fallbackPos)
 }
 
 func inferNextCompetencyCodeTx(ctx context.Context, tx *sql.Tx, blueprintID string, fallbackPos int) string {
@@ -141,10 +90,19 @@ func inferNextCompetencyCodeTx(ctx context.Context, tx *sql.Tx, blueprintID stri
 }
 
 func inferNextCompetencyCode(codes []string, fallbackPos int) string {
-	pattern := detectKDPattern(codes)
-	return examAuthoringPolicy{KDPattern: pattern}.nextCompetencyCode(fallbackPos)
+	return questiondomain.InferNextCompetencyCode(codes, fallbackPos)
 }
 
 func fallbackCompetencyCode(pos int) string {
-	return fmt.Sprintf("KD-%d", pos+1)
+	return questiondomain.FallbackCompetencyCode(pos)
+}
+
+func fromDomainAuthoringPolicy(p questiondomain.AuthoringPolicy) examAuthoringPolicy {
+	return examAuthoringPolicy{
+		TenantID:      p.TenantID,
+		ExamID:        p.ExamID,
+		UsesKisiKisi:  p.UsesKisiKisi,
+		KDPattern:     p.KDPattern,
+		QuestionRules: p.QuestionRules,
+	}
 }
