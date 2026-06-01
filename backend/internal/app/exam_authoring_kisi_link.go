@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	examsmodule "morfoschools/backend/internal/modules/exams"
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
@@ -37,7 +38,7 @@ func ensureQuestionKisiKisiLink(ctx context.Context, tx *sql.Tx, tenantID string
 	if err := blueprintsmodule.LinkQuestionToBlueprintSlot(ctx, tx, tenantID, questionID, slotID); err != nil {
 		return ensureQuestionKisiKisiResult{}, err
 	}
-	markExamAIContextStale(ctx, tx, tenantID, policy.ExamID)
+	examsmodule.MarkExamAIContextStale(ctx, tx, tenantID, policy.ExamID)
 	return ensureQuestionKisiKisiResult{SlotID: slotID, Created: true}, nil
 }
 
