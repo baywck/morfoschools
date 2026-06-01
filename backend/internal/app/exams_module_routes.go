@@ -22,6 +22,9 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		RequireSubjectAccess: func(w http.ResponseWriter, r *http.Request, tenantID string, auth examsmodule.AuthContext, subjectID string) bool {
 			return a.requireExamSubjectAccess(w, r, tenantID, &AuthContext{UserID: auth.UserID, Roles: auth.Roles}, subjectID)
 		},
+		RequireExamWriteAccess: func(w http.ResponseWriter, r *http.Request, tenantID string, auth examsmodule.AuthContext, examID string) (string, bool) {
+			return a.requireExamWriteAccess(w, r, tenantID, &AuthContext{UserID: auth.UserID, Roles: auth.Roles}, examID)
+		},
 		ExamAccessBatch: func(r *http.Request, tenantID string, auth examsmodule.AuthContext, ids []string) map[string]examsmodule.ResourceAccess {
 			return a.examAccessBatch(r.Context(), tenantID, &AuthContext{UserID: auth.UserID, Roles: auth.Roles}, ids)
 		},
