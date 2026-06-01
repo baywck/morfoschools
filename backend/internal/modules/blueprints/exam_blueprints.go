@@ -1,0 +1,83 @@
+package blueprints
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
+)
+
+func EnsureExamBlueprint(ctx context.Context, tx DBTX, tenantID, examID string) (string, error) {
+	var blueprintID string
+	err := tx.QueryRowContext(ctx,
+		`SELECT id::text FROM exam_blueprints WHERE exam_id = $1 AND tenant_id = $2`,
+		examID, tenantID,
+	).Scan(&blueprintID)
+	if err == nil {
+		return blueprintID, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+
+	var curriculumID string
+	if err := tx.QueryRowContext(ctx,
+		`SELECT id::text FROM curricula WHERE code = 'merdeka' LIMIT 1`,
+	).Scan(&curriculumID); err != nil {
+		return "", err
+	}
+
+	var examTitle string
+	_ = tx.QueryRowContext(ctx,
+		`SELECT title FROM exams WHERE id = $1 AND tenant_id = $2`,
+		examID, tenantID,
+	).Scan(&examTitle)
+	if examTitle == "" {
+		examTitle = "Kisi-Kisi"
+	}
+
+	if err := tx.QueryRowContext(ctx, `
+		INSERT INTO exam_blueprints (
+		    tenant_id, exam_id, source_template_id, source_template_version,
+		    created_via, title, description, curriculum_id,
+		    blueprint_type, total_slots, total_points, strict_coverage, status
+		) VALUES ($1, $2, NULL, NULL, 'manual', $3, NULL, $4,
+		          'reguler', 0, 0, false, 'draft')
+		RETURNING id::text`,
+		tenantID, examID, examTitle, curriculumID,
+	).Scan(&blueprintID); err != nil {
+		return "", err
+	}
+	return blueprintID, nil
+}
+
+func AppendExamBlueprintSlot(ctx context.Context, tx DBTX, blueprintID string, p blueprintsdomain.SlotPayload) (string, error) {
+	var nextPos int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(position), -1) + 1 FROM exam_blueprint_slots WHERE exam_blueprint_id = $1`,
+		blueprintID,
+	).Scan(&nextPos); err != nil {
+		return "", err
+	}
+	q, args := blueprintsdomain.BuildSlotInsertSQL("exam_blueprint_slots", "exam_blueprint_id", blueprintID, nextPos, p)
+	var id string
+	if err := tx.QueryRowContext(ctx, q, args...).Scan(&id); err != nil {
+		return "", err
+	}
+	if err := RecomputeExamBlueprintTotals(ctx, tx, blueprintID); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+func RecomputeExamBlueprintTotals(ctx context.Context, tx Execer, blueprintID string) error {
+	_, err := tx.ExecContext(ctx, `
+		UPDATE exam_blueprints SET
+		    total_slots  = (SELECT COUNT(*) FROM exam_blueprint_slots WHERE exam_blueprint_id = $1),
+		    total_points = (SELECT COALESCE(SUM(points), 0) FROM exam_blueprint_slots WHERE exam_blueprint_id = $1),
+		    updated_at = now()
+		 WHERE id = $1`, blueprintID,
+	)
+	return err
+}

@@ -4,11 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
@@ -371,88 +371,16 @@ func (a *App) loadExamUsesKisiKisi(ctx context.Context, tenantID, examID string)
 }
 
 // ensureExamBlueprint returns the exam's blueprint id, creating an
-// ad-hoc one (no template_id, created_via='manual') when missing.
-// Runs inside the supplied transaction so the question insert and
-// blueprint creation share a fate.
-//
-// Phase 9.8 — the new UX flips kisi-kisi=on without forcing the user
-// to load a template. Slots are minted as questions are authored.
+// ad-hoc one when missing. Runs inside the supplied transaction so the
+// question insert and blueprint creation share a fate.
 func (a *App) ensureExamBlueprint(ctx context.Context, tx *sql.Tx, tenantID, examID string) (string, error) {
-	var blueprintID string
-	err := tx.QueryRowContext(ctx,
-		`SELECT id::text FROM exam_blueprints WHERE exam_id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&blueprintID)
-	if err == nil {
-		return blueprintID, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return "", err
-	}
-
-	// Pick a Kurikulum Merdeka default. New kisi-kisi/blueprint flows are
-	// Merdeka-first; legacy K13 rows remain readable only for historical
-	// compatibility.
-	var curriculumID string
-	if err := tx.QueryRowContext(ctx,
-		`SELECT id::text FROM curricula WHERE code = 'merdeka' LIMIT 1`,
-	).Scan(&curriculumID); err != nil {
-		return "", err
-	}
-
-	var examTitle string
-	_ = tx.QueryRowContext(ctx,
-		`SELECT title FROM exams WHERE id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&examTitle)
-	if examTitle == "" {
-		examTitle = "Kisi-Kisi"
-	}
-
-	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO exam_blueprints (
-		    tenant_id, exam_id, source_template_id, source_template_version,
-		    created_via, title, description, curriculum_id,
-		    blueprint_type, total_slots, total_points, strict_coverage, status
-		) VALUES ($1, $2, NULL, NULL, 'manual', $3, NULL, $4,
-		          'reguler', 0, 0, false, 'draft')
-		RETURNING id::text`,
-		tenantID, examID, examTitle, curriculumID,
-	).Scan(&blueprintID); err != nil {
-		return "", err
-	}
-	return blueprintID, nil
+	return blueprintsmodule.EnsureExamBlueprint(ctx, tx, tenantID, examID)
 }
 
 // appendBlueprintSlot inserts a new slot at the end of the blueprint
-// and returns its id. Runs inside the supplied transaction. Used by
-// the auto-blueprint path in handleCreateQuestion to mint a slot
-// carrying the question's inline kisi-kisi metadata.
+// and returns its id. Runs inside the supplied transaction.
 func (a *App) appendBlueprintSlot(ctx context.Context, tx *sql.Tx, blueprintID string, p slotPayload) (string, error) {
-	var nextPos int
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(position), -1) + 1 FROM exam_blueprint_slots WHERE exam_blueprint_id = $1`,
-		blueprintID,
-	).Scan(&nextPos); err != nil {
-		return "", err
-	}
-	q, args := buildSlotInsertSQL("exam_blueprint_slots", "exam_blueprint_id", blueprintID, nextPos, p)
-	var id string
-	if err := tx.QueryRowContext(ctx, q, args...).Scan(&id); err != nil {
-		return "", err
-	}
-	// Refresh totals so the coverage badge stays accurate without a
-	// follow-up reload race.
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE exam_blueprints SET
-		    total_slots  = (SELECT COUNT(*) FROM exam_blueprint_slots WHERE exam_blueprint_id = $1),
-		    total_points = (SELECT COALESCE(SUM(points), 0) FROM exam_blueprint_slots WHERE exam_blueprint_id = $1),
-		    updated_at = now()
-		 WHERE id = $1`, blueprintID,
-	); err != nil {
-		return "", err
-	}
-	return id, nil
+	return blueprintsmodule.AppendExamBlueprintSlot(ctx, tx, blueprintID, toDomainSlotPayload(p))
 }
 
 // slotPayloadHasMeta reports whether the inline kisi-kisi fields on a
