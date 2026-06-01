@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 
+	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
@@ -458,16 +459,18 @@ func (a *App) appendBlueprintSlot(ctx context.Context, tx *sql.Tx, blueprintID s
 // slot payload are non-empty. Used to decide whether handleUpdate /
 // handleCreate question handlers should write through to the slot.
 func slotPayloadHasMeta(p slotPayload) bool {
-	if p.CPElementID != nil || p.CapaianPembelajaran != nil || p.ElemenCP != nil || p.TujuanPembelajaran != nil {
-		return true
-	}
-	if p.MateriPokok != nil || p.Kelas != nil || p.Semester != nil || p.IndikatorSoal != nil {
-		return true
-	}
-	if p.CognitiveLevel != nil || p.Difficulty != nil {
-		return true
-	}
-	return false
+	return blueprintsdomain.HasSlotMetadata(blueprintsdomain.SlotMetadata{
+		CPElementID:         p.CPElementID,
+		CapaianPembelajaran: p.CapaianPembelajaran,
+		ElemenCP:            p.ElemenCP,
+		TujuanPembelajaran:  p.TujuanPembelajaran,
+		MateriPokok:         p.MateriPokok,
+		Kelas:               p.Kelas,
+		Semester:            p.Semester,
+		IndikatorSoal:       p.IndikatorSoal,
+		CognitiveLevel:      p.CognitiveLevel,
+		Difficulty:          p.Difficulty,
+	})
 }
 
 // validateStimulusForExam ensures the stimulus exists in the tenant

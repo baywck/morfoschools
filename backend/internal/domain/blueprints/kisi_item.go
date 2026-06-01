@@ -121,3 +121,29 @@ func SynthesizeCompetencyDescription(materi, indikator string) string {
 	}
 	return "Menganalisis konsep dan penerapan " + materi
 }
+
+type SlotMetadata struct {
+	CPElementID         *string
+	CapaianPembelajaran *string
+	ElemenCP            *string
+	TujuanPembelajaran  *string
+	MateriPokok         *string
+	Kelas               *string
+	Semester            *string
+	IndikatorSoal       *string
+	CognitiveLevel      *string
+	Difficulty          *string
+}
+
+func HasSlotMetadata(p SlotMetadata) bool {
+	if p.CPElementID != nil || p.CapaianPembelajaran != nil || p.ElemenCP != nil || p.TujuanPembelajaran != nil {
+		return true
+	}
+	if p.MateriPokok != nil || p.Kelas != nil || p.Semester != nil || p.IndikatorSoal != nil {
+		return true
+	}
+	if p.CognitiveLevel != nil || p.Difficulty != nil {
+		return true
+	}
+	return false
+}
