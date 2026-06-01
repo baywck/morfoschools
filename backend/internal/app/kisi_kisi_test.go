@@ -2,6 +2,8 @@ package app
 
 import (
 	"testing"
+
+	collabdomain "morfoschools/backend/internal/domain/collaboration"
 )
 
 // Phase 9.7 / ADR-0012 — kisi-kisi toggle + stimulus-axis unit tests.
@@ -10,33 +12,40 @@ import (
 // SQL CHECK layer) are exercised by the migration smoke + manual
 // browser smoke documented in the ADR.
 
+func appAuthIsAdminOverride(auth *AuthContext) bool {
+	if auth == nil {
+		return false
+	}
+	return collabdomain.IsAdminOverrideRole(auth.IsPlatformAdmin, auth.Roles)
+}
+
 func TestIsAdminOverrideRole(t *testing.T) {
-	if isAdminOverrideRole(nil) {
+	if appAuthIsAdminOverride(nil) {
 		t.Error("nil auth must not be admin override")
 	}
 
 	teacher := &AuthContext{Roles: []string{"teacher"}}
-	if isAdminOverrideRole(teacher) {
+	if appAuthIsAdminOverride(teacher) {
 		t.Error("teacher must not be admin override")
 	}
 
 	schoolAdmin := &AuthContext{Roles: []string{"school_admin"}}
-	if isAdminOverrideRole(schoolAdmin) {
+	if appAuthIsAdminOverride(schoolAdmin) {
 		t.Error("school_admin must not get cross-tenant override per ADR-0012")
 	}
 
 	master := &AuthContext{Roles: []string{"master_admin"}}
-	if !isAdminOverrideRole(master) {
+	if !appAuthIsAdminOverride(master) {
 		t.Error("master_admin must be admin override")
 	}
 
 	platformFlag := &AuthContext{IsPlatformAdmin: true}
-	if !isAdminOverrideRole(platformFlag) {
+	if !appAuthIsAdminOverride(platformFlag) {
 		t.Error("IsPlatformAdmin must imply admin override")
 	}
 
 	platformRole := &AuthContext{Roles: []string{"platform_admin"}}
-	if !isAdminOverrideRole(platformRole) {
+	if !appAuthIsAdminOverride(platformRole) {
 		t.Error("platform_admin role must imply admin override")
 	}
 }
@@ -67,7 +76,7 @@ func canTransitionKisiKisi(currentStatus string, auth *AuthContext) bool {
 	if currentStatus == "draft" {
 		return true
 	}
-	return isAdminOverrideRole(auth)
+	return appAuthIsAdminOverride(auth)
 }
 
 func TestUpdateExam_DisableKisiKisi_DraftOnly(t *testing.T) {

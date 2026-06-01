@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 
+	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
@@ -27,7 +28,7 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		NormalizeQuestionContent: questionsdomain.NormalizeQuestionContent,
 		NextSectionPosition:      examsmodule.NextSectionPosition,
 		IsAdminOverrideRole: func(auth examsmodule.AuthContext) bool {
-			return isAdminOverrideRole(&AuthContext{UserID: auth.UserID, Roles: auth.Roles})
+			return collabdomain.IsAdminOverrideRole(false, auth.Roles)
 		},
 		AuthFromContext: func(r *http.Request) examsmodule.AuthContext {
 			auth := AuthFromContext(r.Context())

@@ -58,7 +58,8 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	} else if agentWorkflow(classification.Workflow) == agentWorkflowCreateBlueprintSlots {
 		return false
 	} else if classification.Args != nil && string(classification.Args) != "{}" {
-		return a.createAgentProposalFromClassifiedIntent(w, r, tenantID, userID, sessionID, req, classification)
+		intent := agentIntentResponse{Intent: classification.Workflow, Workflow: classification.Workflow, Args: classification.Args}
+		return a.createAgentProposalFromIntentResponse(w, r, tenantID, userID, sessionID, req, intent)
 	}
 	intent, err := a.extractAgentIntent(r.Context(), tenantID, userID, roles, sessionID, req)
 	if err != nil {
