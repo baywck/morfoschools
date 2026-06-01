@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -77,69 +76,19 @@ func (a *App) handleListCPReferences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := httpx.ParsePagination(r)
-	search := strings.TrimSpace(httpx.QueryString(r, "search", ""))
-	level := strings.TrimSpace(httpx.QueryString(r, "level", ""))
-	phase := strings.ToLower(strings.TrimSpace(httpx.QueryString(r, "phase", "")))
-
-	where := []string{"1=1"}
-	args := []any{}
-	idx := 1
-	if search != "" {
-		where = append(where, `(subject_name ILIKE $`+strconv.Itoa(idx)+` OR subject_code ILIKE $`+strconv.Itoa(idx)+` OR general_cp ILIKE $`+strconv.Itoa(idx)+`)`)
-		args = append(args, "%"+search+"%")
-		idx++
-	}
-	if level != "" {
-		where = append(where, `level_code = $`+strconv.Itoa(idx))
-		args = append(args, level)
-		idx++
-	}
-	if phase != "" {
-		parts := strings.Split(phase, ",")
-		phases := make([]string, 0, len(parts))
-		for _, p := range parts {
-			p = strings.ToLower(strings.TrimSpace(p))
-			if p != "" {
-				phases = append(phases, p)
-			}
-		}
-		if len(phases) == 1 {
-			where = append(where, `phase = $`+strconv.Itoa(idx))
-			args = append(args, phases[0])
-			idx++
-		} else if len(phases) > 1 {
-			where = append(where, `phase = ANY($`+strconv.Itoa(idx)+`)`)
-			args = append(args, phases)
-			idx++
-		}
-	}
-	whereSQL := strings.Join(where, " AND ")
-
-	var total int
-	if err := a.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM curriculum_cp_references WHERE `+whereSQL, args...).Scan(&total); err != nil {
-		a.logger.Error("count cp references failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "cp_lookup_failed", "Could not load CP references", r)
-		return
-	}
-	query := `SELECT r.id::text, r.curriculum_code, r.level_code, r.level_name, r.subject_code, r.subject_name, r.phase, r.general_cp, r.source_name, r.source_url, r.status, COUNT(e.id)::int, r.created_at::text, r.updated_at::text
-		FROM curriculum_cp_references r LEFT JOIN curriculum_cp_elements e ON e.reference_id = r.id
-		WHERE ` + whereSQL + ` GROUP BY r.id ORDER BY r.level_code, r.subject_name, r.phase LIMIT $` + strconv.Itoa(idx) + ` OFFSET $` + strconv.Itoa(idx+1)
-	args = append(args, p.PageSize, p.Offset)
-	rows, err := a.db.QueryContext(r.Context(), query, args...)
+	items, total, err := curriculummodule.ListCPReferences(r.Context(), a.db, curriculummodule.ListCPReferencesFilter{
+		Search: strings.TrimSpace(httpx.QueryString(r, "search", "")),
+		Level:  strings.TrimSpace(httpx.QueryString(r, "level", "")),
+		Phases: strings.Split(httpx.QueryString(r, "phase", ""), ","),
+		Limit:  p.PageSize,
+		Offset: p.Offset,
+	})
 	if err != nil {
 		a.logger.Error("list cp references failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "cp_lookup_failed", "Could not load CP references", r)
 		return
 	}
-	defer rows.Close()
-	items := []cpReferenceRow{}
-	for rows.Next() {
-		var row cpReferenceRow
-		if err := rows.Scan(&row.ID, &row.CurriculumCode, &row.LevelCode, &row.LevelName, &row.SubjectCode, &row.SubjectName, &row.Phase, &row.GeneralCP, &row.SourceName, &row.SourceURL, &row.Status, &row.ElementsCount, &row.CreatedAt, &row.UpdatedAt); err == nil {
-			items = append(items, row)
-		}
-	}
-	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(items, p, total))
+	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(fromModuleCPReferenceRows(items), p, total))
 }
 
 func (a *App) handleGetCPReference(w http.ResponseWriter, r *http.Request) {
@@ -459,6 +408,14 @@ func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReference
 func (a *App) loadCPReferenceRow(ctx context.Context, id string) (cpReferenceRow, error) {
 	row, err := curriculummodule.LoadCPReference(ctx, a.db, id)
 	return fromModuleCPReferenceRow(row), err
+}
+
+func fromModuleCPReferenceRows(rows []curriculummodule.CPReferenceRow) []cpReferenceRow {
+	out := make([]cpReferenceRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, fromModuleCPReferenceRow(row))
+	}
+	return out
 }
 
 func fromModuleCPReferenceRow(row curriculummodule.CPReferenceRow) cpReferenceRow {

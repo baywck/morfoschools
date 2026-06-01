@@ -3,6 +3,7 @@ package curriculum
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"strings"
 )
 
@@ -129,4 +130,93 @@ func UpdateCPReference(ctx context.Context, db Execer, id string, subjectName, g
 		return 0, err
 	}
 	return res.RowsAffected()
+}
+
+type ListCPReferencesFilter struct {
+	Search string
+	Level  string
+	Phases []string
+	Limit  int
+	Offset int
+}
+
+func ListCPReferences(ctx context.Context, db Queryer, filter ListCPReferencesFilter) ([]CPReferenceRow, int, error) {
+	where, args := buildCPReferenceListWhere(filter)
+	whereSQL := strings.Join(where, " AND ")
+
+	var total int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM curriculum_cp_references WHERE `+whereSQL, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	idx := len(args) + 1
+	query := `SELECT r.id::text, r.curriculum_code, r.level_code, r.level_name, r.subject_code, r.subject_name, r.phase, r.general_cp, r.source_name, r.source_url, r.status, COUNT(e.id)::int, r.created_at::text, r.updated_at::text
+		FROM curriculum_cp_references r LEFT JOIN curriculum_cp_elements e ON e.reference_id = r.id
+		WHERE ` + whereSQL + ` GROUP BY r.id ORDER BY r.level_code, r.subject_name, r.phase LIMIT $` + strconv.Itoa(idx) + ` OFFSET $` + strconv.Itoa(idx+1)
+	args = append(args, filter.Limit, filter.Offset)
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	items := []CPReferenceRow{}
+	for rows.Next() {
+		var row CPReferenceRow
+		if err := rows.Scan(&row.ID, &row.CurriculumCode, &row.LevelCode, &row.LevelName, &row.SubjectCode, &row.SubjectName, &row.Phase, &row.GeneralCP, &row.SourceName, &row.SourceURL, &row.Status, &row.ElementsCount, &row.CreatedAt, &row.UpdatedAt); err != nil {
+			return nil, 0, err
+		}
+		items = append(items, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func buildCPReferenceListWhere(filter ListCPReferencesFilter) ([]string, []any) {
+	where := []string{"1=1"}
+	args := []any{}
+	idx := 1
+	search := strings.TrimSpace(filter.Search)
+	if search != "" {
+		where = append(where, `(subject_name ILIKE $`+strconv.Itoa(idx)+` OR subject_code ILIKE $`+strconv.Itoa(idx)+` OR general_cp ILIKE $`+strconv.Itoa(idx)+`)`)
+		args = append(args, "%"+search+"%")
+		idx++
+	}
+	level := strings.TrimSpace(filter.Level)
+	if level != "" {
+		where = append(where, `level_code = $`+strconv.Itoa(idx))
+		args = append(args, level)
+		idx++
+	}
+	phases := normalizePhases(filter.Phases)
+	if len(phases) == 1 {
+		where = append(where, `phase = $`+strconv.Itoa(idx))
+		args = append(args, phases[0])
+	} else if len(phases) > 1 {
+		placeholders := make([]string, 0, len(phases))
+		for _, phase := range phases {
+			placeholders = append(placeholders, `$`+strconv.Itoa(idx))
+			args = append(args, phase)
+			idx++
+		}
+		where = append(where, `phase IN (`+strings.Join(placeholders, ",")+`)`)
+	}
+	return where, args
+}
+
+func normalizePhases(phases []string) []string {
+	out := make([]string, 0, len(phases))
+	seen := map[string]bool{}
+	for _, phase := range phases {
+		phase = strings.ToLower(strings.TrimSpace(phase))
+		if phase == "" || seen[phase] {
+			continue
+		}
+		seen[phase] = true
+		out = append(out, phase)
+	}
+	return out
 }
