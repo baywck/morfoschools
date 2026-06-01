@@ -1,4 +1,4 @@
-package app
+package exams
 
 import (
 	"net/http"
@@ -38,18 +38,15 @@ type examRow struct {
 // are the escape hatch; tenant admins are not enough since flipping the
 // kisi-kisi enforcement on a published exam silently changes the
 // publish-coverage contract for students who already started.
-func isAdminOverrideRole(auth *AuthContext) bool {
-	if auth == nil {
-		return false
-	}
-	return collabdomain.IsAdminOverrideRole(auth.IsPlatformAdmin, auth.Roles)
+func isAdminOverrideRole(auth AuthContext) bool {
+	return collabdomain.IsAdminOverrideRole(false, auth.Roles)
 }
 
-func (a *App) handleListExams(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:read") {
+func (h *Handler) HandleListExams(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:read") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
@@ -58,13 +55,13 @@ func (a *App) handleListExams(w http.ResponseWriter, r *http.Request) {
 	search := httpx.QueryString(r, "search", "")
 	status := httpx.QueryString(r, "status", "")
 	subjectID := httpx.QueryString(r, "subjectId", "")
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 
 	appendExamListAccessFilter := func(query *string, args *[]any, argIdx *int) {
-		if isTenantAdmin(auth) {
+		if h.deps.IsTenantAdmin(auth) {
 			return
 		}
-		if auth == nil || auth.UserID == "" {
+		if auth.UserID == "" {
 			*query += ` AND false`
 			return
 		}
@@ -113,9 +110,9 @@ func (a *App) handleListExams(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var total int
-	if err := a.db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total); err != nil {
-		a.logger.Error("count exams failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "exams_lookup_failed", "Could not load exams", r)
+	if err := h.deps.DB.QueryRowContext(r.Context(), countQuery, args...).Scan(&total); err != nil {
+		h.deps.Logger.Error("count exams failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "exams_lookup_failed", "Could not load exams", r)
 		return
 	}
 
@@ -155,10 +152,10 @@ func (a *App) handleListExams(w http.ResponseWriter, r *http.Request) {
 		` OFFSET $` + strconv.Itoa(argIdx+1)
 	args = append(args, p.PageSize, p.Offset)
 
-	rows, err := a.db.QueryContext(r.Context(), query, args...)
+	rows, err := h.deps.DB.QueryContext(r.Context(), query, args...)
 	if err != nil {
-		a.logger.Error("list exams failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "exams_lookup_failed", "Could not load exams", r)
+		h.deps.Logger.Error("list exams failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "exams_lookup_failed", "Could not load exams", r)
 		return
 	}
 	defer rows.Close()
@@ -180,7 +177,7 @@ func (a *App) handleListExams(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, e.ID)
 	}
 
-	access := a.examAccessBatch(r.Context(), tenantID, auth, ids)
+	access := h.deps.ExamAccessBatch(r, tenantID, auth, ids)
 	for i := range out {
 		acc := access[out[i].ID]
 		out[i].CanAccess = acc.CanRead
@@ -188,28 +185,28 @@ func (a *App) handleListExams(w http.ResponseWriter, r *http.Request) {
 		out[i].CanDelete = acc.CanDelete
 	}
 
-	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(out, p, total))
+	h.deps.WriteJSON(w, http.StatusOK, httpx.NewPaginatedResponse(out, p, total))
 }
 
-func (a *App) handleGetExam(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:read") {
+func (h *Handler) HandleGetExam(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:read") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
 	examID := r.PathValue("id")
 	if examID == "" {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Exam ID is required", r)
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Exam ID is required", r)
 		return
 	}
-	if !a.requireExamAccess(w, r, examID, ActionRead) {
+	if !h.deps.RequireExamAccess(w, r, examID, ActionRead) {
 		return
 	}
 
 	var e examRow
-	err := a.db.QueryRowContext(r.Context(), `
+	err := h.deps.DB.QueryRowContext(r.Context(), `
 		SELECT e.id, e.title, e.description, e.subject_id, s.name AS subject_name, e.grade_level,
 		       e.exam_type, e.duration_minutes, e.max_score, e.passing_score,
 		       e.status, e.uses_kisi_kisi,
@@ -229,13 +226,13 @@ func (a *App) handleGetExam(w http.ResponseWriter, r *http.Request) {
 		&e.PublishedAt, &e.CreatedAt, &e.QuestionCount, &e.TotalPoints,
 	)
 	if err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Exam not found", r)
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Exam not found", r)
 		return
 	}
-	access := a.examAccessBatch(r.Context(), tenantID, AuthFromContext(r.Context()), []string{e.ID})
+	access := h.deps.ExamAccessBatch(r, tenantID, h.deps.AuthFromContext(r), []string{e.ID})
 	acc := access[e.ID]
 	e.CanAccess = true // verified by requireExamAccess above
 	e.CanWrite = acc.CanWrite
 	e.CanDelete = acc.CanDelete
-	writeJSON(w, http.StatusOK, e)
+	h.deps.WriteJSON(w, http.StatusOK, e)
 }

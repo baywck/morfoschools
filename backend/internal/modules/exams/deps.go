@@ -10,6 +10,7 @@ import (
 )
 
 type ExamAction = collabdomain.AccessAction
+type ResourceAccess = collabdomain.ResourceAccess
 
 const (
 	ActionRead  = collabdomain.ActionRead
@@ -28,6 +29,7 @@ type Deps struct {
 	RequireEffectiveTenant func(http.ResponseWriter, *http.Request) string
 	RequireCSRF            func(http.ResponseWriter, *http.Request) bool
 	RequireExamAccess      func(http.ResponseWriter, *http.Request, string, ExamAction) bool
+	ExamAccessBatch        func(*http.Request, string, AuthContext, []string) map[string]ResourceAccess
 	IsTenantAdmin          func(AuthContext) bool
 	AuthFromContext        func(*http.Request) AuthContext
 	ReadJSON               func(*http.Request, any) error
