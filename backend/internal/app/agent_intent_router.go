@@ -28,13 +28,14 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
 		return true
 	}
-	if isBlueprintPageRequest(req) && strings.Contains(lower, "hapus") {
+	isBlueprintPage := isBlueprintPageRequest(req)
+	if isBlueprintPage && strings.Contains(lower, "hapus") {
 		content := "Saya tidak bisa menghapus slot kisi-kisi lewat chat. Untuk duplikasi, hapus slot langsung dari UI atau minta saya membuat proposal edit agar slot duplikat diganti menjadi konten baru."
 		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
 		return true
 	}
-	if isBlueprintPageRequest(req) && (classifyShortReply(lower) == "affirm" || blueprint.IsDraftSaveRequest(lower)) {
+	if isBlueprintPage && (classifyShortReply(lower) == "affirm" || blueprint.IsDraftSaveRequest(lower)) {
 		return false
 	}
 	auth := AuthFromContext(r.Context())
@@ -45,7 +46,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	classification, classErr := a.classifyAgentTurn(r.Context(), tenantID, userID, roles, sessionID, req)
 	if classErr != nil {
 		a.logger.Error("agent turn classification failed", "error", classErr)
-		if isBlueprintPageRequest(req) && blueprint.IsExplicitProposalFallbackCommand(lower) {
+		if isBlueprintPage && blueprint.IsExplicitProposalFallbackCommand(lower) {
 			return false
 		}
 		if !isAgentExamMutationCandidate(lower) {
@@ -55,7 +56,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		return false
 	} else if classification.Mode != "proposal_request" {
 		return false
-	} else if agentWorkflow(classification.Workflow) == "" && isBlueprintPageRequest(req) {
+	} else if agentWorkflow(classification.Workflow) == "" && isBlueprintPage {
 		return false
 	} else if agentWorkflow(classification.Workflow) == agentWorkflowCreateBlueprintSlots {
 		return false
