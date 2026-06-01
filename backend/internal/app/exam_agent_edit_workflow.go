@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 type agentEditExamArgs struct {
@@ -34,10 +36,8 @@ func (a *App) validateAgentEditExamArgs(ctx context.Context, tenantID, userID st
 	auth := &AuthContext{UserID: userID}
 	// Use direct DB owner/collaborator resolution through a lightweight synthetic auth is not enough for admin roles,
 	// so this validator only checks existence/basic fields. Confirm path re-checks with stored user tenant context.
-	var exists bool
 	_ = auth
-	_ = a.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM exams WHERE id=$1 AND tenant_id=$2)`, args.ExamID, tenantID).Scan(&exists)
-	if !exists {
+	if !examsmodule.ExamExists(ctx, a.db, tenantID, args.ExamID) {
 		fields["examId"] = "Exam not found in this tenant"
 		return fields
 	}
@@ -53,14 +53,11 @@ func (a *App) validateAgentEditExamArgs(ctx context.Context, tenantID, userID st
 		}
 	}
 	if args.SubjectID != nil && strings.TrimSpace(*args.SubjectID) != "" {
-		var ok bool
-		_ = a.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM subjects WHERE id=$1 AND tenant_id=$2)`, *args.SubjectID, tenantID).Scan(&ok)
-		if !ok {
+		if !examsmodule.SubjectExists(ctx, a.db, tenantID, *args.SubjectID) {
 			fields["subjectId"] = "Subject not found in this tenant"
 		}
 	} else if strings.TrimSpace(args.SubjectName) != "" {
-		var count int
-		_ = a.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM subjects WHERE tenant_id=$1 AND lower(name)=lower($2)`, tenantID, strings.TrimSpace(args.SubjectName)).Scan(&count)
+		count := examsmodule.CountSubjectsByName(ctx, a.db, tenantID, args.SubjectName)
 		if count == 0 {
 			fields["subjectName"] = "Subject not found in this tenant"
 		}
@@ -79,8 +76,7 @@ func agentEditExamHasChanges(args agentEditExamArgs) bool {
 }
 
 func (a *App) buildAgentEditExamPreview(ctx context.Context, tenantID string, args agentEditExamArgs) string {
-	name := args.ExamID
-	_ = a.db.QueryRowContext(ctx, `SELECT title FROM exams WHERE id=$1 AND tenant_id=$2`, args.ExamID, tenantID).Scan(&name)
+	name := examsmodule.LoadExamTitle(ctx, a.db, tenantID, args.ExamID, args.ExamID)
 	lines := []string{"Saya akan mengubah detail exam:", "", fmt.Sprintf("- Exam: %s", name)}
 	if args.Title != nil {
 		lines = append(lines, fmt.Sprintf("- Judul baru: %s", strings.TrimSpace(*args.Title)))
@@ -126,21 +122,22 @@ func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string,
 		return agentWorkflowResult{}, fmt.Errorf("examId is required")
 	}
 	if (args.SubjectID == nil || strings.TrimSpace(*args.SubjectID) == "") && strings.TrimSpace(args.SubjectName) != "" {
-		var subjectID string
-		if err := a.db.QueryRowContext(ctx, `SELECT id::text FROM subjects WHERE tenant_id=$1 AND lower(name)=lower($2) LIMIT 1`, tenantID, strings.TrimSpace(args.SubjectName)).Scan(&subjectID); err != nil {
+		subjectID, err := examsmodule.ResolveSubjectIDByName(ctx, a.db, tenantID, args.SubjectName)
+		if err != nil {
 			return agentWorkflowResult{}, err
 		}
 		args.SubjectID = &subjectID
 	}
-	var currentStatus string
-	var currentUsesKisiKisi bool
-	var ownerID string
-	if err := a.db.QueryRowContext(ctx, `SELECT status, uses_kisi_kisi, owner_user_id::text FROM exams WHERE id=$1 AND tenant_id=$2`, args.ExamID, tenantID).Scan(&currentStatus, &currentUsesKisiKisi, &ownerID); err != nil {
+	state, err := examsmodule.LoadAgentEditExamState(ctx, a.db, tenantID, args.ExamID)
+	if err != nil {
 		if err == sql.ErrNoRows {
 			return agentWorkflowResult{}, fmt.Errorf("exam not found")
 		}
 		return agentWorkflowResult{}, err
 	}
+	currentStatus := state.Status
+	currentUsesKisiKisi := state.UsesKisiKisi
+	ownerID := state.OwnerID
 	// Minimal server-side permission for agent path: owner only in phase 1. UI/API can still support editors elsewhere.
 	if ownerID != userID {
 		return agentWorkflowResult{}, fmt.Errorf("only the exam owner can edit exam details via chat")
@@ -153,61 +150,22 @@ func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string,
 		return agentWorkflowResult{}, err
 	}
 	defer tx.Rollback()
-	parts := []string{"updated_at = now()"}
-	vals := []any{}
-	idx := 1
-	add := func(col string, val any) {
-		parts = append(parts, fmt.Sprintf("%s = $%d", col, idx))
-		vals = append(vals, val)
-		idx++
-	}
-	if args.Title != nil {
-		add("title", strings.TrimSpace(*args.Title))
-	}
-	if args.Description != nil {
-		add("description", *args.Description)
-	}
-	if args.SubjectID != nil {
-		if strings.TrimSpace(*args.SubjectID) == "" {
-			parts = append(parts, "subject_id = NULL")
-		} else {
-			add("subject_id", *args.SubjectID)
-		}
-	}
-	if args.GradeLevel != nil {
-		if strings.TrimSpace(*args.GradeLevel) == "" {
-			parts = append(parts, "grade_level = NULL")
-		} else {
-			add("grade_level", strings.TrimSpace(*args.GradeLevel))
-		}
-	}
-	if args.ExamType != nil {
-		add("exam_type", *args.ExamType)
-	}
-	if args.DurationMinutes != nil {
-		add("duration_minutes", *args.DurationMinutes)
-	}
-	if args.MaxScore != nil {
-		add("max_score", *args.MaxScore)
-	}
-	if args.PassingScore != nil {
-		add("passing_score", *args.PassingScore)
-	}
-	if args.ShuffleQuestions != nil {
-		add("shuffle_questions", *args.ShuffleQuestions)
-	}
-	if args.ShuffleOptions != nil {
-		add("shuffle_options", *args.ShuffleOptions)
-	}
-	if args.ShowResultImmediately != nil {
-		add("show_result_immediately", *args.ShowResultImmediately)
-	}
-	if args.UsesKisiKisi != nil {
-		add("uses_kisi_kisi", *args.UsesKisiKisi)
-	}
-	q := "UPDATE exams SET " + joinComma(parts) + fmt.Sprintf(" WHERE id = $%d AND tenant_id = $%d", idx, idx+1)
-	vals = append(vals, args.ExamID, tenantID)
-	if _, err := tx.ExecContext(ctx, q, vals...); err != nil {
+	if err := examsmodule.UpdateExamFromAgentCommand(ctx, tx, examsmodule.AgentEditExamCommand{
+		ExamID:                args.ExamID,
+		TenantID:              tenantID,
+		Title:                 args.Title,
+		Description:           args.Description,
+		SubjectID:             args.SubjectID,
+		GradeLevel:            args.GradeLevel,
+		ExamType:              args.ExamType,
+		DurationMinutes:       args.DurationMinutes,
+		MaxScore:              args.MaxScore,
+		PassingScore:          args.PassingScore,
+		ShuffleQuestions:      args.ShuffleQuestions,
+		ShuffleOptions:        args.ShuffleOptions,
+		ShowResultImmediately: args.ShowResultImmediately,
+		UsesKisiKisi:          args.UsesKisiKisi,
+	}); err != nil {
 		return agentWorkflowResult{}, err
 	}
 	blueprintID := ""
