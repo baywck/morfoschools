@@ -122,3 +122,11 @@ func ptrString(p *string) string {
 	}
 	return strings.TrimSpace(*p)
 }
+
+func UpdateCPReference(ctx context.Context, db Execer, id string, subjectName, generalCP, status *string) (int64, error) {
+	res, err := db.ExecContext(ctx, `UPDATE curriculum_cp_references SET subject_name=COALESCE(NULLIF($1,''),subject_name), general_cp=COALESCE(NULLIF($2,''),general_cp), status=COALESCE(NULLIF($3,''),status), updated_at=now() WHERE id=$4`, ptrString(subjectName), ptrString(generalCP), ptrString(status), id)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}

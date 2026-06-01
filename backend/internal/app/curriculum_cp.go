@@ -231,13 +231,13 @@ func (a *App) handleUpdateCPReference(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, map[string]string{"status": "Must be active or archived"}, r)
 		return
 	}
-	res, err := a.db.ExecContext(r.Context(), `UPDATE curriculum_cp_references SET subject_name=COALESCE(NULLIF($1,''),subject_name), general_cp=COALESCE(NULLIF($2,''),general_cp), status=COALESCE(NULLIF($3,''),status), updated_at=now() WHERE id=$4`, ptrString(req.SubjectName), ptrString(req.GeneralCP), ptrString(req.Status), id)
+	n, err := curriculummodule.UpdateCPReference(r.Context(), a.db, id, req.SubjectName, req.GeneralCP, req.Status)
 	if err != nil {
 		a.logger.Error("update cp reference failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update CP reference", r)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if n == 0 {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "CP reference not found", r)
 		return
 	}
