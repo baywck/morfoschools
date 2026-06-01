@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 type autoKisiItem struct {
@@ -23,9 +24,7 @@ func kisiItemFromQuestionMap(questionID string, qm map[string]any, pos int) auto
 }
 
 func questionHasBlueprintSlot(ctx context.Context, tx *sql.Tx, questionID string) bool {
-	var has bool
-	_ = tx.QueryRowContext(ctx, `SELECT blueprint_slot_id IS NOT NULL FROM exam_questions WHERE id=$1`, questionID).Scan(&has)
-	return has
+	return examsmodule.QuestionHasBlueprintSlot(ctx, tx, questionID)
 }
 
 func normalizeKisiKisiFields(code, desc, materi, indikator string) (string, string, string, string) {
