@@ -179,14 +179,7 @@ func (a *App) validateElemenCPNameForTenant(ctx context.Context, tenantID, eleme
 	if elemen == "" {
 		return nil
 	}
-	var exists bool
-	err := a.db.QueryRowContext(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			  FROM curriculum_cp_elements e
-			  JOIN curriculum_cp_references r ON r.id = e.reference_id
-			 WHERE r.status='active' AND lower(trim(e.name)) = $1
-		)`, elemen).Scan(&exists)
+	exists, err := blueprintsmodule.ActiveCPElementNameExists(ctx, a.db, elemen)
 	if err != nil || !exists {
 		return map[string]string{"elemenCp": "Elemen CP harus cocok dengan elemen kurikulum resmi"}
 	}
@@ -194,12 +187,7 @@ func (a *App) validateElemenCPNameForTenant(ctx context.Context, tenantID, eleme
 }
 
 func (a *App) validateCPElementForTenantPhase(ctx context.Context, tenantID, cpElementID, expectedPhase string) map[string]string {
-	var phase string
-	err := a.db.QueryRowContext(ctx, `
-		SELECT lower(r.phase)
-		  FROM curriculum_cp_elements e
-		  JOIN curriculum_cp_references r ON r.id = e.reference_id
-		 WHERE e.id = $1 AND r.status = 'active'`, cpElementID).Scan(&phase)
+	phase, err := blueprintsmodule.ActiveCPElementPhase(ctx, a.db, cpElementID)
 	if err != nil || phase == "" {
 		return map[string]string{"cpElementId": "CP element not found"}
 	}
