@@ -16,6 +16,9 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		RequireExamAccess: func(w http.ResponseWriter, r *http.Request, examID string, action examsmodule.ExamAction) bool {
 			return a.requireExamAccess(w, r, examID, action)
 		},
+		ValidateGradeLevel: func(r *http.Request, tenantID string, gradeLevel string) map[string]string {
+			return a.validateTenantGradeLevel(r.Context(), tenantID, gradeLevel)
+		},
 		ExamAccessBatch: func(r *http.Request, tenantID string, auth examsmodule.AuthContext, ids []string) map[string]examsmodule.ResourceAccess {
 			return a.examAccessBatch(r.Context(), tenantID, &AuthContext{UserID: auth.UserID, Roles: auth.Roles}, ids)
 		},

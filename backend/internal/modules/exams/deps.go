@@ -29,6 +29,7 @@ type Deps struct {
 	RequireEffectiveTenant func(http.ResponseWriter, *http.Request) string
 	RequireCSRF            func(http.ResponseWriter, *http.Request) bool
 	RequireExamAccess      func(http.ResponseWriter, *http.Request, string, ExamAction) bool
+	ValidateGradeLevel     func(*http.Request, string, string) map[string]string
 	ExamAccessBatch        func(*http.Request, string, AuthContext, []string) map[string]ResourceAccess
 	IsTenantAdmin          func(AuthContext) bool
 	AuthFromContext        func(*http.Request) AuthContext
@@ -46,3 +47,10 @@ func (h *Handler) readJSON(r *http.Request, v any) error {
 	return h.deps.ReadJSON(r, v)
 }
 func joinComma(parts []string) string { return strings.Join(parts, ", ") }
+
+func ptrToString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}

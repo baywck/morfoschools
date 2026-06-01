@@ -1,16 +1,16 @@
-package app
+package exams
 
 import "net/http"
 
-func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "exams:write") {
+func (h *Handler) HandleCreateExam(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "exams:write") {
 		return
 	}
-	tenantID := a.RequireEffectiveTenant(w, r)
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
 		return
 	}
-	if !a.RequireCSRF(w, r) {
+	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
 
@@ -28,8 +28,8 @@ func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
 		ShowResultImmediately bool     `json:"showResultImmediately"`
 		UsesKisiKisi          *bool    `json:"usesKisiKisi"`
 	}
-	if err := readJSON(r, &req); err != nil {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
+	if err := h.readJSON(r, &req); err != nil {
+		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
@@ -48,7 +48,7 @@ func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
 		usesKisiKisi = *req.UsesKisiKisi
 	}
 	if req.GradeLevel != nil {
-		for key, message := range a.validateTenantGradeLevel(r.Context(), tenantID, *req.GradeLevel) {
+		for key, message := range h.deps.ValidateGradeLevel(r, tenantID, *req.GradeLevel) {
 			fields[key] = message
 		}
 	}
@@ -56,11 +56,11 @@ func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
 		fields["durationMinutes"] = "Duration must be a maximum of 4 digits"
 	}
 	if len(fields) > 0 {
-		writeValidationError(w, fields, r)
+		h.deps.WriteValidation(w, fields, r)
 		return
 	}
 
-	auth := AuthFromContext(r.Context())
+	auth := h.deps.AuthFromContext(r)
 	// Phase 9.5 retrofit: ownership + collaborator model governs writes,
 	// not subject membership. Anyone with `exams:write` in the active
 	// tenant can create an exam; they automatically become owner. The
@@ -68,12 +68,12 @@ func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
 	// validate it belongs to the tenant so the FK insert won't fail.
 	if req.SubjectID != nil && *req.SubjectID != "" {
 		var subjectExists bool
-		_ = a.db.QueryRowContext(r.Context(),
+		_ = h.deps.DB.QueryRowContext(r.Context(),
 			`SELECT EXISTS(SELECT 1 FROM subjects WHERE id = $1 AND tenant_id = $2)`,
 			*req.SubjectID, tenantID,
 		).Scan(&subjectExists)
 		if !subjectExists {
-			writeValidationError(w, map[string]string{
+			h.deps.WriteValidation(w, map[string]string{
 				"subjectId": "Subject not found in this tenant",
 			}, r)
 			return
@@ -92,9 +92,9 @@ func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
 	// Per Phase 9.8 UX rewrite: every exam must have at least one section.
 	// Auto-create "Section 1" inside the same transaction so the canvas
 	// always has a container ready when the user lands on the detail page.
-	tx, err := a.db.BeginTx(r.Context(), nil)
+	tx, err := h.deps.DB.BeginTx(r.Context(), nil)
 	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create exam", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create exam", r)
 		return
 	}
 	defer tx.Rollback()
@@ -115,8 +115,8 @@ func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
 		auth.UserID, usesKisiKisi,
 	).Scan(&id)
 	if err != nil {
-		a.logger.Error("create exam failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create exam", r)
+		h.deps.Logger.Error("create exam failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create exam", r)
 		return
 	}
 
@@ -127,19 +127,19 @@ func (a *App) handleCreateExam(w http.ResponseWriter, r *http.Request) {
 		RETURNING id`,
 		tenantID, id,
 	).Scan(&defaultSectionID); err != nil {
-		a.logger.Error("create default section failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create default section", r)
+		h.deps.Logger.Error("create default section failed", "error", err)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create default section", r)
 		return
 	}
 
 	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not finalize exam create", r)
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not finalize exam create", r)
 		return
 	}
 
-	a.audit(r.Context(), &tenantID, auth.UserID, "exams.create", "exam", id, r)
-	a.audit(r.Context(), &tenantID, auth.UserID, "exam_sections.create", "exam_section", defaultSectionID, r)
-	writeJSON(w, http.StatusCreated, map[string]any{
+	h.deps.Audit(r, &tenantID, auth.UserID, "exams.create", "exam", id)
+	h.deps.Audit(r, &tenantID, auth.UserID, "exam_sections.create", "exam_section", defaultSectionID)
+	h.deps.WriteJSON(w, http.StatusCreated, map[string]any{
 		"id":               id,
 		"status":           "draft",
 		"usesKisiKisi":     usesKisiKisi,
