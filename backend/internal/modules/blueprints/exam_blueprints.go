@@ -126,3 +126,21 @@ func RecomputeBlueprintTotals(ctx context.Context, db Execer, parentTable, slots
 		 WHERE id = $1`, parentID)
 	return err
 }
+
+type ExamBlueprintRef struct {
+	BlueprintID string
+	Status      string
+}
+
+func ResolveExamBlueprint(ctx context.Context, db Queryer, examID string) (ExamBlueprintRef, error) {
+	var ref ExamBlueprintRef
+	err := db.QueryRowContext(ctx,
+		`SELECT id::text, status FROM exam_blueprints WHERE exam_id = $1`, examID,
+	).Scan(&ref.BlueprintID, &ref.Status)
+	return ref, err
+}
+
+func DeleteExamBlueprintSlot(ctx context.Context, db Execer, slotID string) error {
+	_, err := db.ExecContext(ctx, `DELETE FROM exam_blueprint_slots WHERE id = $1`, slotID)
+	return err
+}

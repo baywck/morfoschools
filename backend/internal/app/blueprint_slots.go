@@ -783,17 +783,13 @@ func (a *App) handleCreateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 	}
 	tenantID := a.RequireEffectiveTenant(w, r)
 
-	// Resolve exam_blueprint_id
-	var blueprintID, status string
-	err := a.db.QueryRowContext(r.Context(),
-		`SELECT id::text, status FROM exam_blueprints WHERE exam_id = $1`, examID,
-	).Scan(&blueprintID, &status)
+	ref, err := blueprintsmodule.ResolveExamBlueprint(r.Context(), a.db, examID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found",
 			"Exam has no blueprint. Create or clone one first.", r)
 		return
 	}
-	if status == "locked" {
+	if ref.Status == "locked" {
 		writeErrorJSON(w, http.StatusConflict, "invalid_state",
 			"Blueprint is locked (parent exam is published)", r)
 		return
@@ -808,16 +804,15 @@ func (a *App) handleCreateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, errs, r)
 		return
 	}
-	pos := defaultInt(p.Position, a.nextSlotPosition(r, "exam_blueprint_slots", "exam_blueprint_id", blueprintID))
-	q, args := buildSlotInsertSQL("exam_blueprint_slots", "exam_blueprint_id", blueprintID, pos, p)
-	var id string
-	if err := a.db.QueryRowContext(r.Context(), q, args...).Scan(&id); err != nil {
+	pos := defaultInt(p.Position, a.nextSlotPosition(r, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
+	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID, pos, toDomainSlotPayload(p))
+	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
 			"Could not create slot", r)
 		return
 	}
 	a.recomputeBlueprintTotals(r, "exam_blueprints", "exam_blueprint_slots",
-		"exam_blueprint_id", blueprintID)
+		"exam_blueprint_id", ref.BlueprintID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &tenantID, auth.UserID,
 		"exam_blueprints.slot_added", "exam_blueprint_slot", id, r)
@@ -859,14 +854,14 @@ func (a *App) handleUpdateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, errs, r)
 		return
 	}
-	q, args := buildSlotUpdateSQL("exam_blueprint_slots", slotID, p)
-	if q == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
-		return
-	}
-	if _, err := a.db.ExecContext(r.Context(), q, args...); err != nil {
+	updated, err := blueprintsmodule.UpdateSlot(r.Context(), a.db, "exam_blueprint_slots", slotID, toDomainSlotPayload(p))
+	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
 			"Could not update slot", r)
+		return
+	}
+	if !updated {
+		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
 		return
 	}
 	a.recomputeBlueprintTotals(r, "exam_blueprints", "exam_blueprint_slots",
@@ -897,9 +892,7 @@ func (a *App) handleDeleteExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 			"Blueprint is locked", r)
 		return
 	}
-	if _, err := a.db.ExecContext(r.Context(),
-		`DELETE FROM exam_blueprint_slots WHERE id = $1`, slotID,
-	); err != nil {
+	if err := blueprintsmodule.DeleteExamBlueprintSlot(r.Context(), a.db, slotID); err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed",
 			"Could not delete slot", r)
 		return
