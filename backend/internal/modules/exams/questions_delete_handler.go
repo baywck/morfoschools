@@ -40,7 +40,7 @@ func (h *Handler) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) {
 }
 
 // ValidateOptionsAfterMutation simulates the option set after a CRUD mutation
-// and runs ValidateQuestionPayload to catch invariant breaks.
+// and runs domain question payload validation to catch invariant breaks.
 func (h *Handler) ValidateOptionsAfterMutation(ctx context.Context, tenantID, questionID string, simulated []QuestionOption) (map[string]string, error) {
 	var qType, content, scoringMode string
 	err := h.deps.DB.QueryRowContext(ctx,
@@ -51,5 +51,5 @@ func (h *Handler) ValidateOptionsAfterMutation(ctx context.Context, tenantID, qu
 	if err != nil {
 		return nil, err
 	}
-	return h.deps.ValidateQuestionPayload(qType, content, scoringMode, simulated), nil
+	return validateQuestionPayload(qType, content, scoringMode, simulated), nil
 }

@@ -20,15 +20,8 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		ValidateGradeLevel: func(r *http.Request, tenantID string, gradeLevel string) map[string]string {
 			return a.validateTenantGradeLevel(r.Context(), tenantID, gradeLevel)
 		},
-		ValidateGroupForExam:    a.validateGroupForExam,
-		ValidateStimulusForExam: a.validateStimulusForExam,
-		ValidateQuestionPayload: func(qType, content, scoringMode string, options []examsmodule.QuestionOption) map[string]string {
-			converted := make([]questionOption, 0, len(options))
-			for _, option := range options {
-				converted = append(converted, questionOption(option))
-			}
-			return validateQuestionPayload(qType, content, scoringMode, converted)
-		},
+		ValidateGroupForExam:     a.validateGroupForExam,
+		ValidateStimulusForExam:  a.validateStimulusForExam,
 		ValidateSlotForExam:      a.validateSlotForExam,
 		HashContent:              hashContent,
 		NormalizeQuestionContent: normalizeQuestionContent,

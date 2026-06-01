@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"net/http"
-	"strings"
 )
 
 func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
@@ -354,58 +354,15 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 // validateQuestionPayload returns a fields map suitable for writeValidationError.
 // Empty map = clean.
 func validateQuestionPayload(qType, content, scoringMode string, options []questionOption) map[string]string {
-	errs := map[string]string{}
-	if strings.TrimSpace(content) == "" {
-		errs["content"] = "Content is required"
+	converted := make([]questionsdomain.PayloadOption, 0, len(options))
+	for _, option := range options {
+		converted = append(converted, questionsdomain.PayloadOption{IsCorrect: option.IsCorrect})
 	}
-	switch qType {
-	case "multiple_choice":
-		if len(options) != 5 {
-			errs["options"] = "Multiple choice requires exactly 5 options"
-		}
-		correct := 0
-		for _, o := range options {
-			if o.IsCorrect {
-				correct++
-			}
-		}
-		if correct != 1 {
-			errs["options"] = "Multiple choice must have exactly one correct option"
-		}
-		if scoringMode != "" && scoringMode != "correct_all" && scoringMode != "correct_one" && scoringMode != "percentage" {
-			errs["scoringMode"] = "Invalid scoring mode"
-		}
-	case "true_false":
-		if len(options) != 2 {
-			errs["options"] = "True/False requires exactly 2 options"
-		}
-		correct := 0
-		for _, o := range options {
-			if o.IsCorrect {
-				correct++
-			}
-		}
-		if correct != 1 {
-			errs["options"] = "True/False must have exactly one correct option"
-		}
-	case "short_answer", "essay":
-		// Free-text. No options. correctAnswer / rubric optional.
-		if len(options) > 0 {
-			errs["options"] = "This question type does not accept options"
-		}
-	case "":
-		errs["questionType"] = "questionType is required"
-	default:
-		errs["questionType"] = "Unsupported question type"
-	}
-	return errs
+	return questionsdomain.ValidatePayload(qType, content, scoringMode, converted)
 }
 
 // --- Update question ---
 
-// loadExamUsesKisiKisi returns the uses_kisi_kisi column for an exam in
-// the given tenant. Used by question handlers to decide whether to
-// require a slot binding (true) or to allow free questions (false).
 func (a *App) loadExamUsesKisiKisi(ctx context.Context, tenantID, examID string) (bool, error) {
 	var uses bool
 	err := a.db.QueryRowContext(ctx,

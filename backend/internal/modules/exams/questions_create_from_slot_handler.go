@@ -82,7 +82,7 @@ func (h *Handler) HandleCreateQuestionFromSlot(w http.ResponseWriter, r *http.Re
 		scoringMode = "correct_all"
 	}
 
-	if errs := h.deps.ValidateQuestionPayload(qType, req.Content, scoringMode, req.Options); len(errs) > 0 {
+	if errs := validateQuestionPayload(qType, req.Content, scoringMode, req.Options); len(errs) > 0 {
 		h.deps.WriteValidation(w, errs, r)
 		return
 	}

@@ -48,7 +48,6 @@ type Deps struct {
 	ValidateGradeLevel       func(*http.Request, string, string) map[string]string
 	ValidateGroupForExam     func(context.Context, string, string, string) map[string]string
 	ValidateStimulusForExam  func(context.Context, string, string, string) map[string]string
-	ValidateQuestionPayload  func(string, string, string, []QuestionOption) map[string]string
 	ValidateSlotForExam      func(context.Context, string, string, string, bool, string) map[string]string
 	HashContent              func(string) string
 	NormalizeQuestionContent func(string) string
