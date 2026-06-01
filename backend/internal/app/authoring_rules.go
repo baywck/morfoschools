@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strings"
 
+	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	tenantdomain "morfoschools/backend/internal/domain/tenancy"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
@@ -15,37 +16,7 @@ import (
 // forms, AI tools, inline magic actions, and slot executors all converge on
 // the same rule set.
 func validateMerdekaKisiKisiPayload(p slotPayload) map[string]string {
-	errs := map[string]string{}
-	if p.CognitiveLevel != nil && strings.TrimSpace(*p.CognitiveLevel) != "" {
-		switch strings.TrimSpace(*p.CognitiveLevel) {
-		case "C1", "C2", "C3", "C4", "C5", "C6":
-		default:
-			errs["cognitiveLevel"] = "Must be C1..C6"
-		}
-	}
-	if p.Difficulty != nil && strings.TrimSpace(*p.Difficulty) != "" {
-		switch strings.TrimSpace(*p.Difficulty) {
-		case "mudah", "sedang", "sulit":
-		default:
-			errs["difficulty"] = "Must be mudah/sedang/sulit"
-		}
-	}
-	if p.QuestionType != nil && strings.TrimSpace(*p.QuestionType) != "" {
-		switch strings.TrimSpace(*p.QuestionType) {
-		case "multiple_choice", "true_false", "short_answer", "essay":
-		default:
-			errs["questionType"] = "Must be multiple_choice/true_false/short_answer/essay"
-		}
-	}
-	if p.Points != nil && *p.Points < 0 {
-		errs["points"] = "Must be non-negative"
-	}
-	if p.IndikatorSoal != nil {
-		v := strings.TrimSpace(*p.IndikatorSoal)
-		if v != "" && !strings.HasPrefix(strings.ToLower(v), "disajikan") {
-			errs["indikatorSoal"] = "Indikator Soal harus diawali 'Disajikan ...'"
-		}
-	}
+	errs := blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
 	if p.Kelas != nil {
 		v := strings.TrimSpace(*p.Kelas)
 		if v != "" && tenantdomain.GradeLevelToPhase(v) == "" {

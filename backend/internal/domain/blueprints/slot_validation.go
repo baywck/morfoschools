@@ -48,6 +48,41 @@ func ValidateCreateSlots(args CreateSlotsArgs, existingPositions map[int]bool) m
 	return fields
 }
 
+func ValidateMerdekaSlotPayload(p SlotPayload) map[string]string {
+	errs := map[string]string{}
+	if p.CognitiveLevel != nil && strings.TrimSpace(*p.CognitiveLevel) != "" {
+		switch strings.TrimSpace(*p.CognitiveLevel) {
+		case "C1", "C2", "C3", "C4", "C5", "C6":
+		default:
+			errs["cognitiveLevel"] = "Must be C1..C6"
+		}
+	}
+	if p.Difficulty != nil && strings.TrimSpace(*p.Difficulty) != "" {
+		switch strings.TrimSpace(*p.Difficulty) {
+		case "mudah", "sedang", "sulit":
+		default:
+			errs["difficulty"] = "Must be mudah/sedang/sulit"
+		}
+	}
+	if p.QuestionType != nil && strings.TrimSpace(*p.QuestionType) != "" {
+		switch strings.TrimSpace(*p.QuestionType) {
+		case "multiple_choice", "true_false", "short_answer", "essay":
+		default:
+			errs["questionType"] = "Must be multiple_choice/true_false/short_answer/essay"
+		}
+	}
+	if p.Points != nil && *p.Points < 0 {
+		errs["points"] = "Must be non-negative"
+	}
+	if p.IndikatorSoal != nil {
+		v := strings.TrimSpace(*p.IndikatorSoal)
+		if v != "" && !strings.HasPrefix(strings.ToLower(v), "disajikan") {
+			errs["indikatorSoal"] = "Indikator Soal harus diawali 'Disajikan ...'"
+		}
+	}
+	return errs
+}
+
 func QualityWarnings(slots []questions.BlueprintSlotDraft, existing []string) []string {
 	warnings := append([]string{}, existing...)
 	seen := map[string]bool{}
