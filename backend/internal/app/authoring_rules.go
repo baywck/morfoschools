@@ -12,33 +12,3 @@ func (a *App) validateTenantKisiKisiPayload(ctx context.Context, tenantID string
 		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
 	}, tenantID, toDomainSlotPayload(p))
 }
-
-func slotPayloadFromQuestionMeta(req struct {
-	QuestionType        string
-	Points              *float64
-	CognitiveLevel      *string
-	Difficulty          *string
-	CPElementID         *string
-	CapaianPembelajaran *string
-	ElemenCP            *string
-	TujuanPembelajaran  *string
-	MateriPokok         *string
-	Kelas               *string
-	Semester            *string
-	IndikatorSoal       *string
-}) slotPayload {
-	return slotPayload{
-		CPElementID:         req.CPElementID,
-		CapaianPembelajaran: req.CapaianPembelajaran,
-		ElemenCP:            req.ElemenCP,
-		TujuanPembelajaran:  req.TujuanPembelajaran,
-		MateriPokok:         req.MateriPokok,
-		Kelas:               req.Kelas,
-		Semester:            req.Semester,
-		IndikatorSoal:       req.IndikatorSoal,
-		CognitiveLevel:      req.CognitiveLevel,
-		Difficulty:          req.Difficulty,
-		QuestionType:        &req.QuestionType,
-		Points:              req.Points,
-	}
-}
