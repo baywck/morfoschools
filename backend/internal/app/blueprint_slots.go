@@ -121,6 +121,17 @@ func toDomainSlotPayload(p slotPayload) blueprintsdomain.SlotPayload {
 	}
 }
 
+func fromDomainSlotPayload(p blueprintsdomain.SlotPayload) slotPayload {
+	return slotPayload{
+		Position: p.Position, CompetencyID: p.CompetencyID, CompetencyCode: p.CompetencyCode,
+		CompetencyDescription: p.CompetencyDescription, Materi: p.Materi, Indikator: p.Indikator,
+		CognitiveLevel: p.CognitiveLevel, Difficulty: p.Difficulty, QuestionType: p.QuestionType, Points: p.Points,
+		StimulusID: p.StimulusID, CPElementID: p.CPElementID, CapaianPembelajaran: p.CapaianPembelajaran,
+		ElemenCP: p.ElemenCP, TujuanPembelajaran: p.TujuanPembelajaran, MateriPokok: p.MateriPokok,
+		Kelas: p.Kelas, Semester: p.Semester, IndikatorSoal: p.IndikatorSoal,
+	}
+}
+
 // nextSlotPosition returns max(position)+1 for the parent.
 func (a *App) nextSlotPosition(r *http.Request, table, parentCol, parentID string) int {
 	return blueprintsmodule.NextSlotPosition(r.Context(), a.db, table, parentCol, parentID)
