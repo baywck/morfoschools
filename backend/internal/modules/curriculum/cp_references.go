@@ -233,6 +233,40 @@ type SaveCPReferenceCommand struct {
 	Elements  []SaveCPReferenceElement
 }
 
+func ValidateSaveCPReferenceCommand(cmd *SaveCPReferenceCommand) map[string]string {
+	cmd.Reference.LevelCode = NormalizeCPToken(cmd.Reference.LevelCode)
+	cmd.Reference.SubjectCode = NormalizeCPToken(cmd.Reference.SubjectCode)
+	cmd.Reference.Phase = strings.ToLower(strings.TrimSpace(cmd.Reference.Phase))
+	cmd.Reference.SubjectName = strings.TrimSpace(cmd.Reference.SubjectName)
+	cmd.Reference.GeneralCP = NormalizeCPText(cmd.Reference.GeneralCP)
+	fields := map[string]string{}
+	if cmd.Reference.LevelCode == "" {
+		fields["levelCode"] = "Level is required"
+	}
+	if cmd.Reference.SubjectCode == "" {
+		fields["subjectCode"] = "Subject is required"
+	}
+	if cmd.Reference.SubjectName == "" {
+		fields["subjectName"] = "Subject name is required"
+	}
+	if cmd.Reference.Phase == "" {
+		fields["phase"] = "Phase is required"
+	}
+	if cmd.Reference.GeneralCP == "" {
+		fields["generalCp"] = "General CP is required"
+	}
+	return fields
+}
+
+func SaveValidatedCPReferenceWithElements(ctx context.Context, db Queryer, cmd SaveCPReferenceCommand) (string, map[string]string, error) {
+	fields := ValidateSaveCPReferenceCommand(&cmd)
+	if len(fields) > 0 {
+		return "", fields, nil
+	}
+	id, err := SaveCPReferenceWithElements(ctx, db, cmd)
+	return id, nil, err
+}
+
 func SaveCPReferenceWithElements(ctx context.Context, db Queryer, cmd SaveCPReferenceCommand) (string, error) {
 	refID, err := UpsertCPReference(ctx, db, cmd.Reference)
 	if err != nil {

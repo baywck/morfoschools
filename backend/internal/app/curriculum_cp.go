@@ -289,35 +289,11 @@ func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, 
 }
 
 func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelName, subjectCode, subjectName, phase, generalCP, sourceURL string, compiled any, fromSeed bool, elements []curriculummodule.SaveCPReferenceElement) (string, map[string]string, error) {
-	levelCode = curriculummodule.NormalizeCPToken(levelCode)
-	subjectCode = curriculummodule.NormalizeCPToken(subjectCode)
-	phase = strings.ToLower(strings.TrimSpace(phase))
-	subjectName = strings.TrimSpace(subjectName)
-	generalCP = curriculummodule.NormalizeCPText(generalCP)
-	fields := map[string]string{}
-	if levelCode == "" {
-		fields["levelCode"] = "Level is required"
-	}
-	if subjectCode == "" {
-		fields["subjectCode"] = "Subject is required"
-	}
-	if subjectName == "" {
-		fields["subjectName"] = "Subject name is required"
-	}
-	if phase == "" {
-		fields["phase"] = "Phase is required"
-	}
-	if generalCP == "" {
-		fields["generalCp"] = "General CP is required"
-	}
-	if len(fields) > 0 {
-		return "", fields, nil
-	}
 	b, _ := json.Marshal(compiled)
 	if compiled == nil {
 		b = []byte(`{}`)
 	}
-	id, err := curriculummodule.SaveCPReferenceWithElements(ctx, a.db, curriculummodule.SaveCPReferenceCommand{
+	id, fields, err := curriculummodule.SaveValidatedCPReferenceWithElements(ctx, a.db, curriculummodule.SaveCPReferenceCommand{
 		Reference: curriculummodule.UpsertCPReferenceCommand{
 			LevelCode:   levelCode,
 			LevelName:   levelName,
@@ -332,7 +308,7 @@ func (a *App) saveCPReferenceWithElements(ctx context.Context, levelCode, levelN
 		},
 		Elements: elements,
 	})
-	return id, nil, err
+	return id, fields, err
 }
 
 func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReferenceRow, map[string]string, error) {
