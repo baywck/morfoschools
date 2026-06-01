@@ -1005,15 +1005,10 @@ func (a *App) handleAssignQuestionToSlot(w http.ResponseWriter, r *http.Request)
 func (a *App) resolveExamSlotParent(
 	w http.ResponseWriter, r *http.Request, slotID string,
 ) (examID, blueprintID, blueprintStatus, tenantID string, ok bool) {
-	err := a.db.QueryRowContext(r.Context(), `
-		SELECT b.exam_id::text, b.id::text, b.status, b.tenant_id::text
-		  FROM exam_blueprint_slots s
-		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		 WHERE s.id = $1`, slotID,
-	).Scan(&examID, &blueprintID, &blueprintStatus, &tenantID)
+	parent, err := blueprintsmodule.ResolveExamSlotParent(r.Context(), a.db, slotID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
 		return "", "", "", "", false
 	}
-	return examID, blueprintID, blueprintStatus, tenantID, true
+	return parent.ExamID, parent.BlueprintID, parent.BlueprintStatus, parent.TenantID, true
 }

@@ -144,3 +144,21 @@ func DeleteExamBlueprintSlot(ctx context.Context, db Execer, slotID string) erro
 	_, err := db.ExecContext(ctx, `DELETE FROM exam_blueprint_slots WHERE id = $1`, slotID)
 	return err
 }
+
+type ExamSlotParent struct {
+	ExamID          string
+	BlueprintID     string
+	BlueprintStatus string
+	TenantID        string
+}
+
+func ResolveExamSlotParent(ctx context.Context, db Queryer, slotID string) (ExamSlotParent, error) {
+	var parent ExamSlotParent
+	err := db.QueryRowContext(ctx, `
+		SELECT b.exam_id::text, b.id::text, b.status, b.tenant_id::text
+		  FROM exam_blueprint_slots s
+		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
+		 WHERE s.id = $1`, slotID,
+	).Scan(&parent.ExamID, &parent.BlueprintID, &parent.BlueprintStatus, &parent.TenantID)
+	return parent, err
+}
