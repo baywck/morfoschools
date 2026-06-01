@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+
+	collabdomain "morfoschools/backend/internal/domain/collaboration"
 )
 
 // Collaboration helpers per ADR-0009.
@@ -31,25 +33,25 @@ import (
 //	write   — edit metadata, content, blueprint
 //	manage  — invite/remove collaborators, transfer ownership
 //	delete  — archive, restore, hard-delete
-type AccessAction string
+type AccessAction = collabdomain.AccessAction
 
 const (
-	ActionRead   AccessAction = "read"
-	ActionWrite  AccessAction = "write"
-	ActionManage AccessAction = "manage"
-	ActionDelete AccessAction = "delete"
+	ActionRead   = collabdomain.ActionRead
+	ActionWrite  = collabdomain.ActionWrite
+	ActionManage = collabdomain.ActionManage
+	ActionDelete = collabdomain.ActionDelete
 )
 
 // CollabRole is the granted role on a resource.
-type CollabRole string
+type CollabRole = collabdomain.Role
 
 const (
-	RoleOwner           CollabRole = "owner"
-	RoleEditor          CollabRole = "editor"
-	RoleViewer          CollabRole = "viewer"
-	RoleSubjectFallback CollabRole = "subject_fallback"
-	RoleAdmin           CollabRole = "admin"
-	RoleNone            CollabRole = ""
+	RoleOwner           = collabdomain.RoleOwner
+	RoleEditor          = collabdomain.RoleEditor
+	RoleViewer          = collabdomain.RoleViewer
+	RoleSubjectFallback = collabdomain.RoleSubjectFallback
+	RoleAdmin           = collabdomain.RoleAdmin
+	RoleNone            = collabdomain.RoleNone
 )
 
 // isTenantAdmin returns true when the auth context belongs to one of
@@ -60,57 +62,18 @@ func isTenantAdmin(auth *AuthContext) bool {
 	if auth == nil {
 		return false
 	}
-	for _, r := range auth.Roles {
-		switch r {
-		case "master_admin", "school_admin", "academic_admin":
-			return true
-		}
-	}
-	return false
+	return collabdomain.IsTenantAdmin(auth.Roles)
 }
 
 // ResourceAccess describes the highest-priority role the caller has on
 // a given resource, plus a boolean per action it implies. Returned by
 // the resolver functions and consumed by the require* helpers.
-type ResourceAccess struct {
-	Role      CollabRole
-	CanRead   bool
-	CanWrite  bool
-	CanManage bool
-	CanDelete bool
-}
-
-func (a ResourceAccess) Allows(action AccessAction) bool {
-	switch action {
-	case ActionRead:
-		return a.CanRead
-	case ActionWrite:
-		return a.CanWrite
-	case ActionManage:
-		return a.CanManage
-	case ActionDelete:
-		return a.CanDelete
-	}
-	return false
-}
+type ResourceAccess = collabdomain.ResourceAccess
 
 // roleAccess maps a role to its action set. Centralized here so the
 // access matrix stays in one place.
 func roleAccess(role CollabRole) ResourceAccess {
-	switch role {
-	case RoleAdmin:
-		return ResourceAccess{Role: role, CanRead: true, CanWrite: true, CanManage: true, CanDelete: true}
-	case RoleOwner:
-		return ResourceAccess{Role: role, CanRead: true, CanWrite: true, CanManage: true, CanDelete: true}
-	case RoleEditor:
-		return ResourceAccess{Role: role, CanRead: true, CanWrite: true}
-	case RoleViewer:
-		return ResourceAccess{Role: role, CanRead: true}
-	case RoleSubjectFallback:
-		return ResourceAccess{Role: role, CanRead: true}
-	default:
-		return ResourceAccess{Role: RoleNone}
-	}
+	return collabdomain.RoleAccess(role)
 }
 
 // resolveExamAccess computes the highest-priority role the caller has

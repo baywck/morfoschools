@@ -6,11 +6,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+
+	collabdomain "morfoschools/backend/internal/domain/collaboration"
 )
 
-type ExamAction string
+type ExamAction = collabdomain.AccessAction
 
-const ActionWrite ExamAction = "write"
+const ActionWrite = collabdomain.ActionWrite
 
 type AuthContext struct{ UserID string }
 

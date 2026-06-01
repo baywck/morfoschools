@@ -11,7 +11,7 @@ func (a *App) registerExamSectionRoutes(mux *http.ServeMux) {
 		DB: a.db, Logger: a.logger,
 		RequirePermission: a.RequirePermission, RequireEffectiveTenant: a.RequireEffectiveTenant, RequireCSRF: a.RequireCSRF,
 		RequireExamAccess: func(w http.ResponseWriter, r *http.Request, examID string, action examsmodule.ExamAction) bool {
-			return a.requireExamAccess(w, r, examID, AccessAction(action))
+			return a.requireExamAccess(w, r, examID, action)
 		},
 		AuthFromContext: func(r *http.Request) examsmodule.AuthContext {
 			auth := AuthFromContext(r.Context())
