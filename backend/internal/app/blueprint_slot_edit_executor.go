@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
@@ -17,24 +16,16 @@ func (a *App) executeAgentEditBlueprintSlot(ctx context.Context, tenantID, userI
 }
 
 func (a *App) executeParsedAgentEditBlueprintSlot(ctx context.Context, tenantID, userID string, args agentEditBlueprintSlotArgs) (agentWorkflowResult, error) {
-	parent, err := blueprintsmodule.ResolveExamSlotParent(ctx, a.db, args.SlotID)
+	cmd, err := a.prepareAgentEditBlueprintSlotCommand(ctx, tenantID, userID, args)
 	if err != nil {
-		return agentWorkflowResult{}, fmt.Errorf("slot not found")
-	}
-	access, err := a.resolveExamAccess(ctx, tenantID, &AuthContext{UserID: userID}, parent.ExamID)
-	if err != nil || !access.Allows(ActionWrite) {
-		return agentWorkflowResult{}, fmt.Errorf("exam write access required")
-	}
-	if errs := a.validateTenantKisiKisiPayload(ctx, tenantID, args.After); len(errs) > 0 {
-		a.logger.Error("executeAgentEditBlueprintSlot rejected payload", "slotID", args.SlotID, "errors", errs, "after", args.After)
-		return agentWorkflowResult{}, fmt.Errorf("invalid kisi-kisi update")
+		return agentWorkflowResult{}, err
 	}
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
 		return agentWorkflowResult{}, err
 	}
 	defer tx.Rollback()
-	result, err := blueprintsmodule.ExecuteAgentEditBlueprintSlot(ctx, tx, blueprintsmodule.AgentEditBlueprintSlotCommand{TenantID: tenantID, SlotID: args.SlotID, After: toDomainSlotPayload(args.After)})
+	result, err := blueprintsmodule.ExecuteAgentEditBlueprintSlot(ctx, tx, cmd)
 	if err != nil {
 		return agentWorkflowResult{}, err
 	}
