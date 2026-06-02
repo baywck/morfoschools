@@ -87,7 +87,7 @@ func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID 
 	}
 	candidates := curriculumdomain.CPSubjectCodeCandidates(subjectCode, subjectName)
 	for _, candidate := range candidates {
-		ref, found, err := a.findCPReferenceBySubject(ctx, levelCode, candidate, phase)
+		ref, found, err := curriculummodule.FindActiveCPReferenceBySubject(ctx, a.db, levelCode, candidate, phase)
 		if err != nil {
 			return resp, err
 		}
@@ -121,13 +121,4 @@ func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID 
 	resp.Source = "remote_failed"
 	resp.Warnings = append(resp.Warnings, "CP resmi belum tersedia di master data dan fetch Kemendikdasmen gagal. AI masih bisa membantu draft, tetapi CP/TP perlu diverifikasi manual.")
 	return resp, nil
-}
-
-func (a *App) findCPReferenceBySubject(ctx context.Context, levelCode, subjectCode, phase string) (cpReferenceRow, bool, error) {
-	id, found, err := curriculummodule.FindActiveCPReferenceIDBySubject(ctx, a.db, levelCode, subjectCode, phase)
-	if err != nil || !found {
-		return cpReferenceRow{}, found, err
-	}
-	ref, _, err := a.loadCPReferenceNoHTTP(ctx, id)
-	return ref, err == nil, err
 }

@@ -73,6 +73,15 @@ func LoadCPReference(ctx context.Context, db Queryer, id string) (CPReferenceRow
 	return row, nil
 }
 
+func FindActiveCPReferenceBySubject(ctx context.Context, db Queryer, levelCode, subjectCode, phase string) (CPReferenceRow, bool, error) {
+	id, found, err := FindActiveCPReferenceIDBySubject(ctx, db, levelCode, subjectCode, phase)
+	if err != nil || !found {
+		return CPReferenceRow{}, found, err
+	}
+	ref, err := LoadCPReference(ctx, db, id)
+	return ref, err == nil, err
+}
+
 func FindActiveCPReferenceIDBySubject(ctx context.Context, db Queryer, levelCode, subjectCode, phase string) (string, bool, error) {
 	var id string
 	err := db.QueryRowContext(ctx, `
