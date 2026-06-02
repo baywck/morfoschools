@@ -15,7 +15,7 @@ func (a *App) validateAgentProposalBeforeConfirm(ctx context.Context, tenantID, 
 		if err := json.Unmarshal(raw, &args); err != nil {
 			return map[string]string{"proposal": "Proposal tidak bisa dibaca"}
 		}
-		return a.validateAgentCreateBlueprintSlotsArgs(ctx, tenantID, userID, args)
+		return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(args))
 	}
 	return nil
 }

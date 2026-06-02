@@ -32,7 +32,15 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 	case agentWorkflowCreateExamSection:
 		return a.executeAgentCreateExamSection(ctx, tenantID, userID, args)
 	case agentWorkflowCreateBlueprintSlots:
-		return a.executeAgentCreateBlueprintSlots(ctx, tenantID, userID, args)
+		var createArgs agentCreateBlueprintSlotsArgs
+		if err := json.Unmarshal(args, &createArgs); err != nil {
+			return agentWorkflowResult{}, err
+		}
+		blueprintID, created, err := a.blueprintAgentWorkflowService().ExecuteCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(createArgs))
+		if err != nil {
+			return agentWorkflowResult{}, err
+		}
+		return agentWorkflowResult{Workflow: agentWorkflowCreateBlueprintSlots, Data: map[string]any{"examId": createArgs.ExamID, "blueprintId": blueprintID, "createdSlots": created}}, nil
 	case agentWorkflowEditBlueprintSlot:
 		return a.executeAgentEditBlueprintSlot(ctx, tenantID, userID, args)
 	case agentWorkflowEditBlueprintSlots:

@@ -118,12 +118,13 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 			args.Warnings = append(args.Warnings, "CP resmi belum siap; kisi-kisi wajib diverifikasi manual sebelum dipakai.")
 		}
 	}
-	args = appendBlueprintSlotQualityWarnings(args)
-	if fields := s.app.validateAgentCreateBlueprintSlotsArgs(ctx, req.TenantID, req.UserID, args); len(fields) > 0 {
+	service := s.app.blueprintAgentWorkflowService()
+	args = fromBlueprintModuleCreateSlotsArgs(service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args)))
+	if fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, toBlueprintModuleCreateSlotsArgs(args)); len(fields) > 0 {
 		return blueprint.ProposalRef{}, fmt.Errorf("invalid blueprint proposal: %s", mustJSON(fields))
 	}
 	raw, _ := json.Marshal(args)
-	preview := s.app.buildAgentCreateBlueprintSlotsPreview(ctx, req.TenantID, args)
+	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
 	var proposalID string
 	var nullableSession any = nil
 	if req.SessionID != "" {
