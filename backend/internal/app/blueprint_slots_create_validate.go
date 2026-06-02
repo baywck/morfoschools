@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	domainblueprints "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
@@ -22,6 +21,10 @@ func (a *App) validateAgentCreateBlueprintSlotsArgs(ctx context.Context, tenantI
 }
 
 func appendBlueprintSlotQualityWarnings(args agentCreateBlueprintSlotsArgs) agentCreateBlueprintSlotsArgs {
-	args.Warnings = domainblueprints.QualityWarnings(args.Slots, args.Warnings)
+	input := blueprintsmodule.AppendAgentCreateBlueprintSlotQualityWarnings(blueprintsmodule.AgentCreateBlueprintSlotsPreviewInput{
+		Warnings: args.Warnings,
+		Slots:    args.Slots,
+	})
+	args.Warnings = input.Warnings
 	return args
 }
