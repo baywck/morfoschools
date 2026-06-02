@@ -3,28 +3,12 @@ package app
 import (
 	"context"
 	"net/http"
-	"strings"
-	"time"
 
-	curriculumdomain "morfoschools/backend/internal/domain/curriculum"
-	tenantdomain "morfoschools/backend/internal/domain/tenancy"
 	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
-type examCurriculumContextResponse struct {
-	Status      string          `json:"status"`
-	Source      string          `json:"source"`
-	SubjectID   *string         `json:"subjectId,omitempty"`
-	SubjectName string          `json:"subjectName,omitempty"`
-	SubjectCode string          `json:"subjectCode,omitempty"`
-	GradeLevel  string          `json:"gradeLevel,omitempty"`
-	LevelCode   string          `json:"levelCode,omitempty"`
-	Phase       string          `json:"phase,omitempty"`
-	Reference   *cpReferenceRow `json:"reference,omitempty"`
-	Elements    []cpElementRow  `json:"elements"`
-	Warnings    []string        `json:"warnings"`
-}
+type examCurriculumContextResponse = curriculummodule.ExamCurriculumContext
 
 func (a *App) registerExamCurriculumContextRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/exams/{id}/curriculum-context", a.handleGetExamCurriculumContext)
@@ -56,69 +40,15 @@ func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID 
 	if err != nil {
 		return examCurriculumContextResponse{}, err
 	}
-	subjectID := info.SubjectID
-	subjectName := info.SubjectName
-	subjectCode := info.SubjectCode
-	gradeLevel := info.GradeLevel
-	usesKisiKisi := info.UsesKisiKisi
-	resp := examCurriculumContextResponse{
-		Status:      "not_applicable",
-		Source:      "none",
-		SubjectName: subjectName,
-		SubjectCode: subjectCode,
-		GradeLevel:  gradeLevel,
-		Elements:    []cpElementRow{},
+	var subjectID *string
+	if info.SubjectID.Valid {
+		subjectID = &info.SubjectID.String
 	}
-	if subjectID.Valid {
-		v := subjectID.String
-		resp.SubjectID = &v
-	}
-	if !usesKisiKisi {
-		return resp, nil
-	}
-	levelCode := curriculumdomain.CPLevelCodeForGrade(gradeLevel, tenantdomain.GradeLevelToPhase)
-	phase := tenantdomain.GradeLevelToPhase(gradeLevel)
-	resp.LevelCode = levelCode
-	resp.Phase = phase
-	if (subjectName == "" && subjectCode == "") || gradeLevel == "" || levelCode == "" || phase == "" {
-		resp.Status = "missing"
-		resp.Warnings = append(resp.Warnings, "CP resmi belum bisa dimuat karena mata pelajaran atau kelas exam belum lengkap.")
-		return resp, nil
-	}
-	candidates := curriculumdomain.CPSubjectCodeCandidates(subjectCode, subjectName)
-	for _, candidate := range candidates {
-		ref, found, err := curriculummodule.FindActiveCPReferenceBySubject(ctx, a.db, levelCode, candidate, phase)
-		if err != nil {
-			return resp, err
-		}
-		if found {
-			resp.Status = "ready"
-			resp.Source = "local_db"
-			resp.Reference = &ref
-			resp.Elements = ref.Elements
-			if candidate != strings.ToLower(strings.TrimSpace(subjectCode)) {
-				resp.Warnings = append(resp.Warnings, "Kode subject lokal berbeda dengan kode CP resmi; CP dimuat memakai padanan resmi "+candidate+".")
-			}
-			return resp, nil
-		}
-	}
-	fetchCtx, cancel := context.WithTimeout(ctx, 28*time.Second)
-	defer cancel()
-	for _, candidate := range candidates {
-		seeded, fields, err := a.seedCPReferenceFromKemendikdasmen(fetchCtx, levelCode, candidate, phase)
-		if err == nil && len(fields) == 0 {
-			resp.Status = "ready"
-			resp.Source = "remote_fetch"
-			resp.Reference = &seeded
-			resp.Elements = seeded.Elements
-			if candidate != strings.ToLower(strings.TrimSpace(subjectCode)) {
-				resp.Warnings = append(resp.Warnings, "Kode subject lokal berbeda dengan kode CP resmi; CP disinkronkan memakai padanan resmi "+candidate+".")
-			}
-			return resp, nil
-		}
-	}
-	resp.Status = "missing"
-	resp.Source = "remote_failed"
-	resp.Warnings = append(resp.Warnings, "CP resmi belum tersedia di master data dan fetch Kemendikdasmen gagal. AI masih bisa membantu draft, tetapi CP/TP perlu diverifikasi manual.")
-	return resp, nil
+	return curriculummodule.EnsureExamCurriculumContext(ctx, a.db, http.DefaultClient, curriculummodule.ExamCurriculumContextInput{
+		SubjectID:    subjectID,
+		SubjectName:  info.SubjectName,
+		SubjectCode:  info.SubjectCode,
+		GradeLevel:   info.GradeLevel,
+		UsesKisiKisi: info.UsesKisiKisi,
+	})
 }
