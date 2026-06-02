@@ -8,19 +8,7 @@ import (
 	"morfoschools/backend/internal/domain/questions"
 )
 
-type AgentSlotDraft struct {
-	Position            int
-	CapaianPembelajaran string
-	ElemenCP            string
-	TujuanPembelajaran  string
-	MateriPokok         string
-	CognitiveLevel      string
-	IndikatorSoal       string
-	QuestionType        string
-	Points              int
-}
-
-func CreateAgentBlueprintSlots(ctx context.Context, tx DBTX, tenantID, examID string, slots []AgentSlotDraft) (string, int, error) {
+func CreateAgentBlueprintSlots(ctx context.Context, tx DBTX, tenantID, examID string, slots []questions.BlueprintSlotDraft) (string, int, error) {
 	if _, err := tx.ExecContext(ctx, `UPDATE exams SET uses_kisi_kisi=true, updated_at=now() WHERE id=$1 AND tenant_id=$2`, examID, tenantID); err != nil {
 		return "", 0, err
 	}
