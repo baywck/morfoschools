@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"database/sql"
 	"net/http"
 	"strings"
@@ -228,7 +227,7 @@ func (a *App) handleSeedCPReference(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
-	ref, fields, err := a.seedCPReferenceFromKemendikdasmen(r.Context(), req.LevelCode, req.SubjectCode, req.Phase)
+	ref, fields, err := curriculummodule.SeedKemendikCPReference(r.Context(), a.db, http.DefaultClient, req.LevelCode, req.SubjectCode, req.Phase)
 	if len(fields) > 0 {
 		writeValidationError(w, fields, r)
 		return
@@ -243,7 +242,7 @@ func (a *App) handleSeedCPReference(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string) (cpReferenceRow, bool) {
-	row, err := a.loadCPReferenceRow(r.Context(), id)
+	row, err := curriculummodule.LoadCPReference(r.Context(), a.db, id)
 	if err == sql.ErrNoRows {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "CP reference not found", r)
 		return row, false
@@ -253,17 +252,4 @@ func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string)
 		return row, false
 	}
 	return row, true
-}
-
-func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, subjectCode, phase string) (cpReferenceRow, map[string]string, error) {
-	return curriculummodule.SeedKemendikCPReference(ctx, a.db, http.DefaultClient, levelCode, subjectCode, phase)
-}
-
-func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReferenceRow, map[string]string, error) {
-	row, err := a.loadCPReferenceRow(ctx, id)
-	return row, nil, err
-}
-
-func (a *App) loadCPReferenceRow(ctx context.Context, id string) (cpReferenceRow, error) {
-	return curriculummodule.LoadCPReference(ctx, a.db, id)
 }
