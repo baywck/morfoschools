@@ -13,6 +13,10 @@ func (a *App) executeAgentEditBlueprintSlot(ctx context.Context, tenantID, userI
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return agentWorkflowResult{}, err
 	}
+	return a.executeParsedAgentEditBlueprintSlot(ctx, tenantID, userID, args)
+}
+
+func (a *App) executeParsedAgentEditBlueprintSlot(ctx context.Context, tenantID, userID string, args agentEditBlueprintSlotArgs) (agentWorkflowResult, error) {
 	if args.SlotID == "" {
 		return agentWorkflowResult{}, fmt.Errorf("slotId is required")
 	}

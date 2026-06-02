@@ -21,8 +21,7 @@ func (a *App) executeAgentEditBlueprintSlots(ctx context.Context, tenantID, user
 	updated := 0
 	var examID string
 	for _, item := range args.Items {
-		b, _ := json.Marshal(item)
-		res, err := a.executeAgentEditBlueprintSlot(ctx, tenantID, userID, b)
+		res, err := a.executeParsedAgentEditBlueprintSlot(ctx, tenantID, userID, item)
 		if err != nil {
 			return agentWorkflowResult{}, err
 		}
