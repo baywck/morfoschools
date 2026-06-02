@@ -3,9 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-
-	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 func (a *App) executeAgentCreateBlueprintSlots(ctx context.Context, tenantID, userID string, raw json.RawMessage) (agentWorkflowResult, error) {
@@ -13,19 +10,8 @@ func (a *App) executeAgentCreateBlueprintSlots(ctx context.Context, tenantID, us
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return agentWorkflowResult{}, err
 	}
-	if fields := a.validateAgentCreateBlueprintSlotsArgs(ctx, tenantID, userID, args); len(fields) > 0 {
-		return agentWorkflowResult{}, fmt.Errorf("invalid blueprint slot proposal")
-	}
-	tx, err := a.db.BeginTx(ctx, nil)
+	blueprintID, created, err := a.blueprintAgentWorkflowService().ExecuteCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(args))
 	if err != nil {
-		return agentWorkflowResult{}, err
-	}
-	defer tx.Rollback()
-	blueprintID, created, err := blueprintsmodule.CreateAgentBlueprintSlots(ctx, tx, tenantID, args.ExamID, args.Slots)
-	if err != nil {
-		return agentWorkflowResult{}, err
-	}
-	if err := tx.Commit(); err != nil {
 		return agentWorkflowResult{}, err
 	}
 	return agentWorkflowResult{Workflow: agentWorkflowCreateBlueprintSlots, Data: map[string]any{"examId": args.ExamID, "blueprintId": blueprintID, "createdSlots": created}}, nil

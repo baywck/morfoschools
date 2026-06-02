@@ -190,3 +190,16 @@ Reviewer audit (2026-05-19) flagged BLOCKERS in both. Neither is merge-ready.
 - Enrollment persistence on class transfer (ADR-0003)
 - Status + Result separation (ADR-0004)
 - No structure locking (ADR-0005)
+
+## Backend Architecture Refactor Standard — 2026-06-02
+
+User explicitly corrected direction: backend refactor must optimize for perfect architecture, maintainability, and performance. Do not settle for app wrappers or incremental shrinking that leaves workflow responsibility in `backend/internal/app`.
+
+Patokan:
+- `app` = composition + HTTP adapters only.
+- `modules` = product workflows + transaction services.
+- `agents` = AI runtime/brains/proposal behavior.
+- `domain` = pure rules.
+- `platform` = infra helpers.
+
+Next BE batches must prioritize deleting wrong-layer app workflow files by extracting real services with ports. Start with Blueprint Agent workflow service extraction, not more tiny app wrapper movement.
