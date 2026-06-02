@@ -113,7 +113,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 		args.Warnings = append(args.Warnings, curr.Warnings...)
 		args.CPStatus = curr.Status
 		args.CPSource = curr.Source
-		args = repairMemoryBlueprintSlots(args, curr)
+		args.Slots = blueprint.RepairLegacySlotDrafts(args.Slots, blueprintCurriculumFromApp(curr))
 		if curr.Status != "ready" {
 			args.Warnings = append(args.Warnings, "CP resmi belum siap; kisi-kisi wajib diverifikasi manual sebelum dipakai.")
 		}
