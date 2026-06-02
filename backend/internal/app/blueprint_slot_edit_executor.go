@@ -17,18 +17,9 @@ func (a *App) executeAgentEditBlueprintSlot(ctx context.Context, tenantID, userI
 }
 
 func (a *App) executeParsedAgentEditBlueprintSlot(ctx context.Context, tenantID, userID string, args agentEditBlueprintSlotArgs) (agentWorkflowResult, error) {
-	if args.SlotID == "" {
-		return agentWorkflowResult{}, fmt.Errorf("slotId is required")
-	}
 	parent, err := blueprintsmodule.ResolveExamSlotParent(ctx, a.db, args.SlotID)
 	if err != nil {
 		return agentWorkflowResult{}, fmt.Errorf("slot not found")
-	}
-	if parent.TenantID != tenantID {
-		return agentWorkflowResult{}, fmt.Errorf("slot tenant mismatch")
-	}
-	if parent.BlueprintStatus == "locked" {
-		return agentWorkflowResult{}, fmt.Errorf("blueprint is locked")
 	}
 	access, err := a.resolveExamAccess(ctx, tenantID, &AuthContext{UserID: userID}, parent.ExamID)
 	if err != nil || !access.Allows(ActionWrite) {
@@ -43,15 +34,12 @@ func (a *App) executeParsedAgentEditBlueprintSlot(ctx context.Context, tenantID,
 		return agentWorkflowResult{}, err
 	}
 	defer tx.Rollback()
-	updated, err := blueprintsmodule.UpdateBlueprintSlotAndTotals(ctx, tx, args.SlotID, parent.BlueprintID, toDomainSlotPayload(args.After))
+	result, err := blueprintsmodule.ExecuteAgentEditBlueprintSlot(ctx, tx, blueprintsmodule.AgentEditBlueprintSlotCommand{TenantID: tenantID, SlotID: args.SlotID, After: toDomainSlotPayload(args.After)})
 	if err != nil {
 		return agentWorkflowResult{}, err
-	}
-	if !updated {
-		return agentWorkflowResult{}, fmt.Errorf("no changes")
 	}
 	if err := tx.Commit(); err != nil {
 		return agentWorkflowResult{}, err
 	}
-	return agentWorkflowResult{Workflow: agentWorkflowEditBlueprintSlot, Data: map[string]any{"slotId": args.SlotID, "examId": parent.ExamID, "status": "updated"}}, nil
+	return agentWorkflowResult{Workflow: agentWorkflowEditBlueprintSlot, Data: map[string]any{"slotId": result.SlotID, "examId": result.ExamID, "status": result.Status}}, nil
 }
