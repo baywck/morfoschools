@@ -19,6 +19,29 @@ type AgentEditBlueprintSlotResult struct {
 	Status string
 }
 
+type AgentEditBlueprintSlotsResult struct {
+	ExamID       string
+	UpdatedSlots int
+}
+
+func ExecuteAgentEditBlueprintSlots(ctx context.Context, tx DBTX, commands []AgentEditBlueprintSlotCommand) (AgentEditBlueprintSlotsResult, error) {
+	if len(commands) == 0 {
+		return AgentEditBlueprintSlotsResult{}, fmt.Errorf("items is required")
+	}
+	var result AgentEditBlueprintSlotsResult
+	for _, cmd := range commands {
+		item, err := ExecuteAgentEditBlueprintSlot(ctx, tx, cmd)
+		if err != nil {
+			return AgentEditBlueprintSlotsResult{}, err
+		}
+		result.UpdatedSlots++
+		if result.ExamID == "" {
+			result.ExamID = item.ExamID
+		}
+	}
+	return result, nil
+}
+
 func ExecuteAgentEditBlueprintSlot(ctx context.Context, tx DBTX, cmd AgentEditBlueprintSlotCommand) (AgentEditBlueprintSlotResult, error) {
 	if cmd.SlotID == "" {
 		return AgentEditBlueprintSlotResult{}, fmt.Errorf("slotId is required")
