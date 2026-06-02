@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -34,6 +35,22 @@ type CPReferenceRow struct {
 	Elements       []CPElementRow `json:"elements,omitempty"`
 	CreatedAt      string         `json:"createdAt"`
 	UpdatedAt      string         `json:"updatedAt"`
+}
+
+func SeedKemendikCPReference(ctx context.Context, db Queryer, client *http.Client, levelCode, subjectCode, phase string) (CPReferenceRow, map[string]string, error) {
+	result, fields, err := FetchKemendikCPReference(ctx, client, levelCode, subjectCode, phase)
+	if len(fields) > 0 || err != nil {
+		return CPReferenceRow{}, fields, err
+	}
+	refID, vfields, err := SaveValidatedCPReferenceWithElements(ctx, db, SaveCPReferenceCommand{
+		Reference: UpsertCPReferenceCommand{LevelCode: result.Payload.Compiled.Params.Level, LevelName: CPLevelName(result.Payload.Compiled.Params.Level), SubjectCode: result.Payload.Compiled.Params.Subject, SubjectName: result.Payload.Subject, Phase: result.Payload.Compiled.Params.Phase, GeneralCP: result.Payload.Compiled.GeneralInfo, SourceName: CPSourceName, SourceURL: result.URL, CompiledAny: result.Compiled, FromSeed: true},
+		Elements:  result.Elements,
+	})
+	if len(vfields) > 0 || err != nil {
+		return CPReferenceRow{}, vfields, err
+	}
+	row, err := LoadCPReference(ctx, db, refID)
+	return row, nil, err
 }
 
 func LoadCPReference(ctx context.Context, db Queryer, id string) (CPReferenceRow, error) {

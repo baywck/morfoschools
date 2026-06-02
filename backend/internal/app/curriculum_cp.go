@@ -256,18 +256,7 @@ func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string)
 }
 
 func (a *App) seedCPReferenceFromKemendikdasmen(ctx context.Context, levelCode, subjectCode, phase string) (cpReferenceRow, map[string]string, error) {
-	result, fields, err := curriculummodule.FetchKemendikCPReference(ctx, http.DefaultClient, levelCode, subjectCode, phase)
-	if len(fields) > 0 || err != nil {
-		return cpReferenceRow{}, fields, err
-	}
-	refID, vfields, err := curriculummodule.SaveValidatedCPReferenceWithElements(ctx, a.db, curriculummodule.SaveCPReferenceCommand{
-		Reference: curriculummodule.UpsertCPReferenceCommand{LevelCode: result.Payload.Compiled.Params.Level, LevelName: curriculummodule.CPLevelName(result.Payload.Compiled.Params.Level), SubjectCode: result.Payload.Compiled.Params.Subject, SubjectName: result.Payload.Subject, Phase: result.Payload.Compiled.Params.Phase, GeneralCP: result.Payload.Compiled.GeneralInfo, SourceName: curriculummodule.CPSourceName, SourceURL: result.URL, CompiledAny: result.Compiled, FromSeed: true},
-		Elements:  result.Elements,
-	})
-	if len(vfields) > 0 || err != nil {
-		return cpReferenceRow{}, vfields, err
-	}
-	return a.loadCPReferenceNoHTTP(ctx, refID)
+	return curriculummodule.SeedKemendikCPReference(ctx, a.db, http.DefaultClient, levelCode, subjectCode, phase)
 }
 
 func (a *App) loadCPReferenceNoHTTP(ctx context.Context, id string) (cpReferenceRow, map[string]string, error) {
