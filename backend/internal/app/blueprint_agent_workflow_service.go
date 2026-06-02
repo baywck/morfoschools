@@ -42,3 +42,12 @@ func fromBlueprintModuleCreateSlotsArgs(args blueprintsmodule.AgentCreateBluepri
 		Confirmable: args.Confirmable,
 	}
 }
+
+func toBlueprintModuleEditSlotArgs(args agentEditBlueprintSlotArgs) blueprintsmodule.AgentEditBlueprintSlotArgs {
+	return blueprintsmodule.AgentEditBlueprintSlotArgs{
+		SlotID:      args.SlotID,
+		Instruction: args.Instruction,
+		Before:      toDomainSlotPayload(args.Before),
+		After:       toDomainSlotPayload(args.After),
+	}
+}

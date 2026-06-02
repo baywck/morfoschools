@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 type agentWorkflow string
@@ -42,9 +44,29 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		}
 		return agentWorkflowResult{Workflow: agentWorkflowCreateBlueprintSlots, Data: map[string]any{"examId": createArgs.ExamID, "blueprintId": blueprintID, "createdSlots": created}}, nil
 	case agentWorkflowEditBlueprintSlot:
-		return a.executeAgentEditBlueprintSlot(ctx, tenantID, userID, args)
+		var editArgs agentEditBlueprintSlotArgs
+		if err := json.Unmarshal(args, &editArgs); err != nil {
+			return agentWorkflowResult{}, err
+		}
+		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlot(ctx, tenantID, userID, toBlueprintModuleEditSlotArgs(editArgs))
+		if err != nil {
+			return agentWorkflowResult{}, err
+		}
+		return agentWorkflowResult{Workflow: agentWorkflowEditBlueprintSlot, Data: map[string]any{"slotId": result.SlotID, "examId": result.ExamID, "status": result.Status}}, nil
 	case agentWorkflowEditBlueprintSlots:
-		return a.executeAgentEditBlueprintSlots(ctx, tenantID, userID, args)
+		var editArgs agentEditBlueprintSlotsArgs
+		if err := json.Unmarshal(args, &editArgs); err != nil {
+			return agentWorkflowResult{}, err
+		}
+		items := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(editArgs.Items))
+		for _, item := range editArgs.Items {
+			items = append(items, toBlueprintModuleEditSlotArgs(item))
+		}
+		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlots(ctx, tenantID, userID, items)
+		if err != nil {
+			return agentWorkflowResult{}, err
+		}
+		return agentWorkflowResult{Workflow: agentWorkflowEditBlueprintSlots, Data: map[string]any{"examId": result.ExamID, "updatedSlots": result.UpdatedSlots}}, nil
 	default:
 		return agentWorkflowResult{}, fmt.Errorf("unsupported agent workflow: %s", workflow)
 	}

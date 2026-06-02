@@ -19,6 +19,13 @@ type AgentCreateBlueprintSlotsArgs struct {
 	Confirmable bool
 }
 
+type AgentEditBlueprintSlotArgs struct {
+	SlotID      string
+	Instruction string
+	Before      blueprintdomain.SlotPayload
+	After       blueprintdomain.SlotPayload
+}
+
 type AgentWorkflowService struct {
 	DB           WorkflowDB
 	CanWriteExam func(ctx context.Context, tenantID, userID, examID string) bool
@@ -72,4 +79,64 @@ func (s AgentWorkflowService) ExecuteCreateBlueprintSlots(ctx context.Context, t
 		return "", 0, err
 	}
 	return blueprintID, created, nil
+}
+
+func (s AgentWorkflowService) PrepareEditBlueprintSlotCommand(ctx context.Context, tenantID, userID string, args AgentEditBlueprintSlotArgs) (AgentEditBlueprintSlotCommand, error) {
+	parent, err := ResolveExamSlotParent(ctx, s.DB, args.SlotID)
+	if err != nil {
+		return AgentEditBlueprintSlotCommand{}, fmt.Errorf("slot not found")
+	}
+	if s.CanWriteExam != nil && !s.CanWriteExam(ctx, tenantID, userID, parent.ExamID) {
+		return AgentEditBlueprintSlotCommand{}, fmt.Errorf("exam write access required")
+	}
+	if s.ValidateSlot != nil {
+		if fields := s.ValidateSlot(ctx, tenantID, args.After); len(fields) > 0 {
+			return AgentEditBlueprintSlotCommand{}, fmt.Errorf("invalid kisi-kisi update")
+		}
+	}
+	return AgentEditBlueprintSlotCommand{TenantID: tenantID, SlotID: args.SlotID, After: args.After}, nil
+}
+
+func (s AgentWorkflowService) ExecuteEditBlueprintSlot(ctx context.Context, tenantID, userID string, args AgentEditBlueprintSlotArgs) (AgentEditBlueprintSlotResult, error) {
+	cmd, err := s.PrepareEditBlueprintSlotCommand(ctx, tenantID, userID, args)
+	if err != nil {
+		return AgentEditBlueprintSlotResult{}, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return AgentEditBlueprintSlotResult{}, err
+	}
+	defer tx.Rollback()
+	result, err := ExecuteAgentEditBlueprintSlot(ctx, tx, cmd)
+	if err != nil {
+		return AgentEditBlueprintSlotResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return AgentEditBlueprintSlotResult{}, err
+	}
+	return result, nil
+}
+
+func (s AgentWorkflowService) ExecuteEditBlueprintSlots(ctx context.Context, tenantID, userID string, items []AgentEditBlueprintSlotArgs) (AgentEditBlueprintSlotsResult, error) {
+	commands := make([]AgentEditBlueprintSlotCommand, 0, len(items))
+	for _, item := range items {
+		cmd, err := s.PrepareEditBlueprintSlotCommand(ctx, tenantID, userID, item)
+		if err != nil {
+			return AgentEditBlueprintSlotsResult{}, err
+		}
+		commands = append(commands, cmd)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return AgentEditBlueprintSlotsResult{}, err
+	}
+	defer tx.Rollback()
+	result, err := ExecuteAgentEditBlueprintSlots(ctx, tx, commands)
+	if err != nil {
+		return AgentEditBlueprintSlotsResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return AgentEditBlueprintSlotsResult{}, err
+	}
+	return result, nil
 }
