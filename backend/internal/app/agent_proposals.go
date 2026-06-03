@@ -95,7 +95,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		content := a.buildAgentProposalValidationMessageWithLLM(r.Context(), tenantID, userID, fields)
 		b, _ := json.Marshal(map[string]any{"fields": fields})
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, "validation failed", b)
-		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": false, "validation": fields})
 		return true
 	}
@@ -109,7 +109,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 	resultJSON, _ := json.Marshal(result)
 	_ = agentruntime.MarkConfirmed(r.Context(), a.db, proposal.ID, resultJSON)
 	content := summarizeAgentProposalResult(result)
-	_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 	writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": true, "result": result})
 	return true
 }

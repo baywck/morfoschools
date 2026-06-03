@@ -117,7 +117,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SessionID = sessionID
-	_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content) VALUES ($1, 'user', $2)`, sessionID, req.Message)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "user", req.Message, 0)
 	if a.tryConfirmLatestAgentProposalFromChat(w, r, tenantID, auth.UserID, sessionID, req.Message) {
 		_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
 		return
@@ -140,7 +140,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	// ongoing conversation, so expire it. This prevents a later "simpan"
 	// from silently confirming an unrelated proposal.
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
-	_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 	_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"message":          map[string]string{"role": "assistant", "content": content},

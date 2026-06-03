@@ -46,7 +46,7 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 		outActions = append(outActions, agentSuggestedAction{ID: action.ID, Label: action.Label, Type: action.Type, Message: action.Message})
 	}
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
-	_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, $3)`, sessionID, content, resp.Tokens)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, resp.Tokens)
 	_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
 	response := map[string]any{
 		"message":          map[string]string{"role": "assistant", "content": content},
