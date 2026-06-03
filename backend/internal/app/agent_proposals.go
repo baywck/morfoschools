@@ -179,6 +179,6 @@ func (a *App) handleAgentCancel(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "proposalId is required", r)
 		return
 	}
-	_, _ = a.db.ExecContext(r.Context(), `UPDATE agent_proposals SET status='cancelled', cancelled_at=now() WHERE id=$1 AND user_id=$2 AND status='pending'`, req.ProposalID, auth.UserID)
+	_ = agentruntime.CancelPendingForUser(r.Context(), a.db, req.ProposalID, auth.UserID)
 	writeJSON(w, http.StatusOK, map[string]any{"status": "cancelled"})
 }

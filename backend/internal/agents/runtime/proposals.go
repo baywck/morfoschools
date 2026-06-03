@@ -95,3 +95,13 @@ func MarkConfirmed(ctx context.Context, db Execer, proposalID string, result []b
 	_, err := db.ExecContext(ctx, `UPDATE agent_proposals SET status='confirmed', confirmed_at=now(), result=$2 WHERE id=$1`, proposalID, result)
 	return err
 }
+
+func ExpirePendingBySession(ctx context.Context, db Execer, sessionID string) error {
+	_, err := db.ExecContext(ctx, `UPDATE agent_proposals SET status='expired' WHERE session_id=$1 AND status='pending'`, sessionID)
+	return err
+}
+
+func CancelPendingForUser(ctx context.Context, db Execer, proposalID, userID string) error {
+	_, err := db.ExecContext(ctx, `UPDATE agent_proposals SET status='cancelled', cancelled_at=now() WHERE id=$1 AND user_id=$2 AND status='pending'`, proposalID, userID)
+	return err
+}
