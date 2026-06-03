@@ -6,73 +6,19 @@ import (
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"morfoschools/backend/internal/platform/textutil"
 )
 
-type agentContextPack struct {
-	SessionID      string                     `json:"sessionId,omitempty"`
-	ExamID         string                     `json:"examId,omitempty"`
-	Exam           agentContextExam           `json:"exam,omitempty"`
-	Blueprint      agentContextBlueprint      `json:"blueprint,omitempty"`
-	BlueprintAudit agentContextBlueprintAudit `json:"blueprintAudit,omitempty"`
-	Memory         agentSessionMemory         `json:"memory,omitempty"`
-	QualityRubric  []string                   `json:"qualityRubric,omitempty"`
-	Recent         []agentContextMessage      `json:"recentMessages,omitempty"`
-	Notes          []string                   `json:"notes,omitempty"`
-}
-
-type agentContextExam struct {
-	SubjectName string `json:"subjectName,omitempty"`
-	GradeLevel  string `json:"gradeLevel,omitempty"`
-	Phase       string `json:"phase,omitempty"`
-	CPStatus    string `json:"cpStatus,omitempty"`
-	CPSource    string `json:"cpSource,omitempty"`
-}
-
-type agentContextBlueprint struct {
-	ExistingSlotCount      int                       `json:"existingSlotCount"`
-	ByElement              map[string]int            `json:"byElement,omitempty"`
-	ByCognitiveLevel       map[string]int            `json:"byCognitiveLevel,omitempty"`
-	ByQuestionType         map[string]int            `json:"byQuestionType,omitempty"`
-	Slots                  []agentContextSlotSummary `json:"slots,omitempty"`
-	RequestedSlots         []agentContextSlotSummary `json:"requestedSlots,omitempty"`
-	RecentMaterials        []string                  `json:"recentMaterials,omitempty"`
-	RecentIndicators       []string                  `json:"recentIndicators,omitempty"`
-	PotentialDuplicateHint []string                  `json:"potentialDuplicateHints,omitempty"`
-}
-
-type agentContextBlueprintAudit struct {
-	Source     string                       `json:"source,omitempty"`
-	TotalSlots int                          `json:"totalSlots,omitempty"`
-	TopIssues  []agentContextBlueprintIssue `json:"topIssues,omitempty"`
-}
-
-type agentContextBlueprintIssue struct {
-	Severity  string `json:"severity"`
-	Code      string `json:"code"`
-	Field     string `json:"field,omitempty"`
-	Positions []int  `json:"positions"`
-	Message   string `json:"message"`
-}
-
-type agentContextSlotSummary struct {
-	Position            int    `json:"position"`
-	ElemenCP            string `json:"elemenCp,omitempty"`
-	CapaianPembelajaran string `json:"capaianPembelajaran,omitempty"`
-	TujuanPembelajaran  string `json:"tujuanPembelajaran,omitempty"`
-	MateriPokok         string `json:"materiPokok,omitempty"`
-	CognitiveLevel      string `json:"cognitiveLevel,omitempty"`
-	QuestionType        string `json:"questionType,omitempty"`
-	IndikatorSoal       string `json:"indikatorSoal,omitempty"`
-	Connected           bool   `json:"connected"`
-}
-
-type agentContextMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
+type agentContextPack = orchestrator.ContextPack
+type agentContextExam = orchestrator.ContextExam
+type agentContextBlueprint = orchestrator.ContextBlueprint
+type agentContextBlueprintAudit = orchestrator.ContextBlueprintAudit
+type agentContextBlueprintIssue = orchestrator.ContextBlueprintIssue
+type agentContextSlotSummary = orchestrator.ContextSlotSummary
+type agentContextMessage = orchestrator.ContextMessage
 
 func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) agentContextPack {
 	pack := agentContextPack{SessionID: sessionID}

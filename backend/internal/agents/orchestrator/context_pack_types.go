@@ -1,0 +1,64 @@
+package orchestrator
+
+type ContextPack struct {
+	SessionID      string                `json:"sessionId,omitempty"`
+	ExamID         string                `json:"examId,omitempty"`
+	Exam           ContextExam           `json:"exam,omitempty"`
+	Blueprint      ContextBlueprint      `json:"blueprint,omitempty"`
+	BlueprintAudit ContextBlueprintAudit `json:"blueprintAudit,omitempty"`
+	Memory         SessionMemory         `json:"memory,omitempty"`
+	QualityRubric  []string              `json:"qualityRubric,omitempty"`
+	Recent         []ContextMessage      `json:"recentMessages,omitempty"`
+	Notes          []string              `json:"notes,omitempty"`
+}
+
+type ContextExam struct {
+	SubjectName string `json:"subjectName,omitempty"`
+	GradeLevel  string `json:"gradeLevel,omitempty"`
+	Phase       string `json:"phase,omitempty"`
+	CPStatus    string `json:"cpStatus,omitempty"`
+	CPSource    string `json:"cpSource,omitempty"`
+}
+
+type ContextBlueprint struct {
+	ExistingSlotCount      int                  `json:"existingSlotCount"`
+	ByElement              map[string]int       `json:"byElement,omitempty"`
+	ByCognitiveLevel       map[string]int       `json:"byCognitiveLevel,omitempty"`
+	ByQuestionType         map[string]int       `json:"byQuestionType,omitempty"`
+	Slots                  []ContextSlotSummary `json:"slots,omitempty"`
+	RequestedSlots         []ContextSlotSummary `json:"requestedSlots,omitempty"`
+	RecentMaterials        []string             `json:"recentMaterials,omitempty"`
+	RecentIndicators       []string             `json:"recentIndicators,omitempty"`
+	PotentialDuplicateHint []string             `json:"potentialDuplicateHints,omitempty"`
+}
+
+type ContextBlueprintAudit struct {
+	Source     string                  `json:"source,omitempty"`
+	TotalSlots int                     `json:"totalSlots,omitempty"`
+	TopIssues  []ContextBlueprintIssue `json:"topIssues,omitempty"`
+}
+
+type ContextBlueprintIssue struct {
+	Severity  string `json:"severity"`
+	Code      string `json:"code"`
+	Field     string `json:"field,omitempty"`
+	Positions []int  `json:"positions"`
+	Message   string `json:"message"`
+}
+
+type ContextSlotSummary struct {
+	Position            int    `json:"position"`
+	ElemenCP            string `json:"elemenCp,omitempty"`
+	CapaianPembelajaran string `json:"capaianPembelajaran,omitempty"`
+	TujuanPembelajaran  string `json:"tujuanPembelajaran,omitempty"`
+	MateriPokok         string `json:"materiPokok,omitempty"`
+	CognitiveLevel      string `json:"cognitiveLevel,omitempty"`
+	QuestionType        string `json:"questionType,omitempty"`
+	IndikatorSoal       string `json:"indikatorSoal,omitempty"`
+	Connected           bool   `json:"connected"`
+}
+
+type ContextMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
