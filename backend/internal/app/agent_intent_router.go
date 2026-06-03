@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
 type agentIntentResponse struct {
@@ -24,14 +25,14 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		if content == "" {
 			content = "Saya tidak bisa menghapus ujian lewat chat. Silakan hapus langsung dari halaman Exams."
 		}
-		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
 		return true
 	}
 	isBlueprintPage := isBlueprintPageRequest(req)
 	if isBlueprintPage && strings.Contains(lower, "hapus") {
 		content := "Saya tidak bisa menghapus slot kisi-kisi lewat chat. Untuk duplikasi, hapus slot langsung dari UI atau minta saya membuat proposal edit agar slot duplikat diganti menjadi konten baru."
-		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
 		return true
 	}
@@ -98,7 +99,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		if content == "" {
 			content = "Saya butuh info berikut dulu sebelum membuat proposal: " + strings.Join(intent.MissingFields, ", ")
 		}
-		_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
 		return true
 	}
@@ -153,7 +154,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		return true
 	}
 	content := preview
-	_, _ = a.db.ExecContext(r.Context(), `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, 'assistant', $2, 0)`, sessionID, content)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"message":    map[string]string{"role": "assistant", "content": content},
 		"sessionId":  sessionID,
