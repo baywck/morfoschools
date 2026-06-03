@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
 	"strconv"
 
@@ -44,6 +45,19 @@ func (a *App) registerBlueprintSlotRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/exam-blueprint-slots/{slotId}", a.handleUpdateExamBlueprintSlot)
 	mux.HandleFunc("DELETE /api/v1/exam-blueprint-slots/{slotId}", a.handleDeleteExamBlueprintSlot)
 	mux.HandleFunc("PATCH /api/v1/exam-blueprint-slots/{slotId}/assign-question", a.handleAssignQuestionToSlot)
+}
+
+func slotPayloadComparableInput(p slotPayload) orchestrator.SlotPayloadComparableInput {
+	return orchestrator.SlotPayloadComparableInput{
+		CapaianPembelajaran: p.CapaianPembelajaran,
+		ElemenCP:            p.ElemenCP,
+		TujuanPembelajaran:  p.TujuanPembelajaran,
+		MateriPokok:         p.MateriPokok,
+		CognitiveLevel:      p.CognitiveLevel,
+		Difficulty:          p.Difficulty,
+		IndikatorSoal:       p.IndikatorSoal,
+		QuestionType:        p.QuestionType,
+	}
 }
 
 type slotPayload struct {
