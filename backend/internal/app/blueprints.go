@@ -182,37 +182,13 @@ func (a *App) handleCreateBlueprintTemplate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Resolve curriculum FK
-	var curriculumID string
-	if err := a.db.QueryRowContext(r.Context(),
-		`SELECT id::text FROM curricula WHERE code = $1`, req.CurriculumCode,
-	).Scan(&curriculumID); err != nil {
-		writeValidationError(w, map[string]string{
-			"curriculumCode": "Unknown curriculum code",
-		}, r)
-		return
-	}
-
 	strict := false
 	if req.StrictCoverage != nil {
 		strict = *req.StrictCoverage
 	}
 
 	auth := AuthFromContext(r.Context())
-	var id string
-	err := a.db.QueryRowContext(r.Context(), `
-		INSERT INTO blueprint_templates (
-		    tenant_id, owner_user_id, title, description,
-		    curriculum_id, subject_code, grade_or_phase, blueprint_type,
-		    strict_coverage, status, version
-		) VALUES ($1, $2, $3, NULLIF($4,''),
-		          $5, NULLIF($6,''), NULLIF($7,''), $8,
-		          $9, 'draft', 1)
-		RETURNING id::text`,
-		tenantID, auth.UserID, req.Title, req.Description,
-		curriculumID, strings.TrimSpace(req.SubjectCode), strings.TrimSpace(req.GradeOrPhase),
-		req.BlueprintType, strict,
-	).Scan(&id)
+	id, err := blueprintsmodule.CreateBlueprintTemplate(r.Context(), a.db, blueprintsmodule.CreateTemplateInput{TenantID: tenantID, OwnerUserID: auth.UserID, Title: req.Title, Description: req.Description, CurriculumCode: req.CurriculumCode, SubjectCode: req.SubjectCode, GradeOrPhase: req.GradeOrPhase, BlueprintType: req.BlueprintType, StrictCoverage: strict})
 	if err != nil {
 		a.logger.Error("create blueprint template failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",

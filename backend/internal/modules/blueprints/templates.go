@@ -15,6 +15,18 @@ type TemplateListFilter struct {
 	Offset     int
 }
 
+type CreateTemplateInput struct {
+	TenantID       string
+	OwnerUserID    string
+	Title          string
+	Description    string
+	CurriculumCode string
+	SubjectCode    string
+	GradeOrPhase   string
+	BlueprintType  string
+	StrictCoverage bool
+}
+
 type TemplateRow struct {
 	ID              string  `json:"id"`
 	OwnerUserID     string  `json:"ownerUserId"`
@@ -35,6 +47,27 @@ type TemplateRow struct {
 	CreatedAt       string  `json:"createdAt"`
 	UpdatedAt       string  `json:"updatedAt"`
 	CanAccess       bool    `json:"canAccess"`
+}
+
+func CreateBlueprintTemplate(ctx context.Context, db Queryer, input CreateTemplateInput) (string, error) {
+	var curriculumID string
+	if err := db.QueryRowContext(ctx, `SELECT id::text FROM curricula WHERE code = $1`, input.CurriculumCode).Scan(&curriculumID); err != nil {
+		return "", err
+	}
+	var id string
+	err := db.QueryRowContext(ctx, `
+		INSERT INTO blueprint_templates (
+		    tenant_id, owner_user_id, title, description,
+		    curriculum_id, subject_code, grade_or_phase, blueprint_type,
+		    strict_coverage, status, version
+		) VALUES ($1, $2, $3, NULLIF($4,''),
+		          $5, NULLIF($6,''), NULLIF($7,''), $8,
+		          $9, 'draft', 1)
+		RETURNING id::text`,
+		input.TenantID, input.OwnerUserID, input.Title, input.Description,
+		curriculumID, strings.TrimSpace(input.SubjectCode), strings.TrimSpace(input.GradeOrPhase),
+		input.BlueprintType, input.StrictCoverage).Scan(&id)
+	return id, err
 }
 
 func CountBlueprintTemplates(ctx context.Context, db Queryer, tenantID string, filter TemplateListFilter) (int, error) {
