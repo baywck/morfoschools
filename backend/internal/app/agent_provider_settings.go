@@ -22,18 +22,16 @@ import (
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
-type aiModelInfo = orchestrator.ModelInfo
-
 type aiProviderSettingsResponse struct {
-	Scope           string        `json:"scope"`
-	BaseURL         string        `json:"baseUrl"`
-	HasAPIKey       bool          `json:"hasApiKey"`
-	DefaultModel    string        `json:"defaultModel"`
-	AvailableModels []aiModelInfo `json:"availableModels"`
-	ChatbotModels   []aiModelInfo `json:"chatbotModels"`
-	AllowedRoles    []string      `json:"allowedRoles,omitempty"`
-	Enabled         bool          `json:"enabled"`
-	UpdatedAt       string        `json:"updatedAt,omitempty"`
+	Scope           string                   `json:"scope"`
+	BaseURL         string                   `json:"baseUrl"`
+	HasAPIKey       bool                     `json:"hasApiKey"`
+	DefaultModel    string                   `json:"defaultModel"`
+	AvailableModels []orchestrator.ModelInfo `json:"availableModels"`
+	ChatbotModels   []orchestrator.ModelInfo `json:"chatbotModels"`
+	AllowedRoles    []string                 `json:"allowedRoles,omitempty"`
+	Enabled         bool                     `json:"enabled"`
+	UpdatedAt       string                   `json:"updatedAt,omitempty"`
 }
 
 type aiProviderSettingsRequest struct {
@@ -50,7 +48,7 @@ type resolvedAIProvider struct {
 	BaseURL      string
 	APIKey       string
 	DefaultModel string
-	Models       []aiModelInfo
+	Models       []orchestrator.ModelInfo
 }
 
 const maskedAIKey = "*********************Jks"
@@ -235,12 +233,12 @@ func (a *App) handleListAIModels(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, err := a.resolveAIProvider(r.Context(), auth, tenantID)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"scope": "environment", "defaultModel": "MORFOSCHOOLS", "models": []aiModelInfo{{ID: "MORFOSCHOOLS"}}})
+		writeJSON(w, http.StatusOK, map[string]any{"scope": "environment", "defaultModel": "MORFOSCHOOLS", "models": []orchestrator.ModelInfo{{ID: "MORFOSCHOOLS"}}})
 		return
 	}
 	models := provider.Models
 	if len(models) == 0 && provider.DefaultModel != "" {
-		models = []aiModelInfo{{ID: provider.DefaultModel}}
+		models = []orchestrator.ModelInfo{{ID: provider.DefaultModel}}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"scope": provider.Scope, "defaultModel": provider.DefaultModel, "models": models})
 }
@@ -258,7 +256,7 @@ func (a *App) aiSettingsTenantID(r *http.Request) string {
 func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProviderSettingsResponse, error) {
 	settings, err := agentruntime.LoadUserProviderSettings(ctx, a.db, userID)
 	if err == sql.ErrNoRows {
-		return aiProviderSettingsResponse{Scope: "user", Enabled: false, AvailableModels: []aiModelInfo{}, ChatbotModels: []aiModelInfo{}}, nil
+		return aiProviderSettingsResponse{Scope: "user", Enabled: false, AvailableModels: []orchestrator.ModelInfo{}, ChatbotModels: []orchestrator.ModelInfo{}}, nil
 	}
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
@@ -269,7 +267,7 @@ func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProvider
 func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProviderSettingsResponse, error) {
 	settings, err := agentruntime.LoadTenantProviderSettings(ctx, a.db, tenantID)
 	if err == sql.ErrNoRows {
-		return aiProviderSettingsResponse{Scope: "tenant", Enabled: false, AvailableModels: []aiModelInfo{}, ChatbotModels: []aiModelInfo{}, AllowedRoles: []string{}}, nil
+		return aiProviderSettingsResponse{Scope: "tenant", Enabled: false, AvailableModels: []orchestrator.ModelInfo{}, ChatbotModels: []orchestrator.ModelInfo{}, AllowedRoles: []string{}}, nil
 	}
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
@@ -389,7 +387,7 @@ func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID
 	if baseURL == "" || apiKey == "" {
 		return resolvedAIProvider{}, fmt.Errorf("AI_BASE_URL/AI_API_KEY is not configured")
 	}
-	return resolvedAIProvider{Scope: "environment", BaseURL: baseURL, APIKey: apiKey, DefaultModel: model, Models: []aiModelInfo{{ID: model}}}, nil
+	return resolvedAIProvider{Scope: "environment", BaseURL: baseURL, APIKey: apiKey, DefaultModel: model, Models: []orchestrator.ModelInfo{{ID: model}}}, nil
 }
 
 func (a *App) resolveUserAIProvider(ctx context.Context, userID string) (resolvedAIProvider, bool) {
@@ -427,7 +425,7 @@ func (a *App) resolveTenantAIProvider(ctx context.Context, tenantID string, user
 	return resolvedAIProvider{Scope: "tenant", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
 }
 
-func fetchAIModels(ctx context.Context, baseURL, apiKey string) ([]aiModelInfo, map[string]string, error) {
+func fetchAIModels(ctx context.Context, baseURL, apiKey string) ([]orchestrator.ModelInfo, map[string]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(baseURL, "/")+"/models", nil)
@@ -452,10 +450,10 @@ func fetchAIModels(ctx context.Context, baseURL, apiKey string) ([]aiModelInfo, 
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return nil, map[string]string{"baseUrl": "Provider /models did not return valid JSON"}, nil
 	}
-	models := []aiModelInfo{}
+	models := []orchestrator.ModelInfo{}
 	for _, m := range parsed.Data {
 		if strings.TrimSpace(m.ID) != "" {
-			models = append(models, aiModelInfo{ID: strings.TrimSpace(m.ID)})
+			models = append(models, orchestrator.ModelInfo{ID: strings.TrimSpace(m.ID)})
 		}
 	}
 	if len(models) == 0 {
