@@ -44,15 +44,58 @@ func IsExamDeleteIntent(lower string) bool {
 	return false
 }
 
+var affirmativeWords = map[string]bool{
+	"ya": true, "iya": true, "yup": true, "yep": true, "yes": true,
+	"ok": true, "oke": true, "okay": true, "lanjut": true, "lanjutkan": true,
+	"jalankan": true, "eksekusi": true, "lakukan": true, "setuju": true, "konfirmasi": true,
+	"simpan": true, "save": true,
+}
+
+var negativeWords = map[string]bool{
+	"tidak": true, "engga": true, "enggak": true, "nggak": true, "ga": true,
+	"gak": true, "jangan": true, "batal": true, "batalkan": true, "cancel": true,
+	"stop": true, "no": true, "nope": true, "abort": true,
+}
+
 func ClassifyShortReply(msg string) string {
-	m := strings.ToLower(strings.TrimSpace(msg))
-	affirm := map[string]bool{"ya": true, "iya": true, "y": true, "ok": true, "oke": true, "lanjut": true, "lanjutkan": true, "setuju": true, "benar": true, "betul": true, "simpan": true, "konfirmasi": true, "confirm": true, "save": true}
-	if affirm[m] {
+	normalized := strings.ToLower(strings.TrimSpace(msg))
+	normalized = strings.TrimRight(normalized, ".!?,")
+	if normalized == "" {
+		return ""
+	}
+	if IsNaturalApprovalReply(normalized) {
 		return "affirm"
 	}
-	reject := map[string]bool{"tidak": true, "nggak": true, "gak": true, "batal": true, "cancel": true, "jangan": true}
-	if reject[m] {
-		return "reject"
+	if len(normalized) > 24 {
+		return ""
+	}
+	if affirmativeWords[normalized] {
+		return "affirm"
+	}
+	if negativeWords[normalized] {
+		return "deny"
+	}
+	parts := strings.Fields(normalized)
+	if len(parts) > 0 && len(parts) <= 3 {
+		if affirmativeWords[parts[0]] {
+			return "affirm"
+		}
+		if negativeWords[parts[0]] {
+			return "deny"
+		}
 	}
 	return ""
+}
+
+func IsNaturalApprovalReply(normalized string) bool {
+	phrases := []string{
+		"tidak ada yang perlu dirubah", "tidak ada yang perlu diubah", "nggak ada yang perlu diubah", "ga ada yang perlu diubah",
+		"sudah sesuai", "sudah oke", "sudah ok", "sudah benar", "boleh simpan", "oke simpan", "ok simpan",
+	}
+	for _, phrase := range phrases {
+		if strings.Contains(normalized, phrase) {
+			return true
+		}
+	}
+	return false
 }

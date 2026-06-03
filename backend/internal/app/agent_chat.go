@@ -237,60 +237,12 @@ func (a *App) callLLM(ctx context.Context, messages []llmMessage) (*llmResponse,
 	return a.callLLMWithProvider(ctx, provider, messages)
 }
 
-var affirmativeWords = map[string]bool{
-	"ya": true, "iya": true, "yup": true, "yep": true, "yes": true,
-	"ok": true, "oke": true, "okay": true, "lanjut": true, "lanjutkan": true,
-	"jalankan": true, "eksekusi": true, "lakukan": true, "setuju": true, "konfirmasi": true,
-	"simpan": true, "save": true,
-}
-
-var negativeWords = map[string]bool{
-	"tidak": true, "engga": true, "enggak": true, "nggak": true, "ga": true,
-	"gak": true, "jangan": true, "batal": true, "batalkan": true, "cancel": true,
-	"stop": true, "no": true, "nope": true, "abort": true,
-}
-
 func classifyShortReply(msg string) string {
-	normalized := strings.ToLower(strings.TrimSpace(msg))
-	normalized = strings.TrimRight(normalized, ".!?,")
-	if normalized == "" {
-		return ""
-	}
-	if isNaturalApprovalReply(normalized) {
-		return "affirm"
-	}
-	if len(normalized) > 24 {
-		return ""
-	}
-	if affirmativeWords[normalized] {
-		return "affirm"
-	}
-	if negativeWords[normalized] {
-		return "deny"
-	}
-	parts := strings.Fields(normalized)
-	if len(parts) > 0 && len(parts) <= 3 {
-		if affirmativeWords[parts[0]] {
-			return "affirm"
-		}
-		if negativeWords[parts[0]] {
-			return "deny"
-		}
-	}
-	return ""
+	return orchestrator.ClassifyShortReply(msg)
 }
 
 func isNaturalApprovalReply(normalized string) bool {
-	phrases := []string{
-		"tidak ada yang perlu dirubah", "tidak ada yang perlu diubah", "nggak ada yang perlu diubah", "ga ada yang perlu diubah",
-		"sudah sesuai", "sudah oke", "sudah ok", "sudah benar", "boleh simpan", "oke simpan", "ok simpan",
-	}
-	for _, phrase := range phrases {
-		if strings.Contains(normalized, phrase) {
-			return true
-		}
-	}
-	return false
+	return orchestrator.IsNaturalApprovalReply(normalized)
 }
 
 func (a *App) handleListAISessions(w http.ResponseWriter, r *http.Request) {

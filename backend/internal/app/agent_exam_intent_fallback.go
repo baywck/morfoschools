@@ -14,7 +14,7 @@ import (
 func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID, message string) (agentIntentResponse, bool) {
 	combined := strings.TrimSpace(message + "\n" + a.agentRecentPlainContext(ctx, sessionID))
 	lower := strings.ToLower(combined)
-	if !isAgentExamMutationCandidate(strings.ToLower(message)) {
+	if !orchestrator.IsExamMutationCandidate(strings.ToLower(message)) {
 		return agentIntentResponse{}, false
 	}
 	if !(strings.Contains(lower, "ujian") || strings.Contains(lower, "exam") || strings.Contains(lower, "tes") || strings.Contains(lower, "kuis")) {

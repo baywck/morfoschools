@@ -2,12 +2,10 @@ package app
 
 import (
 	"encoding/json"
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
-
-	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"strings"
 
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"

@@ -1,5 +1,7 @@
 package app
 
+import orchestrator "morfoschools/backend/internal/agents/orchestrator"
+
 type agentEditBlueprintSlotArgs struct {
 	SlotID      string      `json:"slotId"`
 	Instruction string      `json:"instruction,omitempty"`
