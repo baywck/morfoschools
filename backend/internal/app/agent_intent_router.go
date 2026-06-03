@@ -69,13 +69,15 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	intent, err := a.extractAgentIntent(r.Context(), tenantID, userID, roles, sessionID, req)
 	if err != nil {
 		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
-			intent = agentIntentResponse{Intent: fallback.Intent, Workflow: fallback.Workflow, Args: fallback.RawArgs}
+			raw := orchestrator.IntentResponseFromRaw(fallback.Intent, fallback.Workflow, fallback.RawArgs)
+			intent = agentIntentResponse{Intent: raw.Intent, Workflow: raw.Workflow, Args: raw.Args}
 		} else {
 			return false
 		}
 	} else if (intent.Intent == "discussion" || a.genericAgentCreateExamIntent(intent)) && orchestrator.ContainsCreateWord(lower) {
 		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
-			intent = agentIntentResponse{Intent: fallback.Intent, Workflow: fallback.Workflow, Args: fallback.RawArgs}
+			raw := orchestrator.IntentResponseFromRaw(fallback.Intent, fallback.Workflow, fallback.RawArgs)
+			intent = agentIntentResponse{Intent: raw.Intent, Workflow: raw.Workflow, Args: raw.Args}
 		}
 	}
 	return a.createAgentProposalFromIntentResponse(w, r, tenantID, userID, sessionID, req, intent)

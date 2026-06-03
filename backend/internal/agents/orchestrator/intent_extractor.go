@@ -13,6 +13,16 @@ func NormalizeSubjectCatalogNames(rows []string) []string {
 	return out
 }
 
+func IntentResponseFromRaw(intent, workflow string, args []byte) IntentResponse {
+	return IntentResponse{Intent: intent, Workflow: workflow, Args: args}
+}
+
+type IntentResponse struct {
+	Intent   string
+	Workflow string
+	Args     []byte
+}
+
 func EmptyJSONArgsNeeded(args []byte) bool {
 	return len(args) == 0 || string(args) == "null"
 }
