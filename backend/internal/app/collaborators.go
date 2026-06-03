@@ -2,12 +2,11 @@ package app
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"net/http"
 
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
+	collabmodule "morfoschools/backend/internal/modules/collaboration"
 )
 
 // Collaboration helpers per ADR-0009.
@@ -89,58 +88,7 @@ func (a *App) resolveExamAccess(
 		return ResourceAccess{}, nil
 	}
 
-	// Existence + tenant scope. Owner UID + subject ID retrieved in one query.
-	var ownerID string
-	var subjectID sql.NullString
-	err := a.db.QueryRowContext(ctx,
-		`SELECT owner_user_id::text, subject_id::text FROM exams WHERE id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&ownerID, &subjectID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ResourceAccess{}, nil
-		}
-		return ResourceAccess{}, err
-	}
-
-	if isTenantAdmin(auth) {
-		return roleAccess(RoleAdmin), nil
-	}
-	if ownerID == auth.UserID {
-		return roleAccess(RoleOwner), nil
-	}
-
-	// Explicit collaborator?
-	var role string
-	err = a.db.QueryRowContext(ctx,
-		`SELECT role FROM exam_collaborators WHERE exam_id = $1 AND user_id = $2`,
-		examID, auth.UserID,
-	).Scan(&role)
-	switch {
-	case err == nil:
-		return roleAccess(CollabRole(role)), nil
-	case !errors.Is(err, sql.ErrNoRows):
-		return ResourceAccess{}, err
-	}
-
-	// Subject institutional fallback (read-only). Only applies to exams.
-	if subjectID.Valid && subjectID.String != "" {
-		var fallback bool
-		_ = a.db.QueryRowContext(ctx, `
-			SELECT EXISTS(
-			    SELECT 1 FROM teacher_subjects ts
-			      JOIN teachers t ON t.id = ts.teacher_id
-			     WHERE t.user_id = $1 AND ts.tenant_id = $2 AND ts.subject_id = $3
-			       AND ts.status = 'active' AND t.status = 'active'
-			)`,
-			auth.UserID, tenantID, subjectID.String,
-		).Scan(&fallback)
-		if fallback {
-			return roleAccess(RoleSubjectFallback), nil
-		}
-	}
-
-	return roleAccess(RoleNone), nil
+	return collabmodule.ResolveExamAccess(ctx, a.db, tenantID, collabmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}, examID)
 }
 
 // resolveCourseAccess: same shape as exam, no subject fallback.
@@ -150,35 +98,7 @@ func (a *App) resolveCourseAccess(
 	if tenantID == "" || courseID == "" || auth == nil || auth.UserID == "" {
 		return ResourceAccess{}, nil
 	}
-	var ownerID string
-	err := a.db.QueryRowContext(ctx,
-		`SELECT owner_user_id::text FROM courses WHERE id = $1 AND tenant_id = $2`,
-		courseID, tenantID,
-	).Scan(&ownerID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ResourceAccess{}, nil
-		}
-		return ResourceAccess{}, err
-	}
-	if isTenantAdmin(auth) {
-		return roleAccess(RoleAdmin), nil
-	}
-	if ownerID == auth.UserID {
-		return roleAccess(RoleOwner), nil
-	}
-	var role string
-	err = a.db.QueryRowContext(ctx,
-		`SELECT role FROM course_collaborators WHERE course_id = $1 AND user_id = $2`,
-		courseID, auth.UserID,
-	).Scan(&role)
-	if err == nil {
-		return roleAccess(CollabRole(role)), nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return ResourceAccess{}, err
-	}
-	return roleAccess(RoleNone), nil
+	return collabmodule.ResolveCourseAccess(ctx, a.db, tenantID, collabmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}, courseID)
 }
 
 // resolveBlueprintAccess: blueprint_templates only. exam_blueprints
@@ -189,35 +109,7 @@ func (a *App) resolveBlueprintAccess(
 	if tenantID == "" || templateID == "" || auth == nil || auth.UserID == "" {
 		return ResourceAccess{}, nil
 	}
-	var ownerID string
-	err := a.db.QueryRowContext(ctx,
-		`SELECT owner_user_id::text FROM blueprint_templates WHERE id = $1 AND tenant_id = $2`,
-		templateID, tenantID,
-	).Scan(&ownerID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return ResourceAccess{}, nil
-		}
-		return ResourceAccess{}, err
-	}
-	if isTenantAdmin(auth) {
-		return roleAccess(RoleAdmin), nil
-	}
-	if ownerID == auth.UserID {
-		return roleAccess(RoleOwner), nil
-	}
-	var role string
-	err = a.db.QueryRowContext(ctx,
-		`SELECT role FROM blueprint_template_collaborators WHERE template_id = $1 AND user_id = $2`,
-		templateID, auth.UserID,
-	).Scan(&role)
-	if err == nil {
-		return roleAccess(CollabRole(role)), nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return ResourceAccess{}, err
-	}
-	return roleAccess(RoleNone), nil
+	return collabmodule.ResolveBlueprintTemplateAccess(ctx, a.db, tenantID, collabmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}, templateID)
 }
 
 // requireExamAccess gates a handler on the requested action against the
@@ -332,53 +224,10 @@ func (a *App) examAccessBatch(
 		}
 		return out
 	}
-	q := `
-		WITH ids AS (SELECT unnest($3::uuid[]) AS exam_id)
-		SELECT i.exam_id::text,
-		       CASE
-		         WHEN e.owner_user_id = $1 THEN 'owner'
-		         WHEN c.role IS NOT NULL THEN c.role
-		         WHEN e.subject_id IS NOT NULL AND EXISTS (
-		           SELECT 1 FROM teacher_subjects ts
-		             JOIN teachers t ON t.id = ts.teacher_id
-		            WHERE t.user_id = $1 AND ts.tenant_id = $2
-		              AND ts.subject_id = e.subject_id
-		              AND ts.status = 'active' AND t.status = 'active'
-		         ) THEN 'subject_fallback'
-		         ELSE ''
-		       END AS role
-		  FROM ids i
-		  JOIN exams e ON e.id = i.exam_id AND e.tenant_id = $2
-		  LEFT JOIN exam_collaborators c ON c.exam_id = e.id AND c.user_id = $1`
-	rows, err := a.db.QueryContext(ctx, q, auth.UserID, tenantID, pgUUIDArray(examIDs))
+	access, err := collabmodule.ExamAccessBatch(ctx, a.db, tenantID, collabmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}, examIDs)
 	if err != nil {
 		a.logger.Error("examAccessBatch query failed", "error", err)
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, role string
-		if err := rows.Scan(&id, &role); err == nil && role != "" {
-			out[id] = roleAccess(CollabRole(role))
-		}
-	}
-	return out
-}
-
-// pgUUIDArray formats a Go []string as a Postgres uuid[] literal so it
-// can be passed to `unnest($N::uuid[])`. We avoid pgx-specific array
-// support to keep the database/sql interface minimal.
-func pgUUIDArray(ids []string) string {
-	if len(ids) == 0 {
-		return "{}"
-	}
-	out := "{"
-	for i, id := range ids {
-		if i > 0 {
-			out += ","
-		}
-		out += id
-	}
-	out += "}"
-	return out
+	return access
 }
