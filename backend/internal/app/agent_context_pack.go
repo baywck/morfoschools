@@ -13,7 +13,6 @@ import (
 
 type agentContextBlueprintAudit = orchestrator.ContextBlueprintAudit
 type agentContextBlueprintIssue = orchestrator.ContextBlueprintIssue
-type agentContextSlotSummary = orchestrator.ContextSlotSummary
 
 func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) orchestrator.ContextPack {
 	pack := orchestrator.ContextPack{SessionID: sessionID}
@@ -80,12 +79,12 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 	return orchestrator.ContextMessagesFromRecent(inputs, maxChars, textutil.TruncateForPrompt)
 }
 
-func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []agentContextSlotSummary {
+func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []orchestrator.ContextSlotSummary {
 	positions := blueprint.ExtractSlotPositions(message)
 	if len(positions) == 0 || a.db == nil || examID == "" {
 		return nil
 	}
-	out := make([]agentContextSlotSummary, 0, len(positions))
+	out := make([]orchestrator.ContextSlotSummary, 0, len(positions))
 	for _, position := range positions {
 		slot, ok := a.loadAgentBlueprintSlotSummaryByPosition(ctx, tenantID, examID, position)
 		if ok {
@@ -95,10 +94,10 @@ func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID,
 	return out
 }
 
-func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenantID, examID string, position int) (agentContextSlotSummary, bool) {
+func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenantID, examID string, position int) (orchestrator.ContextSlotSummary, bool) {
 	slot, ok := blueprintsmodule.LoadAgentContextSlotByPosition(ctx, a.db, tenantID, examID, position)
 	if !ok {
-		return agentContextSlotSummary{}, false
+		return orchestrator.ContextSlotSummary{}, false
 	}
 	return orchestrator.ContextSlotSummaryFromSource(orchestrator.ContextSlotSource{
 		Position:            slot.Position,
