@@ -12,8 +12,7 @@ func (a *App) classifyAgentTurn(ctx context.Context, tenantID, userID string, ro
 	if err != nil {
 		return orchestrator.TurnClassification{}, err
 	}
-	extra := map[string]any{"response_format": map[string]string{"type": "json_object"}}
-	resp, err := a.callLLMWithProviderOptions(ctx, provider, []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}, 0.1, 900, extra)
+	resp, err := a.callLLMWithProviderOptions(ctx, provider, []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}, 0.1, 900, orchestrator.ClassifierResponseFormatOption())
 	if err != nil {
 		return orchestrator.TurnClassification{}, err
 	}

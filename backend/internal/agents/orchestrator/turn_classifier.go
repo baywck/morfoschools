@@ -33,6 +33,10 @@ type ClassifierPromptInput struct {
 	ExamCurriculumStatus string
 }
 
+func ClassifierResponseFormatOption() map[string]any {
+	return map[string]any{"response_format": map[string]string{"type": "json_object"}}
+}
+
 func EmptyClassifierResponseError() error {
 	return fmt.Errorf("empty classifier response")
 }
