@@ -2,7 +2,6 @@ package blueprints
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
@@ -91,7 +90,7 @@ func (s AgentWorkflowService) PrepareEditBlueprintSlotCommand(ctx context.Contex
 	}
 	if s.ValidateSlot != nil {
 		if fields := s.ValidateSlot(ctx, tenantID, args.After); len(fields) > 0 {
-			return AgentEditBlueprintSlotCommand{}, fmt.Errorf("invalid kisi-kisi update")
+			return AgentEditBlueprintSlotCommand{}, InvalidKisiKisiUpdateError()
 		}
 	}
 	return AgentEditBlueprintSlotCommand{TenantID: tenantID, SlotID: args.SlotID, After: args.After}, nil

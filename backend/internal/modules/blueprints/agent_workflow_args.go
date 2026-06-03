@@ -22,6 +22,10 @@ func EncodeAgentEditBlueprintSlotsArgs(args AgentEditBlueprintSlotsArgs) ([]byte
 	return json.Marshal(args)
 }
 
+func InvalidKisiKisiUpdateError() error {
+	return fmt.Errorf("invalid kisi-kisi update")
+}
+
 func ExamWriteAccessRequiredError() error {
 	return fmt.Errorf("exam write access required")
 }
