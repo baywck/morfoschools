@@ -568,7 +568,7 @@ func doLLMRequest(httpReq *http.Request) (*llmResponse, error) {
 			Content string `json:"content"`
 		}{Role: "assistant", Content: content.String()}}}, Usage: usage}, nil
 	}
-	return nil, fmt.Errorf("failed to parse LLM response: %s", string(respBody[:min(len(respBody), 200)]))
+	return nil, fmt.Errorf("failed to parse LLM response: %s", string(respBody[:orchestrator.MinInt(len(respBody), 200)]))
 }
 
 func (a *App) encryptAIKey(plain string) (string, error) {

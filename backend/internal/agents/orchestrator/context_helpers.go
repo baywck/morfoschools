@@ -75,6 +75,13 @@ func SameTrimmedMessage(a, b string) bool {
 	return strings.TrimSpace(a) == strings.TrimSpace(b)
 }
 
+func MinInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
 func DefaultInt(p *int, fallback int) int {
 	if p == nil {
 		return fallback

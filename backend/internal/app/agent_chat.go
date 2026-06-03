@@ -193,13 +193,6 @@ func (a *App) handleListAISessions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"data": sessions})
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 // handleAICancel cancels a pending proposal
 func (a *App) handleAICancel(w http.ResponseWriter, r *http.Request) {
 	auth := AuthFromContext(r.Context())
