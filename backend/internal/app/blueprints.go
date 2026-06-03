@@ -291,16 +291,13 @@ func (a *App) handleHardDeleteBlueprintTemplate(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	res, err := a.db.ExecContext(r.Context(),
-		`DELETE FROM blueprint_templates WHERE id = $1 AND tenant_id = $2`,
-		id, tenantID,
-	)
+	deleted, err := blueprintsmodule.DeleteBlueprintTemplate(r.Context(), a.db, tenantID, id)
 	if err != nil {
 		a.logger.Error("hard delete blueprint template failed", "error", err, "templateId", id)
 		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not permanently delete blueprint", r)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if !deleted {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Template not found", r)
 		return
 	}
@@ -335,20 +332,13 @@ func (a *App) transitionBlueprintTemplate(
 	}
 	tenantID := a.RequireEffectiveTenant(w, r)
 
-	q := `UPDATE blueprint_templates SET status = $1, updated_at = now()
-		   WHERE id = $2 AND tenant_id = $3`
-	args := []any{to, id, tenantID}
-	if requiredFrom != "" {
-		q += ` AND status = $4`
-		args = append(args, requiredFrom)
-	}
-	res, err := a.db.ExecContext(r.Context(), q, args...)
+	updated, err := blueprintsmodule.TransitionBlueprintTemplate(r.Context(), a.db, tenantID, id, to, requiredFrom)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, action+"_failed",
 			"Could not "+action+" template", r)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if !updated {
 		if conflictMsg != "" {
 			writeErrorJSON(w, http.StatusConflict, "invalid_state", conflictMsg, r)
 		} else {

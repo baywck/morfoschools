@@ -59,6 +59,31 @@ type TemplateRow struct {
 	CanAccess       bool    `json:"canAccess"`
 }
 
+func TransitionBlueprintTemplate(ctx context.Context, db Execer, tenantID, templateID, to, requiredFrom string) (bool, error) {
+	q := `UPDATE blueprint_templates SET status = $1, updated_at = now()
+		   WHERE id = $2 AND tenant_id = $3`
+	args := []any{to, templateID, tenantID}
+	if requiredFrom != "" {
+		q += ` AND status = $4`
+		args = append(args, requiredFrom)
+	}
+	res, err := db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+func DeleteBlueprintTemplate(ctx context.Context, db Execer, tenantID, templateID string) (bool, error) {
+	res, err := db.ExecContext(ctx, `DELETE FROM blueprint_templates WHERE id = $1 AND tenant_id = $2`, templateID, tenantID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
 func UpdateBlueprintTemplate(ctx context.Context, db Execer, input UpdateTemplateInput) (bool, error) {
 	parts := []string{"updated_at = now()", "version = version + 1"}
 	args := []any{}
