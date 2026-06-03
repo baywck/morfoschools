@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"strings"
+
+	identitymodule "morfoschools/backend/internal/modules/identity"
 )
 
 // RequirePermission checks if the authenticated user has the given permission.
@@ -107,22 +109,14 @@ func (a *App) SwitchTenant(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verify tenant exists
-	var exists bool
-	err := a.db.QueryRowContext(r.Context(),
-		`SELECT EXISTS(SELECT 1 FROM tenants WHERE id = $1 AND status = 'active')`,
-		req.TenantID,
-	).Scan(&exists)
+	exists, err := identitymodule.ActiveTenantExists(r.Context(), a.db, req.TenantID)
 	if err != nil || !exists {
 		writeErrorJSON(w, http.StatusNotFound, "tenant_not_found", "Tenant not found", r)
 		return
 	}
 
 	// Update session
-	_, err = a.db.ExecContext(r.Context(),
-		`UPDATE sessions SET effective_tenant_id = $1 WHERE id = $2`,
-		req.TenantID, auth.SessionID,
-	)
-	if err != nil {
+	if err := identitymodule.SetSessionEffectiveTenant(r.Context(), a.db, auth.SessionID, req.TenantID); err != nil {
 		a.logger.Error("switch tenant failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "switch_failed", "Failed to switch tenant", r)
 		return
