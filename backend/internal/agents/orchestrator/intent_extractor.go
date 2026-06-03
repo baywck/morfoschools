@@ -13,6 +13,10 @@ func NormalizeSubjectCatalogNames(rows []string) []string {
 	return out
 }
 
+func EmptySubjectCatalogJSON() string {
+	return "[]"
+}
+
 func SubjectCatalogJSON(rows []string) string {
 	return MustJSON(NormalizeSubjectCatalogNames(rows))
 }

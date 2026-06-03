@@ -40,7 +40,7 @@ func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, r
 func (a *App) agentSubjectCatalog(ctx context.Context, tenantID string) string {
 	rows, err := subjectsmodule.ListSubjectNames(ctx, a.db, tenantID, 50)
 	if err != nil {
-		return "[]"
+		return orchestrator.EmptySubjectCatalogJSON()
 	}
 	return orchestrator.SubjectCatalogJSON(rows)
 }
