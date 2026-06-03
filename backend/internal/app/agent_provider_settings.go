@@ -18,6 +18,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
 type aiModelInfo struct {
@@ -130,7 +132,7 @@ func (a *App) handlePatchMyAISettings(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, map[string]string{"enabled": "Enabled is required"}, r)
 		return
 	}
-	_, err := a.db.ExecContext(r.Context(), `UPDATE user_ai_provider_settings SET enabled=$2, updated_at=now() WHERE user_id=$1`, auth.UserID, *req.Enabled)
+	err := agentruntime.SetUserProviderEnabled(r.Context(), a.db, auth.UserID, *req.Enabled)
 	if err != nil {
 		a.logger.Error("patch user ai settings failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "ai_settings_failed", "Could not update AI settings", r)
@@ -213,7 +215,7 @@ func (a *App) handlePatchTenantAISettings(w http.ResponseWriter, r *http.Request
 		writeValidationError(w, map[string]string{"enabled": "Enabled is required"}, r)
 		return
 	}
-	_, err := a.db.ExecContext(r.Context(), `UPDATE tenant_ai_provider_settings SET enabled=$3, updated_by=$2, updated_at=now() WHERE tenant_id=$1`, tenantID, auth.UserID, *req.Enabled)
+	err := agentruntime.SetTenantProviderEnabled(r.Context(), a.db, tenantID, auth.UserID, *req.Enabled)
 	if err != nil {
 		a.logger.Error("patch tenant ai settings failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "ai_settings_failed", "Could not update tenant AI settings", r)
