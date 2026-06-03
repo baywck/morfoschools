@@ -164,6 +164,23 @@ func ZeroTokenUsage() int {
 	return 0
 }
 
+func ProposalCreatedChatResponse(content, sessionID, proposalID string, workflow Workflow, preview string) map[string]any {
+	return map[string]any{
+		"message":    map[string]string{"role": ChatMessageRoleAssistant(), "content": content},
+		"sessionId":  sessionID,
+		"tokens":     ZeroTokenUsage(),
+		"proposalId": proposalID,
+		"proposal": map[string]any{
+			"id":               proposalID,
+			"proposalId":       proposalID,
+			"workflow":         string(workflow),
+			"toolName":         string(workflow),
+			"preview":          preview,
+			"confirmationText": preview,
+		},
+	}
+}
+
 func AssistantChatResponse(content, sessionID string) map[string]any {
 	return map[string]any{"message": map[string]string{"role": ChatMessageRoleAssistant(), "content": content}, "sessionId": sessionID, "tokens": ZeroTokenUsage()}
 }

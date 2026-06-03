@@ -145,20 +145,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 	}
 	content := preview
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
-	writeJSON(w, http.StatusOK, map[string]any{
-		"message":    map[string]string{"role": "assistant", "content": content},
-		"sessionId":  sessionID,
-		"tokens":     0,
-		"proposalId": proposalID,
-		"proposal": map[string]any{
-			"id":               proposalID,
-			"proposalId":       proposalID,
-			"workflow":         string(workflow),
-			"toolName":         string(workflow),
-			"preview":          preview,
-			"confirmationText": preview,
-		},
-	})
+	writeJSON(w, http.StatusOK, orchestrator.ProposalCreatedChatResponse(content, sessionID, proposalID, workflow, preview))
 	return true
 }
 
