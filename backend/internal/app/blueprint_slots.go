@@ -48,16 +48,7 @@ func (a *App) registerBlueprintSlotRoutes(mux *http.ServeMux) {
 }
 
 func slotPayloadComparableInput(p slotPayload) orchestrator.SlotPayloadComparableInput {
-	return orchestrator.SlotPayloadComparableInput{
-		CapaianPembelajaran: p.CapaianPembelajaran,
-		ElemenCP:            p.ElemenCP,
-		TujuanPembelajaran:  p.TujuanPembelajaran,
-		MateriPokok:         p.MateriPokok,
-		CognitiveLevel:      p.CognitiveLevel,
-		Difficulty:          p.Difficulty,
-		IndikatorSoal:       p.IndikatorSoal,
-		QuestionType:        p.QuestionType,
-	}
+	return orchestrator.SlotPayloadComparableInputFromPointers(p.CapaianPembelajaran, p.ElemenCP, p.TujuanPembelajaran, p.MateriPokok, p.CognitiveLevel, p.Difficulty, p.IndikatorSoal, p.QuestionType)
 }
 
 type slotPayload struct {

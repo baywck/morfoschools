@@ -2,6 +2,10 @@ package orchestrator
 
 import blueprint "morfoschools/backend/internal/agents/blueprint"
 
+func SlotPayloadComparableInputFromPointers(capaianPembelajaran, elemenCP, tujuanPembelajaran, materiPokok, cognitiveLevel, difficulty, indikatorSoal, questionType *string) SlotPayloadComparableInput {
+	return SlotPayloadComparableInput{CapaianPembelajaran: capaianPembelajaran, ElemenCP: elemenCP, TujuanPembelajaran: tujuanPembelajaran, MateriPokok: materiPokok, CognitiveLevel: cognitiveLevel, Difficulty: difficulty, IndikatorSoal: indikatorSoal, QuestionType: questionType}
+}
+
 type SlotPayloadComparableInput struct {
 	CapaianPembelajaran *string
 	ElemenCP            *string
