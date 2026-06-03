@@ -34,11 +34,6 @@ type llmMessage struct {
 	Content string `json:"content,omitempty"`
 }
 
-// deriveScopeKey returns a stable scope identifier for the active page.
-func deriveScopeKey(active map[string]string) string {
-	return orchestrator.DeriveScopeKey(active)
-}
-
 func (a *App) resolveOrCreateSession(ctx context.Context, suppliedID, tenantID, userID, scopeKey string) (string, error) {
 	// If the client does not supply a session id, always start a fresh
 	// conversation. Do not resurrect the most recent scoped session here:
@@ -71,7 +66,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	if auth.EffectiveTenantID != nil {
 		tenantID = *auth.EffectiveTenantID
 	}
-	scopeKey := deriveScopeKey(req.Shadow.ActiveEntities)
+	scopeKey := orchestrator.DeriveScopeKey(req.Shadow.ActiveEntities)
 	sessionID, err := a.resolveOrCreateSession(r.Context(), req.SessionID, tenantID, auth.UserID, scopeKey)
 	if err != nil {
 		a.logger.Error("resolve ai session failed", "error", err)
