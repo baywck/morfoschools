@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	identitymodule "morfoschools/backend/internal/modules/identity"
 	peoplemodule "morfoschools/backend/internal/modules/people"
 )
 
@@ -23,16 +24,16 @@ func (a *App) registerPeopleCompositeRoutes(mux *http.ServeMux) {
 		},
 		WriteJSON: writeJSON, WriteError: writeErrorJSON, WriteValidation: writeValidationError,
 		UserIDForProfile: func(ctx context.Context, e peoplemodule.DBExecer, table, profileID string) (string, error) {
-			return userIDForProfile(ctx, e, table, profileID)
+			return identitymodule.UserIDForProfile(ctx, e, table, profileID)
 		},
 		CascadeArchiveUserIfOrphan: func(ctx context.Context, e peoplemodule.DBExecer, userID string) (bool, error) {
-			return cascadeArchiveUserIfOrphan(ctx, e, userID)
+			return identitymodule.CascadeArchiveUserIfOrphan(ctx, e, userID)
 		},
 		RestoreProfile: func(ctx context.Context, e peoplemodule.DBExecer, table, profileID, targetStatus string) error {
-			return restoreProfile(ctx, e, table, profileID, targetStatus)
+			return identitymodule.RestoreProfile(ctx, e, table, profileID, targetStatus)
 		},
 		RestoreUser: func(ctx context.Context, e peoplemodule.DBExecer, userID, overrideEmail string) (string, bool, error) {
-			return restoreUser(ctx, e, userID, overrideEmail)
+			return identitymodule.RestoreUser(ctx, e, userID, overrideEmail)
 		},
 		HashPassword: hashPassword,
 	})

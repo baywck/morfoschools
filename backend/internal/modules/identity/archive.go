@@ -199,7 +199,7 @@ func UserIDForProfile(ctx context.Context, e DBExecer, table, profileID string) 
 // restoreProfile flips a single profile row back to 'active' (or another
 // status the caller specifies via `targetStatus`). Used by per-profile restore
 // endpoints. Caller is responsible for restoring the parent user when needed.
-func restoreProfile(ctx context.Context, e DBExecer, table, profileID, targetStatus string) error {
+func RestoreProfile(ctx context.Context, e DBExecer, table, profileID, targetStatus string) error {
 	switch table {
 	case "teachers", "students", "staff_profiles", "guardians":
 		// allowed
