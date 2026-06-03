@@ -70,11 +70,7 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 }
 
 func (a *App) agentContextPackJSONForTurn(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage string) string {
-	return mustJSON(a.buildAgentContextPack(ctx, tenantID, sessionID, active, userMessage))
-}
-
-func mustJSON(v any) string {
-	return orchestrator.MustJSON(v)
+	return orchestrator.MustJSON(a.buildAgentContextPack(ctx, tenantID, sessionID, active, userMessage))
 }
 
 func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []agentContextMessage {

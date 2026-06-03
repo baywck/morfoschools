@@ -116,7 +116,7 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 	pack := a.buildAgentContextPack(ctx, tenantID, sessionID, active, userMessage)
 	messages := []llmMessage{
 		{Role: "system", Content: a.discussionSystemPrompt(ctx, tenantID, active)},
-		{Role: "system", Content: "AgentContextPack JSON (gunakan sebagai memori kerja dan konteks nyata; jangan abaikan draft/keputusan sebelumnya): " + mustJSON(pack)},
+		{Role: "system", Content: "AgentContextPack JSON (gunakan sebagai memori kerja dan konteks nyata; jangan abaikan draft/keputusan sebelumnya): " + orchestrator.MustJSON(pack)},
 	}
 	for _, m := range pack.Recent {
 		if len(pack.Blueprint.Slots) > 0 && m.Role == "assistant" && staleBlueprintContextClaim(m.Content) {

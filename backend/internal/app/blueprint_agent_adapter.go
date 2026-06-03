@@ -72,7 +72,7 @@ func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blue
 		if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(ctx, s.app.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
 			return tenancymodule.LoadTenantEducationProfile(ctx, s.app.db, tenantID)
 		}, req.TenantID, toDomainSlotPayload(merged)); len(errs) > 0 {
-			return nil, fmt.Errorf("invalid blueprint slot edit: %s", mustJSON(errs))
+			return nil, fmt.Errorf("invalid blueprint slot edit: %s", orchestrator.MustJSON(errs))
 		}
 		diff := buildBlueprintSlotAIDiff(before, merged)
 		edits = append(edits, blueprint.SlotEdit{SlotID: slot.ID, Before: slot, After: blueprintDraftFromSlotPayload(slot.Position, merged), Diff: blueprintDiffsFromApp(diff)})
@@ -122,7 +122,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	service := s.app.blueprintAgentWorkflowService()
 	args = fromBlueprintModuleCreateSlotsArgs(service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args)))
 	if fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, toBlueprintModuleCreateSlotsArgs(args)); len(fields) > 0 {
-		return blueprint.ProposalRef{}, fmt.Errorf("invalid blueprint proposal: %s", mustJSON(fields))
+		return blueprint.ProposalRef{}, fmt.Errorf("invalid blueprint proposal: %s", orchestrator.MustJSON(fields))
 	}
 	raw, _ := json.Marshal(args)
 	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
@@ -147,7 +147,7 @@ func (l blueprintAgentLLMAdapter) Complete(ctx context.Context, req blueprint.LL
 	}
 	messages := []llmMessage{
 		{Role: "system", Content: req.SystemPrompt},
-		{Role: "system", Content: "BlueprintAgentContext JSON: " + mustJSON(req.Context)},
+		{Role: "system", Content: "BlueprintAgentContext JSON: " + orchestrator.MustJSON(req.Context)},
 		{Role: "user", Content: req.UserPrompt},
 	}
 	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.35, 12000, nil)
@@ -167,7 +167,7 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 	}
 	messages := []llmMessage{
 		{Role: "system", Content: req.SystemPrompt},
-		{Role: "system", Content: "BlueprintAgentContext JSON: " + mustJSON(req.Context)},
+		{Role: "system", Content: "BlueprintAgentContext JSON: " + orchestrator.MustJSON(req.Context)},
 		{Role: "user", Content: req.UserPrompt},
 	}
 	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.25, 12000, map[string]any{"type": "json_object"})
