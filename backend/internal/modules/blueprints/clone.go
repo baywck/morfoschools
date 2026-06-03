@@ -3,7 +3,18 @@ package blueprints
 import (
 	"context"
 	"fmt"
+	"strings"
 )
+
+type ExportExamBlueprintToTemplateInput struct {
+	TenantID     string
+	ExamID       string
+	OwnerUserID  string
+	Title        string
+	Description  string
+	SubjectCode  string
+	GradeOrPhase string
+}
 
 type CloneBlueprintInput struct {
 	TenantID   string
@@ -16,6 +27,69 @@ type CloneBlueprintInput struct {
 type CloneBlueprintResult struct {
 	BlueprintID string
 	Replaced    bool
+}
+
+func ExportExamBlueprintToTemplate(ctx context.Context, db WorkflowDB, input ExportExamBlueprintToTemplateInput) (string, error) {
+	var srcID, curriculumID, blueprintType, srcSubject, srcGrade string
+	var strictCoverage bool
+	err := db.QueryRowContext(ctx, `
+		SELECT id::text, curriculum_id::text, blueprint_type,
+		       COALESCE(subject_code, ''), COALESCE(grade_or_phase, ''),
+		       strict_coverage
+		  FROM exam_blueprints
+		 WHERE exam_id = $1 AND tenant_id = $2`, input.ExamID, input.TenantID).Scan(&srcID, &curriculumID, &blueprintType, &srcSubject, &srcGrade, &strictCoverage)
+	if err != nil {
+		return "", fmt.Errorf("no_blueprint: %w", err)
+	}
+	if s := strings.TrimSpace(input.SubjectCode); s != "" {
+		srcSubject = s
+	}
+	if g := strings.TrimSpace(input.GradeOrPhase); g != "" {
+		srcGrade = g
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var newTemplateID string
+	if err := tx.QueryRowContext(ctx, `
+		INSERT INTO blueprint_templates (
+		    tenant_id, owner_user_id, title, description,
+		    curriculum_id, subject_code, grade_or_phase, blueprint_type,
+		    strict_coverage, status, version
+		) VALUES ($1, $2, $3, NULLIF($4,''),
+		          $5, NULLIF($6,''), NULLIF($7,''), $8,
+		          $9, 'draft', 1)
+		RETURNING id::text`, input.TenantID, input.OwnerUserID, input.Title, strings.TrimSpace(input.Description), curriculumID, srcSubject, srcGrade, blueprintType, strictCoverage).Scan(&newTemplateID); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO blueprint_template_slots (
+		    template_id, position,
+		    competency_id, competency_code, competency_description,
+		    materi, indikator, cognitive_level, difficulty,
+		    question_type, points, stimulus_id,
+		    cp_element_id, capaian_pembelajaran, elemen_cp,
+		    tujuan_pembelajaran, materi_pokok, kelas,
+		    semester, indikator_soal
+		)
+		SELECT $1, position,
+		       competency_id, competency_code, competency_description,
+		       materi, indikator, cognitive_level, difficulty,
+		       question_type, points, stimulus_id,
+		       cp_element_id, capaian_pembelajaran, elemen_cp,
+		       tujuan_pembelajaran, materi_pokok, kelas,
+		       semester, indikator_soal
+		  FROM exam_blueprint_slots
+		 WHERE exam_blueprint_id = $2
+		 ORDER BY position`, newTemplateID, srcID); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return newTemplateID, nil
 }
 
 func CloneTemplateToExam(ctx context.Context, db WorkflowDB, input CloneBlueprintInput) (CloneBlueprintResult, error) {

@@ -121,103 +121,19 @@ func (a *App) handleExportExamBlueprintToTemplate(w http.ResponseWriter, r *http
 		return
 	}
 
-	// Resolve source exam_blueprint and inherit curriculum + type +
-	// strictness. If the exam has no blueprint, refuse with a hint.
-	var (
-		srcID                                             string
-		curriculumID, blueprintType, srcSubject, srcGrade string
-		strictCoverage                                    bool
-	)
-	err := a.db.QueryRowContext(r.Context(), `
-		SELECT id::text, curriculum_id::text, blueprint_type,
-		       COALESCE(subject_code, ''), COALESCE(grade_or_phase, ''),
-		       strict_coverage
-		  FROM exam_blueprints
-		 WHERE exam_id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&srcID, &curriculumID, &blueprintType, &srcSubject, &srcGrade, &strictCoverage)
-	if err != nil {
-		writeErrorJSON(w, http.StatusConflict, "no_blueprint",
-			"Exam does not have a blueprint to export. Apply or build one first.", r)
-		return
-	}
-
-	// Caller-supplied subject/grade override the inherited values.
-	if s := strings.TrimSpace(req.SubjectCode); s != "" {
-		srcSubject = s
-	}
-	if g := strings.TrimSpace(req.GradeOrPhase); g != "" {
-		srcGrade = g
-	}
-
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "export_failed",
-			"Could not start transaction", r)
-		return
-	}
-	defer tx.Rollback()
-
 	auth := AuthFromContext(r.Context())
-	var newTemplateID string
-	if err := tx.QueryRowContext(r.Context(), `
-		INSERT INTO blueprint_templates (
-		    tenant_id, owner_user_id, title, description,
-		    curriculum_id, subject_code, grade_or_phase, blueprint_type,
-		    strict_coverage, status, version
-		) VALUES ($1, $2, $3, NULLIF($4,''),
-		          $5, NULLIF($6,''), NULLIF($7,''), $8,
-		          $9, 'draft', 1)
-		RETURNING id::text`,
-		tenantID, auth.UserID, req.Title, strings.TrimSpace(req.Description),
-		curriculumID, srcSubject, srcGrade, blueprintType,
-		strictCoverage,
-	).Scan(&newTemplateID); err != nil {
-		a.logger.Error("export blueprint template insert failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "export_failed",
-			"Could not create destination template", r)
+	newTemplateID, err := blueprintsmodule.ExportExamBlueprintToTemplate(r.Context(), a.db, blueprintsmodule.ExportExamBlueprintToTemplateInput{TenantID: tenantID, ExamID: examID, OwnerUserID: auth.UserID, Title: req.Title, Description: req.Description, SubjectCode: req.SubjectCode, GradeOrPhase: req.GradeOrPhase})
+	if err != nil {
+		if strings.Contains(err.Error(), "no_blueprint") {
+			writeErrorJSON(w, http.StatusConflict, "no_blueprint", "Exam does not have a blueprint to export. Apply or build one first.", r)
+			return
+		}
+		a.logger.Error("export blueprint template failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "export_failed", "Could not export blueprint template", r)
 		return
 	}
 
-	// Mirror exam_blueprint_slots into blueprint_template_slots. Same
-	// columns minus the FK direction. Position and all Merdeka metadata
-	// are preserved so the template ordering/content matches the exam.
-	if _, err := tx.ExecContext(r.Context(), `
-		INSERT INTO blueprint_template_slots (
-		    template_id, position,
-		    competency_id, competency_code, competency_description,
-		    materi, indikator, cognitive_level, difficulty,
-		    question_type, points, stimulus_id,
-		    cp_element_id, capaian_pembelajaran, elemen_cp,
-		    tujuan_pembelajaran, materi_pokok, kelas,
-		    semester, indikator_soal
-		)
-		SELECT $1, position,
-		       competency_id, competency_code, competency_description,
-		       materi, indikator, cognitive_level, difficulty,
-		       question_type, points, stimulus_id,
-		       cp_element_id, capaian_pembelajaran, elemen_cp,
-		       tujuan_pembelajaran, materi_pokok, kelas,
-		       semester, indikator_soal
-		  FROM exam_blueprint_slots
-		 WHERE exam_blueprint_id = $2
-		 ORDER BY position`,
-		newTemplateID, srcID,
-	); err != nil {
-		a.logger.Error("export blueprint template slots failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "export_failed",
-			"Could not snapshot slots into template", r)
-		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "export_failed",
-			"Could not commit export", r)
-		return
-	}
-
-	a.audit(r.Context(), &tenantID, auth.UserID,
-		"blueprint_templates.exported_from_exam", "blueprint_template", newTemplateID, r)
+	a.audit(r.Context(), &tenantID, auth.UserID, "blueprint_templates.exported_from_exam", "blueprint_template", newTemplateID, r)
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id":     newTemplateID,
 		"status": "draft",
