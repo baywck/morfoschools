@@ -28,6 +28,13 @@ func WorkflowFromIntent(intent, workflow string) Workflow {
 	return out
 }
 
+func DefaultEntityID(current, fallback string) string {
+	if current == "" {
+		return fallback
+	}
+	return current
+}
+
 func DefaultCreateExamType(examType string) string {
 	if examType == "" {
 		return "quiz"
