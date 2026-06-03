@@ -24,7 +24,7 @@ func (s blueprintAgentStoreAdapter) LoadContext(ctx context.Context, req bluepri
 	bpCtx := blueprintContextFromPack(pack)
 	if req.ExamID != "" {
 		if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
-			bpCtx.Curriculum = orchestrator.BlueprintCurriculumFromInput(blueprintCurriculumInputFromApp(curr))
+			bpCtx.Curriculum = orchestrator.BlueprintCurriculumFromExamCurriculum(examCurriculumInputFromApp(curr))
 		}
 	}
 	return bpCtx, nil
@@ -114,7 +114,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 		args.Warnings = append(args.Warnings, curr.Warnings...)
 		args.CPStatus = curr.Status
 		args.CPSource = curr.Source
-		args.Slots = blueprint.RepairLegacySlotDrafts(args.Slots, orchestrator.BlueprintCurriculumFromInput(blueprintCurriculumInputFromApp(curr)))
+		args.Slots = blueprint.RepairLegacySlotDrafts(args.Slots, orchestrator.BlueprintCurriculumFromExamCurriculum(examCurriculumInputFromApp(curr)))
 		if curr.Status != "ready" {
 			args.Warnings = append(args.Warnings, "CP resmi belum siap; kisi-kisi wajib diverifikasi manual sebelum dipakai.")
 		}

@@ -8,6 +8,25 @@ type BlueprintContextSlotSource = ContextSlotSummary
 
 type BlueprintAuditIssueInput = ContextBlueprintIssue
 
+type ExamCurriculumContextInput struct {
+	SubjectName string
+	GradeLevel  string
+	Phase       string
+	CPStatus    string
+	CPSource    string
+	GeneralCP   string
+	Elements    []CurriculumElementInput
+	Warnings    []string
+}
+
+func ContextExamFromExamCurriculum(in ExamCurriculumContextInput) ContextExam {
+	return ContextExamFromCurriculum(ContextExamInput{SubjectName: in.SubjectName, GradeLevel: in.GradeLevel, Phase: in.Phase, CPStatus: in.CPStatus, CPSource: in.CPSource})
+}
+
+func BlueprintCurriculumFromExamCurriculum(in ExamCurriculumContextInput) blueprint.CurriculumContext {
+	return BlueprintCurriculumFromInput(CurriculumContextInput{GeneralCP: in.GeneralCP, Elements: in.Elements, Warnings: in.Warnings})
+}
+
 type CurriculumContextInput struct {
 	GeneralCP string
 	Elements  []CurriculumElementInput
