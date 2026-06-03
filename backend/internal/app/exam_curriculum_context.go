@@ -46,19 +46,5 @@ func (a *App) handleGetExamCurriculumContext(w http.ResponseWriter, r *http.Requ
 }
 
 func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID string) (curriculummodule.ExamCurriculumContext, error) {
-	info, err := examsmodule.LoadCurriculumContextExamInfo(ctx, a.db, tenantID, examID)
-	if err != nil {
-		return curriculummodule.ExamCurriculumContext{}, err
-	}
-	var subjectID *string
-	if info.SubjectID.Valid {
-		subjectID = &info.SubjectID.String
-	}
-	return curriculummodule.EnsureExamCurriculumContext(ctx, a.db, http.DefaultClient, curriculummodule.ExamCurriculumContextInput{
-		SubjectID:    subjectID,
-		SubjectName:  info.SubjectName,
-		SubjectCode:  info.SubjectCode,
-		GradeLevel:   info.GradeLevel,
-		UsesKisiKisi: info.UsesKisiKisi,
-	})
+	return examsmodule.EnsureCurriculumContext(ctx, a.db, a.db, http.DefaultClient, tenantID, examID)
 }
