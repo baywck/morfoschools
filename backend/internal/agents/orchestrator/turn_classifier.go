@@ -40,7 +40,7 @@ func BuildTurnClassifierPrompt(input ClassifierPromptInput) string {
 	b.WriteString("Active route: ")
 	b.WriteString(input.Route)
 	b.WriteString(" Active entities: ")
-	b.WriteString(activeEntitiesJSON(input.ActiveEntities))
+	b.WriteString(ActiveEntitiesJSON(input.ActiveEntities))
 	b.WriteString(" AgentContextPack JSON: ")
 	b.WriteString(input.AgentContextPack)
 	if input.ExamSubjectName != "" || input.ExamGradeLevel != "" || input.ExamPhase != "" || input.ExamCurriculumStatus != "" {
@@ -57,7 +57,11 @@ func BuildTurnClassifierPrompt(input ClassifierPromptInput) string {
 	return b.String()
 }
 
-func activeEntitiesJSON(active map[string]string) string {
+func ActiveEntitiesJSON(active map[string]string) string {
+	if active == nil {
+		return "{}"
+	}
+
 	b, err := json.Marshal(active)
 	if err != nil {
 		return "{}"

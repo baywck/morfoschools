@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	subjectsmodule "morfoschools/backend/internal/modules/subjects"
 )
 
@@ -23,7 +24,7 @@ Untuk create_exam_section, args boleh berisi: examId, title, description, sortOr
 examType valid: quiz, midterm, final, tryout, daily. UAS/Ujian Akhir Semester => final. UTS => midterm. Kenaikan kelas/semester genap/sumatif akhir tahun => final.
 Jika user meminta kisi-kisi aktif, set usesKisiKisi=true. Jika user meminta matikan/nonaktifkan kisi-kisi, set usesKisiKisi=false.
 Subject valid tenant: ` + subjects + `
-Active entities dari halaman: ` + activeEntitiesJSON(req.Shadow.ActiveEntities) + `
+Active entities dari halaman: ` + orchestrator.ActiveEntitiesJSON(req.Shadow.ActiveEntities) + `
 AgentContextPack JSON (memori kerja + konteks aktif): ` + conversationContext + `
 Untuk create_exam lanjutan seperti "buat ujiannya dulu", ambil subject/grade/exam type/title dari konteks percakapan terbaru. Jangan pakai judul generik "Ujian Baru" jika konteks berisi Pendidikan Pancasila/Kelas/UAS/kenaikan kelas.
 Untuk edit_exam/create_exam_section, jika activeEntities berisi examId dan user tidak menyebut ID lain, pakai examId aktif itu.
@@ -46,16 +47,7 @@ Output shape: {"intent":"create_exam|edit_exam|create_exam_section|discussion|un
 	if len(resp.Choices) == 0 {
 		return agentIntentResponse{}, fmt.Errorf("empty intent response")
 	}
-	content := strings.TrimSpace(resp.Choices[0].Message.Content)
-	content = strings.TrimPrefix(content, "```json")
-	content = strings.TrimPrefix(content, "```")
-	content = strings.TrimSuffix(content, "```")
-	content = strings.TrimSpace(content)
-	if start := strings.Index(content, "{"); start >= 0 {
-		if end := strings.LastIndex(content, "}"); end > start {
-			content = content[start : end+1]
-		}
-	}
+	content := orchestrator.ExtractJSONObject(resp.Choices[0].Message.Content)
 	var out agentIntentResponse
 	if err := json.Unmarshal([]byte(content), &out); err != nil {
 		return agentIntentResponse{}, err
@@ -64,14 +56,6 @@ Output shape: {"intent":"create_exam|edit_exam|create_exam_section|discussion|un
 		out.Args = json.RawMessage(`{}`)
 	}
 	return out, nil
-}
-
-func activeEntitiesJSON(active map[string]string) string {
-	if active == nil {
-		return "{}"
-	}
-	b, _ := json.Marshal(active)
-	return string(b)
 }
 
 func (a *App) agentSubjectCatalog(ctx context.Context, tenantID string) string {
