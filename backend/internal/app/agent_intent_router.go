@@ -21,7 +21,7 @@ type agentIntentResponse struct {
 func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest) bool {
 	lower := strings.ToLower(req.Message)
 
-	if isAgentExamDeleteIntent(lower) {
+	if orchestrator.IsExamDeleteIntent(lower) {
 		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, "User ingin menghapus ujian melalui chat", "AI tidak memiliki izin untuk menghapus ujian. Penghapusan harus dilakukan langsung oleh user dari halaman Exams.")
 		if content == "" {
 			content = "Saya tidak bisa menghapus ujian lewat chat. Silakan hapus langsung dari halaman Exams."
@@ -37,7 +37,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
 		return true
 	}
-	if isBlueprintPage && (classifyShortReply(lower) == "affirm" || blueprint.IsDraftSaveRequest(lower)) {
+	if isBlueprintPage && (orchestrator.ClassifyShortReply(lower) == "affirm" || blueprint.IsDraftSaveRequest(lower)) {
 		return false
 	}
 	auth := AuthFromContext(r.Context())
@@ -51,7 +51,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		if isBlueprintPage && blueprint.IsExplicitProposalFallbackCommand(lower) {
 			return false
 		}
-		if !isAgentExamMutationCandidate(lower) {
+		if !orchestrator.IsExamMutationCandidate(lower) {
 			return false
 		}
 	} else if classification.Mode == "plan_request" {
@@ -182,46 +182,4 @@ func genericAgentCreateExamIntent(intent agentIntentResponse) bool {
 		return false
 	}
 	return strings.TrimSpace(args.Title) == "" || strings.EqualFold(strings.TrimSpace(args.Title), "Ujian Baru")
-}
-
-func isAgentExamMutationCandidate(lower string) bool {
-	mutationWords := []string{"buat", "create", "bikin", "buatkan", "membuat", "tambah", "tambahkan", "ubah", "edit", "update", "ganti", "set", "aktifkan", "nonaktifkan", "namanya", "judulnya", "judul"}
-	examWords := []string{"exam", "exams", "ujian", "tes", "kuis", "section", "bagian", "sesi", "kisi-kisi", "blueprint"}
-	hasMutation := false
-	for _, word := range mutationWords {
-		if strings.Contains(lower, word) {
-			hasMutation = true
-			break
-		}
-	}
-	if !hasMutation {
-		return false
-	}
-	for _, word := range examWords {
-		if strings.Contains(lower, word) {
-			return true
-		}
-	}
-	return false
-}
-
-func isAgentExamDeleteIntent(lower string) bool {
-	deleteWords := []string{"hapus", "delete", "remove", "buang"}
-	examWords := []string{"exam", "exams", "ujian", "tes", "kuis"}
-	hasDelete := false
-	for _, word := range deleteWords {
-		if strings.Contains(lower, word) {
-			hasDelete = true
-			break
-		}
-	}
-	if !hasDelete {
-		return false
-	}
-	for _, word := range examWords {
-		if strings.Contains(lower, word) {
-			return true
-		}
-	}
-	return false
 }
