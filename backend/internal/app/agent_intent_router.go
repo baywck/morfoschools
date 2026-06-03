@@ -121,7 +121,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		if err := json.Unmarshal(intent.Args, &args); err != nil {
 			return false
 		}
-		args.ExamID = orchestrator.NormalizeWorkflowEntityID(args.ExamID, orchestrator.ActiveExamID(req.Shadow.ActiveEntities))
+		args.ExamID = orchestrator.NormalizeWorkflowEntityID(args.ExamID, orchestrator.ActiveExamEntityID(req.Shadow.ActiveEntities))
 		if fields := a.validateAgentEditExamArgs(r.Context(), tenantID, userID, args); len(fields) > 0 {
 			writeValidationError(w, fields, r)
 			return true
@@ -133,7 +133,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		if err := json.Unmarshal(intent.Args, &args); err != nil {
 			return false
 		}
-		args.ExamID = orchestrator.NormalizeWorkflowEntityID(args.ExamID, orchestrator.ActiveExamID(req.Shadow.ActiveEntities))
+		args.ExamID = orchestrator.NormalizeWorkflowEntityID(args.ExamID, orchestrator.ActiveExamEntityID(req.Shadow.ActiveEntities))
 		if fields := a.validateAgentCreateExamSectionArgs(r.Context(), tenantID, userID, args); len(fields) > 0 {
 			writeValidationError(w, fields, r)
 			return true
