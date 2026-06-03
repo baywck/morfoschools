@@ -17,6 +17,10 @@ func BlueprintSlotEditRepairPrompt(prompt string) string {
 	return prompt + " Output sebelumnya tidak valid/terpotong. Perbaiki menjadi JSON valid saja, satu object slot lengkap, tanpa markdown."
 }
 
+func SlotEditResponseFormatOption() map[string]any {
+	return map[string]any{"response_format": map[string]string{"type": "json_object"}}
+}
+
 func EmptySlotEditResponseError() error {
 	return fmt.Errorf("empty slot edit response")
 }
