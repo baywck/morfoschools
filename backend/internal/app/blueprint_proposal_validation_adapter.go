@@ -7,7 +7,7 @@ import (
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 )
 
-func (a *App) validatePendingBlueprintProposal(ctx context.Context, tenantID, userID string, workflow orchestrator.Workflow, raw json.RawMessage) map[string]string {
+func (a *App) validatePendingBlueprintCreateSlotsProposal(ctx context.Context, tenantID, userID string, workflow orchestrator.Workflow, raw json.RawMessage) map[string]string {
 	if workflow != orchestrator.WorkflowCreateBlueprintSlots {
 		return nil
 	}
@@ -18,7 +18,7 @@ func (a *App) validatePendingBlueprintProposal(ctx context.Context, tenantID, us
 	return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(args))
 }
 
-func (a *App) agentProposalValidationMessage(ctx context.Context, tenantID, userID string, fields map[string]string) string {
+func (a *App) blueprintProposalValidationMessage(ctx context.Context, tenantID, userID string, fields map[string]string) string {
 	msg := a.askLLMForMessage(ctx, tenantID, userID, orchestrator.ProposalValidationPrompt(), orchestrator.ProposalValidationUserContext(fields))
 	if msg != "" {
 		return msg
