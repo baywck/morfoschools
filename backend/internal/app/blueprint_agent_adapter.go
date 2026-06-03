@@ -241,14 +241,7 @@ func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
 }
 
 func blueprintCurriculumFromApp(curr examCurriculumContextResponse) blueprint.CurriculumContext {
-	out := blueprint.CurriculumContext{Warnings: curr.Warnings}
-	if curr.Reference != nil {
-		out.Reference = &blueprint.CurriculumReference{GeneralCP: curr.Reference.GeneralCP}
-	}
-	for _, element := range curr.Elements {
-		out.Elements = append(out.Elements, blueprint.CurriculumElement{Name: element.Name, Content: element.Content})
-	}
-	return out
+	return orchestrator.BlueprintCurriculumFromInput(blueprintCurriculumInputFromApp(curr))
 }
 
 func slotPayloadSummary(slotID string, position int, payload slotPayload) blueprint.SlotSummary {

@@ -8,6 +8,28 @@ type BlueprintContextSlotSource = ContextSlotSummary
 
 type BlueprintAuditIssueInput = ContextBlueprintIssue
 
+type CurriculumContextInput struct {
+	GeneralCP string
+	Elements  []CurriculumElementInput
+	Warnings  []string
+}
+
+type CurriculumElementInput struct {
+	Name    string
+	Content string
+}
+
+func BlueprintCurriculumFromInput(in CurriculumContextInput) blueprint.CurriculumContext {
+	ctx := blueprint.CurriculumContext{Warnings: in.Warnings}
+	if in.GeneralCP != "" {
+		ctx.Reference = &blueprint.CurriculumReference{GeneralCP: in.GeneralCP}
+	}
+	for _, element := range in.Elements {
+		ctx.Elements = append(ctx.Elements, blueprint.CurriculumElement{Name: element.Name, Content: element.Content})
+	}
+	return ctx
+}
+
 func BlueprintSlotsFromContext(slots []ContextSlotSummary) []blueprint.SlotSummary {
 	out := make([]blueprint.SlotSummary, 0, len(slots))
 	for _, slot := range slots {
