@@ -11,7 +11,6 @@ import (
 	"morfoschools/backend/internal/platform/textutil"
 )
 
-type agentContextBlueprint = orchestrator.ContextBlueprint
 type agentContextBlueprintAudit = orchestrator.ContextBlueprintAudit
 type agentContextBlueprintIssue = orchestrator.ContextBlueprintIssue
 type agentContextSlotSummary = orchestrator.ContextSlotSummary
@@ -114,13 +113,13 @@ func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenan
 	}), true
 }
 
-func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID string) agentContextBlueprint {
+func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID string) orchestrator.ContextBlueprint {
 	defer func() {
 		if r := recover(); r != nil {
 			a.logger.Error("loadAgentBlueprintContext recovered", "panic", r)
 		}
 	}()
-	bp := agentContextBlueprint{ByElement: map[string]int{}, ByCognitiveLevel: map[string]int{}, ByQuestionType: map[string]int{}}
+	bp := orchestrator.ContextBlueprint{ByElement: map[string]int{}, ByCognitiveLevel: map[string]int{}, ByQuestionType: map[string]int{}}
 	if a.db == nil || examID == "" {
 		return bp
 	}
