@@ -55,7 +55,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
-	req.Message = strings.TrimSpace(req.Message)
+	req.Message = orchestrator.NormalizeMessage(req.Message)
 	if req.Message == "" {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Message is required", r)
 		return
@@ -118,7 +118,7 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 		messages = append(messages, llmMessage{Role: m.Role, Content: m.Content})
 	}
 	messages = append(messages, llmMessage{Role: "system", Content: "Current AgentContextPack JSON di atas adalah sumber kebenaran terbaru dan mengalahkan recentMessages. Jika recentMessages berisi klaim lama seperti existingSlotCount=0, tidak punya akses langsung, data tidak termuat, atau meminta user menyalin slot, abaikan sebagai stale/invalid. Untuk slot kisi-kisi aktif, gunakan current AgentContextPack.blueprint.slots. Jika AgentContextPack.blueprintAudit.source='db', audit wajib berdasarkan blueprintAudit.topIssues karena itu hasil validasi DB deterministik; jangan mengklaim field valid/terisi jika audit DB menyatakan kosong/invalid."})
-	if len(pack.Recent) == 0 || pack.Recent[len(pack.Recent)-1].Role != "user" || strings.TrimSpace(pack.Recent[len(pack.Recent)-1].Content) != strings.TrimSpace(userMessage) {
+	if len(pack.Recent) == 0 || pack.Recent[len(pack.Recent)-1].Role != "user" || !orchestrator.SameTrimmedMessage(pack.Recent[len(pack.Recent)-1].Content, userMessage) {
 		messages = append(messages, llmMessage{Role: "user", Content: userMessage})
 	}
 	provider, err := a.resolveAIProvider(ctx, &AuthContext{UserID: userID, Roles: roles, EffectiveTenantID: &tenantID}, tenantID)

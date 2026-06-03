@@ -16,6 +16,14 @@ func IsStaleBlueprintContextClaim(content string) bool {
 		strings.Contains(lower, "menyalin data slot")
 }
 
+func NormalizeMessage(message string) string {
+	return strings.TrimSpace(message)
+}
+
+func SameTrimmedMessage(a, b string) bool {
+	return strings.TrimSpace(a) == strings.TrimSpace(b)
+}
+
 func DefaultInt(p *int, fallback int) int {
 	if p == nil {
 		return fallback
