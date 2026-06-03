@@ -19,6 +19,10 @@ type FallbackCreateExamResult struct {
 	Title        string
 }
 
+func FallbackContext(message, recentContext string) string {
+	return strings.ToLower(strings.TrimSpace(message + "\n" + recentContext))
+}
+
 func BuildFallbackCreateExam(input FallbackCreateExamInput) (FallbackCreateExamResult, bool) {
 	combined := strings.TrimSpace(input.Message + "\n" + input.RecentContext)
 	lower := strings.ToLower(combined)

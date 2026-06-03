@@ -11,8 +11,9 @@ import (
 )
 
 func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID, message string) (agentIntentResponse, bool) {
-	subject := a.inferAgentSubjectName(ctx, tenantID, strings.ToLower(strings.TrimSpace(message+"\n"+a.agentRecentPlainContext(ctx, sessionID))))
-	fallback, ok := orchestrator.BuildFallbackCreateExam(orchestrator.FallbackCreateExamInput{Message: message, RecentContext: a.agentRecentPlainContext(ctx, sessionID), SubjectName: subject})
+	recent := a.agentRecentPlainContext(ctx, sessionID)
+	subject := a.inferAgentSubjectName(ctx, tenantID, orchestrator.FallbackContext(message, recent))
+	fallback, ok := orchestrator.BuildFallbackCreateExam(orchestrator.FallbackCreateExamInput{Message: message, RecentContext: recent, SubjectName: subject})
 	if !ok {
 		return agentIntentResponse{}, false
 	}
