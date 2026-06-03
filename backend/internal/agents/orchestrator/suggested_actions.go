@@ -58,6 +58,21 @@ func ExtractStructuredSuggestedActions(content string) (string, []SuggestedActio
 	return cleaned, out
 }
 
+type SuggestedActionSource struct {
+	ID      string
+	Label   string
+	Type    string
+	Message string
+}
+
+func SuggestedActionsFromSource(actions []SuggestedActionSource) []SuggestedAction {
+	out := make([]SuggestedAction, 0, len(actions))
+	for _, action := range actions {
+		out = append(out, SuggestedAction{ID: action.ID, Label: action.Label, Type: action.Type, Message: action.Message})
+	}
+	return out
+}
+
 func ExtractSuggestedActions(content string) []SuggestedAction {
 	seen := map[string]bool{}
 	out := []SuggestedAction{}
