@@ -34,7 +34,7 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 		}
 	}
 	pack.Memory = orchestrator.LoadSessionMemory(ctx, a.db, tenantID, sessionID, scopeKey)
-	pack.QualityRubric = agentBlueprintQualityRubric()
+	pack.QualityRubric = orchestrator.BlueprintQualityRubric()
 	pack.Recent = a.loadAgentRecentMessages(ctx, sessionID, 50, 8000)
 	if pack.ExamID != "" {
 		if ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, pack.ExamID); err == nil {
@@ -67,10 +67,6 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 		return "", strings.TrimSpace(scopeKey)
 	}
 	return examID, strings.TrimSpace(scopeKey)
-}
-
-func agentBlueprintQualityRubric() []string {
-	return orchestrator.BlueprintQualityRubric()
 }
 
 func (a *App) agentContextPackJSONForTurn(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage string) string {
