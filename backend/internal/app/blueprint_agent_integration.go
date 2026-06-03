@@ -47,7 +47,7 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 	}
 	outActions := orchestrator.SuggestedActionsFromSource(sources)
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
-	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, resp.Tokens)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, resp.Tokens)
 	_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
 	response := map[string]any{
 		"message":          map[string]string{"role": "assistant", "content": content},
