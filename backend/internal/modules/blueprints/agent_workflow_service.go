@@ -84,7 +84,7 @@ func (s AgentWorkflowService) ExecuteCreateBlueprintSlots(ctx context.Context, t
 func (s AgentWorkflowService) PrepareEditBlueprintSlotCommand(ctx context.Context, tenantID, userID string, args AgentEditBlueprintSlotArgs) (AgentEditBlueprintSlotCommand, error) {
 	parent, err := ResolveExamSlotParent(ctx, s.DB, args.SlotID)
 	if err != nil {
-		return AgentEditBlueprintSlotCommand{}, fmt.Errorf("slot not found")
+		return AgentEditBlueprintSlotCommand{}, SlotNotFoundError()
 	}
 	if s.CanWriteExam != nil && !s.CanWriteExam(ctx, tenantID, userID, parent.ExamID) {
 		return AgentEditBlueprintSlotCommand{}, fmt.Errorf("exam write access required")

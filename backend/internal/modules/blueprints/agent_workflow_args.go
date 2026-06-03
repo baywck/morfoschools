@@ -22,6 +22,10 @@ func EncodeAgentEditBlueprintSlotsArgs(args AgentEditBlueprintSlotsArgs) ([]byte
 	return json.Marshal(args)
 }
 
+func SlotNotFoundError() error {
+	return fmt.Errorf("slot not found")
+}
+
 func InvalidBlueprintSlotProposalError() error {
 	return fmt.Errorf("invalid blueprint slot proposal")
 }
