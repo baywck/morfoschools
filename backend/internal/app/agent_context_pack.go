@@ -98,7 +98,7 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 			}
 		}
 		pack.Blueprint = a.loadAgentBlueprintContext(ctx, tenantID, pack.ExamID)
-		if isBlueprintAuditRequest(userMessage...) {
+		if blueprint.IsAuditRequest(userMessage...) {
 			pack.BlueprintAudit = a.auditAgentBlueprintSlots(ctx, tenantID, pack.ExamID)
 		}
 		if len(userMessage) > 0 {

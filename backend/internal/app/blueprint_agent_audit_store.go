@@ -7,18 +7,6 @@ import (
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
-func isBlueprintAuditRequest(messages ...string) bool {
-	for _, message := range messages {
-		lower := strings.ToLower(message)
-		if strings.Contains(lower, "audit") || strings.Contains(lower, "cek") || strings.Contains(lower, "periksa") || strings.Contains(lower, "validasi") || strings.Contains(lower, "pastikan") {
-			if strings.Contains(lower, "kisi") || strings.Contains(lower, "blueprint") || strings.Contains(lower, "slot") || strings.Contains(lower, "parameter") {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func (a *App) auditAgentBlueprintSlots(ctx context.Context, tenantID, examID string) agentContextBlueprintAudit {
 	audit := agentContextBlueprintAudit{Source: "db", TopIssues: []agentContextBlueprintIssue{}}
 	if a.db == nil || strings.TrimSpace(examID) == "" {
