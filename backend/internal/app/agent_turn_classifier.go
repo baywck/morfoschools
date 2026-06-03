@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"strings"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 )
@@ -30,7 +29,7 @@ func (a *App) agentTurnClassifierPrompt(ctx context.Context, tenantID, sessionID
 		ActiveEntities:   req.Shadow.ActiveEntities,
 		AgentContextPack: orchestrator.MustJSON(a.buildAgentContextPack(ctx, tenantID, sessionID, req.Shadow.ActiveEntities, req.Message)),
 	}
-	if examID := strings.TrimSpace(req.Shadow.ActiveEntities["examId"]); examID != "" {
+	if examID := orchestrator.ActiveExamID(req.Shadow.ActiveEntities); examID != "" {
 		ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)
 		if err == nil {
 			input = orchestrator.ClassifierPromptInputWithExamCurriculum(input, examCurriculumInputFromApp(ctxResp))
