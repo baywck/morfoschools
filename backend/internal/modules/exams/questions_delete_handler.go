@@ -2,6 +2,7 @@ package exams
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 )
 
@@ -23,10 +24,7 @@ func (h *Handler) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := h.deps.DB.ExecContext(r.Context(),
-		`DELETE FROM exam_questions WHERE id = $1 AND tenant_id = $2`,
-		qid, tenantID,
-	)
+	res, err := DeleteQuestion(r.Context(), h.deps.DB, tenantID, qid)
 	if err != nil {
 		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not delete question", r)
 		return
@@ -41,6 +39,10 @@ func (h *Handler) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) {
 
 // ValidateOptionsAfterMutation simulates the option set after a CRUD mutation
 // and runs domain question payload validation to catch invariant breaks.
+func DeleteQuestion(ctx context.Context, db Execer, tenantID, questionID string) (sql.Result, error) {
+	return db.ExecContext(ctx, `DELETE FROM exam_questions WHERE id = $1 AND tenant_id = $2`, questionID, tenantID)
+}
+
 func (h *Handler) ValidateOptionsAfterMutation(ctx context.Context, tenantID, questionID string, simulated []QuestionOption) (map[string]string, error) {
 	var qType, content, scoringMode string
 	err := h.deps.DB.QueryRowContext(ctx,

@@ -23,14 +23,9 @@ func (a *App) handleDeleteQuestion(w http.ResponseWriter, r *http.Request) {
 func (a *App) validateOptionsAfterMutation(
 	ctx context.Context, tenantID, questionID string, simulated []questionOption,
 ) (map[string]string, error) {
-	var qType, content, scoringMode string
-	err := a.db.QueryRowContext(ctx,
-		`SELECT question_type, content, scoring_mode FROM exam_questions
-		  WHERE id = $1 AND tenant_id = $2`,
-		questionID, tenantID,
-	).Scan(&qType, &content, &scoringMode)
-	if err != nil {
-		return nil, err
+	converted := make([]examsmodule.QuestionOption, 0, len(simulated))
+	for _, option := range simulated {
+		converted = append(converted, examsmodule.QuestionOption{Content: option.Content, IsCorrect: option.IsCorrect, SortOrder: option.SortOrder, PointsWeight: option.PointsWeight})
 	}
-	return validateQuestionPayload(qType, content, scoringMode, simulated), nil
+	return examsmodule.NewHandler(a.examModuleDeps()).ValidateOptionsAfterMutation(ctx, tenantID, questionID, converted)
 }
