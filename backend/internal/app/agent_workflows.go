@@ -17,7 +17,7 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		return a.executeAgentCreateExamSection(ctx, tenantID, userID, args)
 	case orchestrator.WorkflowCreateBlueprintSlots:
 		var createArgs agentCreateBlueprintSlotsArgs
-		if err := json.Unmarshal(args, &createArgs); err != nil {
+		if err := orchestrator.DecodeJSONBytes(args, &createArgs); err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
 		blueprintID, created, err := a.blueprintAgentWorkflowService().ExecuteCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(createArgs))
@@ -27,7 +27,7 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		return orchestrator.NewCreateBlueprintSlotsResult(createArgs.ExamID, blueprintID, created), nil
 	case orchestrator.WorkflowEditBlueprintSlot:
 		var editArgs agentEditBlueprintSlotArgs
-		if err := json.Unmarshal(args, &editArgs); err != nil {
+		if err := orchestrator.DecodeJSONBytes(args, &editArgs); err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
 		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlot(ctx, tenantID, userID, toBlueprintModuleEditSlotArgs(editArgs))
@@ -37,7 +37,7 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		return orchestrator.NewEditBlueprintSlotResult(result.SlotID, result.ExamID, result.Status), nil
 	case orchestrator.WorkflowEditBlueprintSlots:
 		var editArgs agentEditBlueprintSlotsArgs
-		if err := json.Unmarshal(args, &editArgs); err != nil {
+		if err := orchestrator.DecodeJSONBytes(args, &editArgs); err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
 		items := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(editArgs.Items))

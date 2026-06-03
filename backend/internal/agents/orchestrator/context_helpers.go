@@ -105,6 +105,10 @@ func ExamIDFromScopeKey(scopeKey string) (string, bool) {
 	return examID, examID != ""
 }
 
+func DecodeJSONBytes(data []byte, out any) error {
+	return json.Unmarshal(data, out)
+}
+
 func MustJSONBytes(v any) []byte {
 	b, err := json.Marshal(v)
 	if err != nil {
