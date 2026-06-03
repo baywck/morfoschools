@@ -36,7 +36,7 @@ func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID
 }
 
 func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
-	mem := s.app.loadAgentSessionMemory(ctx, "", sessionID, "exam:"+examID)
+	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", sessionID, "exam:"+examID)
 	if mem.BlueprintDraftLedger.Version == 0 {
 		mem.BlueprintDraftLedger.Version = 1
 	}
@@ -88,9 +88,9 @@ func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry bl
 	if entry.ExamID != "" {
 		scopeKey = "exam:" + entry.ExamID
 	}
-	mem := s.app.loadAgentSessionMemory(ctx, "", entry.SessionID, scopeKey)
+	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey)
 	mem.BlueprintDraftLedger = blueprint.AppendDraftEntry(mem.BlueprintDraftLedger, entry, 12)
-	s.app.saveAgentSessionMemory(ctx, "", entry.SessionID, scopeKey, mem)
+	orchestrator.SaveSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey, mem)
 	return nil
 }
 

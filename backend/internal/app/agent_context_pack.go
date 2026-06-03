@@ -33,7 +33,7 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 			}
 		}
 	}
-	pack.Memory = a.loadAgentSessionMemory(ctx, tenantID, sessionID, scopeKey)
+	pack.Memory = orchestrator.LoadSessionMemory(ctx, a.db, tenantID, sessionID, scopeKey)
 	pack.QualityRubric = agentBlueprintQualityRubric()
 	pack.Recent = a.loadAgentRecentMessages(ctx, sessionID, 50, 8000)
 	if pack.ExamID != "" {

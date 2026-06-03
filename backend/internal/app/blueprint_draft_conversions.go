@@ -24,6 +24,6 @@ func appDraftsFromBlueprintSlots(slots []blueprint.SlotDraft) []questionsdomain.
 	return out
 }
 
-func agentDraftMemoFromBlueprintEntry(entry blueprint.DraftEntry) agentBlueprintDraftMemo {
+func agentDraftMemoFromBlueprintEntry(entry blueprint.DraftEntry) orchestrator.BlueprintDraftMemo {
 	return orchestrator.BlueprintDraftMemoFromEntry(entry, appDraftsFromBlueprintSlots(entry.Slots))
 }
