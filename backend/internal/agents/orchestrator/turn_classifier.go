@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 )
 
@@ -22,6 +23,10 @@ type ClassifierPromptInput struct {
 	ExamGradeLevel       string
 	ExamPhase            string
 	ExamCurriculumStatus string
+}
+
+func EmptyClassifierResponseError() error {
+	return fmt.Errorf("empty classifier response")
 }
 
 func NormalizeTurnClassification(out TurnClassification) TurnClassification {

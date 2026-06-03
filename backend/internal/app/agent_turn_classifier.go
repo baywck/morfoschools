@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
@@ -21,7 +20,7 @@ func (a *App) classifyAgentTurn(ctx context.Context, tenantID, userID string, ro
 		return orchestrator.TurnClassification{}, err
 	}
 	if len(resp.Choices) == 0 {
-		return orchestrator.TurnClassification{}, fmt.Errorf("empty classifier response")
+		return orchestrator.TurnClassification{}, orchestrator.EmptyClassifierResponseError()
 	}
 	content := orchestrator.ExtractJSONObject(resp.Choices[0].Message.Content)
 	var out orchestrator.TurnClassification
