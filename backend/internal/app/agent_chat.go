@@ -443,30 +443,10 @@ func (a *App) handleGetAISessionMessages(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	rows, err := a.db.QueryContext(r.Context(),
-		`SELECT role, content, created_at FROM ai_messages WHERE session_id = $1 AND role IN ('user', 'assistant') ORDER BY created_at ASC`,
-		sessionID,
-	)
+	messages, err := agentruntime.LoadSessionMessages(r.Context(), a.db, sessionID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load messages", r)
 		return
-	}
-	defer rows.Close()
-
-	type MessageRow struct {
-		Role      string `json:"role"`
-		Content   string `json:"content"`
-		CreatedAt string `json:"createdAt"`
-	}
-	var messages []MessageRow
-	for rows.Next() {
-		var m MessageRow
-		if err := rows.Scan(&m.Role, &m.Content, &m.CreatedAt); err == nil {
-			messages = append(messages, m)
-		}
-	}
-	if messages == nil {
-		messages = []MessageRow{}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"data": messages, "sessionId": sessionID})

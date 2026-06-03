@@ -54,3 +54,19 @@ func LoadRecentMessageContents(ctx context.Context, db RowQueryer, sessionID str
 	}
 	return contents, nil
 }
+
+func LoadSessionMessages(ctx context.Context, db RowQueryer, sessionID string) ([]MessageRow, error) {
+	rows, err := db.QueryContext(ctx, `SELECT role, content, created_at FROM ai_messages WHERE session_id = $1 AND role IN ('user', 'assistant') ORDER BY created_at ASC`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	messages := []MessageRow{}
+	for rows.Next() {
+		var m MessageRow
+		if err := rows.Scan(&m.Role, &m.Content, &m.CreatedAt); err == nil {
+			messages = append(messages, m)
+		}
+	}
+	return messages, nil
+}
