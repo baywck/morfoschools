@@ -13,8 +13,8 @@ func NormalizeSubjectCatalogNames(rows []string) []string {
 	return out
 }
 
-func FallbackIntentResponse(input IntentResponse) IntentResponse {
-	return input
+func FallbackIntentResponse(intent, workflow string, args []byte) IntentResponse {
+	return IntentResponseFromRaw(intent, workflow, args)
 }
 
 func IntentResponseFromRaw(intent, workflow string, args []byte) IntentResponse {
