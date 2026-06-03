@@ -48,6 +48,50 @@ func SaveSessionMemory(ctx context.Context, db agentruntime.Execer, tenantID, se
 	_ = agentruntime.SaveSessionMemoryJSON(ctx, db, tenantID, sessionID, scopeKey, raw)
 }
 
+func BlueprintDraftMemoFromEntry(entry blueprint.DraftEntry, slots []questionsdomain.BlueprintSlotDraft) BlueprintDraftMemo {
+	createdAt := ""
+	if !entry.CreatedAt.IsZero() {
+		createdAt = entry.CreatedAt.UTC().Format(time.RFC3339)
+	}
+	return BlueprintDraftMemo{
+		DraftID:   entry.ID,
+		Range:     DraftEntryRange(entry),
+		Status:    string(entry.Status),
+		Source:    string(entry.Source),
+		Slots:     slots,
+		CreatedAt: createdAt,
+	}
+}
+
+func DraftEntryRange(entry blueprint.DraftEntry) string {
+	if len(entry.Slots) == 0 {
+		return ""
+	}
+	return IntString(entry.Slots[0].Position) + "-" + IntString(entry.Slots[len(entry.Slots)-1].Position)
+}
+
+func IntString(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	buf := [20]byte{}
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
+}
+
 func LatestBlueprintDraft(mem SessionMemory, convert func(blueprint.DraftEntry) BlueprintDraftMemo) (BlueprintDraftMemo, bool) {
 	if entry, ok := blueprint.LatestActiveDraft(mem.BlueprintDraftLedger); ok {
 		return convert(entry), true
