@@ -14,6 +14,10 @@ const (
 	WorkflowEditBlueprintSlots   Workflow = "edit_blueprint_slots"
 )
 
+func NormalizeCreateExamType(examType string) string {
+	return DefaultCreateExamType(examType)
+}
+
 func WorkflowFromIntent(intent, workflow string) Workflow {
 	out := Workflow(workflow)
 	if out == "" && intent == string(WorkflowCreateExam) {

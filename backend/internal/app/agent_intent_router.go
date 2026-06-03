@@ -109,7 +109,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		if err := json.Unmarshal(intent.Args, &args); err != nil {
 			return false
 		}
-		args.ExamType = orchestrator.DefaultCreateExamType(args.ExamType)
+		args.ExamType = orchestrator.NormalizeCreateExamType(args.ExamType)
 		if fields := a.validateAgentCreateExamArgs(r.Context(), tenantID, args); len(fields) > 0 {
 			writeValidationError(w, fields, r)
 			return true
