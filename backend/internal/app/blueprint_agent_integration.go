@@ -1,6 +1,7 @@
 package app
 
 import (
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
 	"strings"
 
@@ -41,9 +42,9 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 		return true
 	}
 	content, actions := blueprint.ExtractStructuredSuggestedActions(resp.Message.Content, blueprint.DefaultPolicy)
-	outActions := make([]agentSuggestedAction, 0, len(actions))
+	outActions := make([]orchestrator.SuggestedAction, 0, len(actions))
 	for _, action := range actions {
-		outActions = append(outActions, agentSuggestedAction{ID: action.ID, Label: action.Label, Type: action.Type, Message: action.Message})
+		outActions = append(outActions, orchestrator.SuggestedAction{ID: action.ID, Label: action.Label, Type: action.Type, Message: action.Message})
 	}
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, resp.Tokens)

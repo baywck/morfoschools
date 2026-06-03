@@ -112,7 +112,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID string, roles []string, active map[string]string, userMessage string) (string, []agentSuggestedAction, int, error) {
+func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID string, roles []string, active map[string]string, userMessage string) (string, []orchestrator.SuggestedAction, int, error) {
 	pack := a.buildAgentContextPack(ctx, tenantID, sessionID, active, userMessage)
 	messages := []llmMessage{
 		{Role: "system", Content: a.discussionSystemPrompt(ctx, tenantID, active)},
