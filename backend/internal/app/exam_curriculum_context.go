@@ -9,10 +9,6 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
-func examCurriculumInputFromApp(curr curriculummodule.ExamCurriculumContext) orchestrator.ExamCurriculumContextInput {
-	return orchestrator.ExamCurriculumInputFromModule(curr)
-}
-
 func (a *App) registerExamCurriculumContextRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/exams/{id}/curriculum-context", a.handleGetExamCurriculumContext)
 }
