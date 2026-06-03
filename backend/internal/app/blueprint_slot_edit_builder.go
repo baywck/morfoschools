@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
