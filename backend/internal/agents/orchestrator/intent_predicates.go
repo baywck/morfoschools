@@ -2,6 +2,14 @@ package orchestrator
 
 import "strings"
 
+func ContainsDeleteWord(lower string) bool {
+	return strings.Contains(lower, "hapus")
+}
+
+func ContainsCreateWord(lower string) bool {
+	return strings.Contains(lower, "buat")
+}
+
 func IsGenericCreateExamIntent(intent, workflow, title string) bool {
 	if intent != string(WorkflowCreateExam) && workflow != string(WorkflowCreateExam) {
 		return false
