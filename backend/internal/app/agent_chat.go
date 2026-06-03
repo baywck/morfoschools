@@ -42,16 +42,7 @@ type agentSuggestedAction struct {
 
 // deriveScopeKey returns a stable scope identifier for the active page.
 func deriveScopeKey(active map[string]string) string {
-	if len(active) == 0 {
-		return "global"
-	}
-	if examID := strings.TrimSpace(active["examId"]); examID != "" {
-		return "exam:" + examID
-	}
-	if templateID := strings.TrimSpace(active["templateId"]); templateID != "" {
-		return "blueprint:" + templateID
-	}
-	return "global"
+	return orchestrator.DeriveScopeKey(active)
 }
 
 func (a *App) resolveOrCreateSession(ctx context.Context, suppliedID, tenantID, userID, scopeKey string) (string, error) {
