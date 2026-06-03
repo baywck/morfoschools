@@ -23,7 +23,7 @@ func (a *App) askLLMForMessage(ctx context.Context, tenantID, userID, prompt, us
 	if err != nil || len(resp.Choices) == 0 {
 		return ""
 	}
-	out := strings.TrimSpace(resp.Choices[0].Message.Content)
+	out := orchestrator.TrimmedLLMContent(resp.Choices[0].Message.Content)
 	if out == "" {
 		return ""
 	}

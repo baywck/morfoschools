@@ -129,10 +129,10 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 	if err != nil {
 		return "", nil, 0, err
 	}
-	if len(resp.Choices) == 0 || strings.TrimSpace(resp.Choices[0].Message.Content) == "" {
+	if len(resp.Choices) == 0 || !orchestrator.HasLLMContent(resp.Choices[0].Message.Content) {
 		return "", nil, resp.Usage.TotalTokens, orchestrator.EmptyLLMResponseError()
 	}
-	out := strings.TrimSpace(resp.Choices[0].Message.Content)
+	out := orchestrator.TrimmedLLMContent(resp.Choices[0].Message.Content)
 	content, actions := orchestrator.ExtractStructuredSuggestedActions(out)
 	if len(actions) == 0 {
 		actions = orchestrator.ExtractSuggestedActions(content)

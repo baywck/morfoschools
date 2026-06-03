@@ -16,6 +16,14 @@ func IsStaleBlueprintContextClaim(content string) bool {
 		strings.Contains(lower, "menyalin data slot")
 }
 
+func TrimmedLLMContent(content string) string {
+	return strings.TrimSpace(content)
+}
+
+func HasLLMContent(content string) bool {
+	return strings.TrimSpace(content) != ""
+}
+
 func NormalizeMessage(message string) string {
 	return strings.TrimSpace(message)
 }
