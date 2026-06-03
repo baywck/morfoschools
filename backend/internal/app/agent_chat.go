@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"net/http"
-	"strings"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
