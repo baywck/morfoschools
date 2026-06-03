@@ -181,5 +181,5 @@ func genericAgentCreateExamIntent(intent agentIntentResponse) bool {
 	if err := json.Unmarshal(intent.Args, &args); err != nil {
 		return false
 	}
-	return strings.TrimSpace(args.Title) == "" || strings.EqualFold(strings.TrimSpace(args.Title), "Ujian Baru")
+	return orchestrator.IsGenericCreateExamIntent(intent.Intent, intent.Workflow, args.Title)
 }

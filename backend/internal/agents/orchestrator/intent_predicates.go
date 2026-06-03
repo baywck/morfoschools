@@ -2,6 +2,14 @@ package orchestrator
 
 import "strings"
 
+func IsGenericCreateExamIntent(intent, workflow, title string) bool {
+	if intent != string(WorkflowCreateExam) && workflow != string(WorkflowCreateExam) {
+		return false
+	}
+	title = strings.TrimSpace(title)
+	return title == "" || strings.EqualFold(title, "Ujian Baru")
+}
+
 func IsExamMutationCandidate(lower string) bool {
 	mutationWords := []string{"buat", "create", "bikin", "buatkan", "membuat", "tambah", "tambahkan", "ubah", "edit", "update", "ganti", "set", "aktifkan", "nonaktifkan", "namanya", "judulnya", "judul"}
 	examWords := []string{"exam", "exams", "ujian", "tes", "kuis", "section", "bagian", "sesi", "kisi-kisi", "blueprint"}
