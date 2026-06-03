@@ -14,6 +14,14 @@ type AgentFallbackIntentInput struct {
 	Message   string
 }
 
+type AgentFallbackIntentArgs struct {
+	ExamType     string
+	UsesKisiKisi bool
+	GradeLevel   string
+	SubjectName  string
+	Title        string
+}
+
 type AgentFallbackIntentResult struct {
 	Intent       string
 	Workflow     string
@@ -22,6 +30,7 @@ type AgentFallbackIntentResult struct {
 	GradeLevel   string
 	SubjectName  string
 	Title        string
+	Args         AgentFallbackIntentArgs
 }
 
 func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentruntime.RowQueryer, subjects subjectsmodule.Queryer, input AgentFallbackIntentInput) (AgentFallbackIntentResult, bool) {
@@ -37,6 +46,7 @@ func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentrunti
 	if !ok {
 		return AgentFallbackIntentResult{}, false
 	}
+	args := AgentFallbackIntentArgs{ExamType: fallback.ExamType, UsesKisiKisi: fallback.UsesKisiKisi, GradeLevel: fallback.GradeLevel, SubjectName: fallback.SubjectName, Title: fallback.Title}
 	return AgentFallbackIntentResult{
 		Intent:       fallback.Intent,
 		Workflow:     fallback.Workflow,
@@ -45,5 +55,6 @@ func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentrunti
 		GradeLevel:   fallback.GradeLevel,
 		SubjectName:  fallback.SubjectName,
 		Title:        fallback.Title,
+		Args:         args,
 	}, true
 }

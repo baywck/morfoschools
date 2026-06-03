@@ -12,9 +12,9 @@ func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID,
 	if !ok {
 		return agentIntentResponse{}, false
 	}
-	args := agentCreateExamArgs{ExamType: fallback.ExamType, UsesKisiKisi: fallback.UsesKisiKisi, SubjectName: fallback.SubjectName, Title: fallback.Title}
-	if fallback.GradeLevel != "" {
-		grade := fallback.GradeLevel
+	args := agentCreateExamArgs{ExamType: fallback.Args.ExamType, UsesKisiKisi: fallback.Args.UsesKisiKisi, SubjectName: fallback.Args.SubjectName, Title: fallback.Args.Title}
+	if fallback.Args.GradeLevel != "" {
+		grade := fallback.Args.GradeLevel
 		args.GradeLevel = &grade
 	}
 	raw := orchestrator.MustJSONBytes(args)
