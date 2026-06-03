@@ -21,8 +21,7 @@ func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID,
 		args.GradeLevel = &grade
 	}
 	raw := orchestrator.MustJSONBytes(args)
-	intentName, workflowName := orchestrator.CreateExamWorkflowNames()
-	return agentIntentResponse{Intent: intentName, Workflow: workflowName, Args: raw}, true
+	return agentIntentResponse{Intent: fallback.Intent, Workflow: fallback.Workflow, Args: raw}, true
 }
 
 func (a *App) agentRecentPlainContext(ctx context.Context, sessionID string) string {

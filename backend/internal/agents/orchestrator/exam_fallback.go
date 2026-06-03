@@ -12,6 +12,8 @@ type FallbackCreateExamInput struct {
 }
 
 type FallbackCreateExamResult struct {
+	Intent       string
+	Workflow     string
 	ExamType     string
 	UsesKisiKisi bool
 	GradeLevel   string
@@ -32,7 +34,8 @@ func BuildFallbackCreateExam(input FallbackCreateExamInput) (FallbackCreateExamR
 	if !(strings.Contains(lower, "ujian") || strings.Contains(lower, "exam") || strings.Contains(lower, "tes") || strings.Contains(lower, "kuis")) {
 		return FallbackCreateExamResult{}, false
 	}
-	out := FallbackCreateExamResult{ExamType: "quiz", SubjectName: strings.TrimSpace(input.SubjectName)}
+	intentName, workflowName := CreateExamWorkflowNames()
+	out := FallbackCreateExamResult{Intent: intentName, Workflow: workflowName, ExamType: "quiz", SubjectName: strings.TrimSpace(input.SubjectName)}
 	if strings.Contains(lower, "uas") || strings.Contains(lower, "akhir semester") || strings.Contains(lower, "akhir sekolah") || strings.Contains(lower, "kenaikan kelas") || strings.Contains(lower, "pat") || strings.Contains(lower, "sat") || strings.Contains(lower, "sumatif akhir") {
 		out.ExamType = "final"
 	}
