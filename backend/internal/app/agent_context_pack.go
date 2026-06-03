@@ -76,7 +76,7 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 
 func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []orchestrator.ContextSlotSummary {
 	positions := blueprint.ExtractSlotPositions(message)
-	if len(positions) == 0 || a.db == nil || examID == "" {
+	if len(positions) == 0 || !orchestrator.HasExamContextStore(examID, a.db != nil) {
 		return nil
 	}
 	out := make([]orchestrator.ContextSlotSummary, 0, len(positions))
@@ -114,7 +114,7 @@ func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID st
 		}
 	}()
 	bp := orchestrator.ContextBlueprint{ByElement: map[string]int{}, ByCognitiveLevel: map[string]int{}, ByQuestionType: map[string]int{}}
-	if a.db == nil || examID == "" {
+	if !orchestrator.HasExamContextStore(examID, a.db != nil) {
 		return bp
 	}
 	loaded, err := blueprintsmodule.LoadAgentBlueprintContext(ctx, a.db, tenantID, examID)

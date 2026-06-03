@@ -36,6 +36,10 @@ func ScopeKeyOrGlobal(scopeKey string) string {
 	return trimmed
 }
 
+func HasExamContextStore(examID string, hasDB bool) bool {
+	return hasDB && strings.TrimSpace(examID) != ""
+}
+
 func HasSessionStore(sessionID string, hasDB bool) bool {
 	return hasDB && strings.TrimSpace(sessionID) != ""
 }
