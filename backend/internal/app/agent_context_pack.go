@@ -11,14 +11,13 @@ import (
 	"morfoschools/backend/internal/platform/textutil"
 )
 
-type agentContextPack = orchestrator.ContextPack
 type agentContextBlueprint = orchestrator.ContextBlueprint
 type agentContextBlueprintAudit = orchestrator.ContextBlueprintAudit
 type agentContextBlueprintIssue = orchestrator.ContextBlueprintIssue
 type agentContextSlotSummary = orchestrator.ContextSlotSummary
 
-func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) agentContextPack {
-	pack := agentContextPack{SessionID: sessionID}
+func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) orchestrator.ContextPack {
+	pack := orchestrator.ContextPack{SessionID: sessionID}
 	if active != nil {
 		pack.ExamID = strings.TrimSpace(active["examId"])
 	}

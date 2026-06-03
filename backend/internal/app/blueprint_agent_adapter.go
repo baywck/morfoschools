@@ -225,7 +225,7 @@ func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
 	return slotPayload{CapaianPembelajaran: textutil.StringPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: textutil.StringPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: textutil.StringPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: textutil.StringPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: textutil.StringPtrIfNotEmpty(slot.CognitiveLevel), IndikatorSoal: textutil.StringPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: textutil.StringPtrIfNotEmpty(slot.QuestionType), Points: &points}
 }
 
-func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
+func blueprintContextFromPack(pack orchestrator.ContextPack) blueprint.Context {
 	ctx := blueprint.Context{
 		Exam: blueprint.ExamContext{ID: pack.ExamID, SubjectName: pack.Exam.SubjectName, GradeLevel: pack.Exam.GradeLevel, Phase: pack.Exam.Phase, CPStatus: pack.Exam.CPStatus, CPSource: pack.Exam.CPSource},
 		Curriculum: blueprint.CurriculumContext{
