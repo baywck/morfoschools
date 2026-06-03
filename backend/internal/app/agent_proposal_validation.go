@@ -12,8 +12,8 @@ func (a *App) validatePendingBlueprintProposal(ctx context.Context, tenantID, us
 		return nil
 	}
 	var args agentCreateBlueprintSlotsArgs
-	if err := json.Unmarshal(raw, &args); err != nil {
-		return map[string]string{"proposal": "Proposal tidak bisa dibaca"}
+	if err := orchestrator.DecodeJSONBytes(raw, &args); err != nil {
+		return orchestrator.UnreadableProposalFields()
 	}
 	return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(args))
 }

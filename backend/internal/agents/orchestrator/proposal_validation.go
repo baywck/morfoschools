@@ -27,6 +27,10 @@ func UnwiredBlueprintProposalWorkflowError(workflow any) error {
 	return fmt.Errorf("blueprint proposal workflow %q is not wired yet", workflow)
 }
 
+func UnreadableProposalFields() map[string]string {
+	return map[string]string{"proposal": "Proposal tidak bisa dibaca"}
+}
+
 func ProposalExecutionErrorJSON(err error) []byte {
 	return MustJSONBytes(map[string]any{"error": err.Error()})
 }
