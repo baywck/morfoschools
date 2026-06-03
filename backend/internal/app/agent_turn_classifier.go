@@ -9,26 +9,24 @@ import (
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 )
 
-type agentTurnClassification = orchestrator.TurnClassification
-
-func (a *App) classifyAgentTurn(ctx context.Context, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) (agentTurnClassification, error) {
+func (a *App) classifyAgentTurn(ctx context.Context, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) (orchestrator.TurnClassification, error) {
 	prompt := a.agentTurnClassifierPrompt(ctx, tenantID, sessionID, req)
 	provider, err := a.resolveAIProvider(ctx, &AuthContext{UserID: userID, Roles: roles, EffectiveTenantID: &tenantID}, tenantID)
 	if err != nil {
-		return agentTurnClassification{}, err
+		return orchestrator.TurnClassification{}, err
 	}
 	extra := map[string]any{"response_format": map[string]string{"type": "json_object"}}
 	resp, err := a.callLLMWithProviderOptions(ctx, provider, []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}, 0.1, 900, extra)
 	if err != nil {
-		return agentTurnClassification{}, err
+		return orchestrator.TurnClassification{}, err
 	}
 	if len(resp.Choices) == 0 {
-		return agentTurnClassification{}, fmt.Errorf("empty classifier response")
+		return orchestrator.TurnClassification{}, fmt.Errorf("empty classifier response")
 	}
 	content := orchestrator.ExtractJSONObject(resp.Choices[0].Message.Content)
-	var out agentTurnClassification
+	var out orchestrator.TurnClassification
 	if err := json.Unmarshal([]byte(content), &out); err != nil {
-		return agentTurnClassification{}, err
+		return orchestrator.TurnClassification{}, err
 	}
 	return orchestrator.NormalizeTurnClassification(out), nil
 }
