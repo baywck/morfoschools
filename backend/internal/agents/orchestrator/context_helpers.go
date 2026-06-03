@@ -5,6 +5,13 @@ import (
 	"strings"
 )
 
+func DefaultInt(p *int, fallback int) int {
+	if p == nil {
+		return fallback
+	}
+	return *p
+}
+
 func StringPtrValue(p *string) string {
 	if p == nil {
 		return ""

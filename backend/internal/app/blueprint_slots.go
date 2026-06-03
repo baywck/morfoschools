@@ -165,10 +165,7 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 }
 
 func defaultInt(p *int, d int) int {
-	if p == nil {
-		return d
-	}
-	return *p
+	return orchestrator.DefaultInt(p, d)
 }
 
 // handleBulkAddTemplateSlots accepts an array of slot payloads and
