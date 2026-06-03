@@ -181,6 +181,10 @@ func ProposalCreatedChatResponse(content, sessionID, proposalID string, workflow
 	}
 }
 
+func BlueprintAgentChatResponse(content, sessionID string, tokens int, suggestedActions []SuggestedAction) map[string]any {
+	return DiscussionChatResponse(content, sessionID, tokens, suggestedActions)
+}
+
 func DiscussionChatResponse(content, sessionID string, tokens int, suggestedActions []SuggestedAction) map[string]any {
 	return map[string]any{"message": map[string]string{"role": ChatMessageRoleAssistant(), "content": content}, "sessionId": sessionID, "tokens": tokens, "suggestedActions": suggestedActions}
 }

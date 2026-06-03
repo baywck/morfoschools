@@ -49,12 +49,7 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, resp.Tokens)
 	_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
-	response := map[string]any{
-		"message":          map[string]string{"role": "assistant", "content": content},
-		"sessionId":        sessionID,
-		"tokens":           resp.Tokens,
-		"suggestedActions": outActions,
-	}
+	response := orchestrator.BlueprintAgentChatResponse(content, sessionID, resp.Tokens, outActions)
 	if resp.Proposal != nil && resp.Proposal.ProposalID != "" {
 		response["proposalId"] = resp.Proposal.ProposalID
 		response["proposal"] = resp.Proposal
