@@ -25,8 +25,12 @@ func IsCPRepairInstruction(instruction string) bool {
 	return strings.Contains(lower, "cp") || strings.Contains(lower, "capaian pembelajaran")
 }
 
+func HasTextPtr(value *string) bool {
+	return strings.TrimSpace(StringPtrValue(value)) != ""
+}
+
 func ShouldDeterministicCPRepair(instruction string, beforeCP, beforeElement *string) bool {
-	return IsCPRepairInstruction(instruction) && strings.TrimSpace(StringPtrValue(beforeCP)) == "" && strings.TrimSpace(StringPtrValue(beforeElement)) != ""
+	return IsCPRepairInstruction(instruction) && !HasTextPtr(beforeCP) && HasTextPtr(beforeElement)
 }
 
 func ExtractSlotEditJSONContent(content string) string {

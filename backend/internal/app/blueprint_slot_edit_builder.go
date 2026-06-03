@@ -19,7 +19,7 @@ func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantI
 		return slotPayload{}, false
 	}
 	cp := blueprint.CPForElement(orchestrator.BlueprintCurriculumFromExamCurriculum(examCurriculumInputFromApp(ctxResp)), *before.ElemenCP)
-	if strings.TrimSpace(cp) == "" {
+	if !orchestrator.HasTextPtr(&cp) {
 		return slotPayload{}, false
 	}
 	after := before
@@ -28,7 +28,7 @@ func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantI
 }
 
 func (a *App) repairBlueprintSlotEditPayload(ctx context.Context, tenantID, examID string, payload slotPayload) slotPayload {
-	if payload.ElemenCP == nil || strings.TrimSpace(*payload.ElemenCP) == "" {
+	if !orchestrator.HasTextPtr(payload.ElemenCP) {
 		return payload
 	}
 	ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)
