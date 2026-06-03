@@ -120,12 +120,13 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 		}
 	}
 	service := s.app.blueprintAgentWorkflowService()
-	args = fromBlueprintModuleCreateSlotsArgs(service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args)))
-	if fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, toBlueprintModuleCreateSlotsArgs(args)); len(fields) > 0 {
+	moduleArgs := service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args))
+	args = fromBlueprintModuleCreateSlotsArgs(moduleArgs)
+	if fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, moduleArgs); len(fields) > 0 {
 		return blueprint.ProposalRef{}, orchestrator.InvalidBlueprintProposalError(orchestrator.MustJSON(fields))
 	}
-	raw, _ := json.Marshal(args)
-	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
+	raw, _ := blueprintsmodule.EncodeAgentCreateBlueprintSlotsArgs(moduleArgs)
+	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, moduleArgs)
 	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(orchestrator.WorkflowCreateBlueprintSlots), Args: raw, Preview: preview})
 	if err != nil {
 		return blueprint.ProposalRef{}, err

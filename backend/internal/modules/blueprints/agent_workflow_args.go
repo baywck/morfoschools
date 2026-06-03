@@ -6,6 +6,10 @@ type AgentEditBlueprintSlotsArgs struct {
 	Items []AgentEditBlueprintSlotArgs `json:"items"`
 }
 
+func EncodeAgentCreateBlueprintSlotsArgs(args AgentCreateBlueprintSlotsArgs) ([]byte, error) {
+	return json.Marshal(args)
+}
+
 func DecodeAgentCreateBlueprintSlotsArgs(raw []byte) (AgentCreateBlueprintSlotsArgs, error) {
 	var args AgentCreateBlueprintSlotsArgs
 	err := json.Unmarshal(raw, &args)
