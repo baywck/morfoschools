@@ -7,6 +7,7 @@ import (
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	examsmodule "morfoschools/backend/internal/modules/exams"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 func (a *App) examModuleDeps() examsmodule.Deps {
@@ -20,7 +21,9 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 			return a.requireExamAccess(w, r, examID, action)
 		},
 		ValidateGradeLevel: func(r *http.Request, tenantID string, gradeLevel string) map[string]string {
-			return a.validateTenantGradeLevel(r.Context(), tenantID, gradeLevel)
+			return tenancymodule.ValidateTenantGradeLevel(r.Context(), func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+				return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+			}, tenantID, gradeLevel)
 		},
 		ValidateGroupForExam: func(ctx context.Context, tenantID, examID, groupID string) map[string]string {
 			return examsmodule.ValidateGroupForExam(ctx, a.db, tenantID, examID, groupID)

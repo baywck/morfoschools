@@ -243,7 +243,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// in this exam has the same content_hash.
 	if req.Content != nil {
 		newHash := hashContent(*req.Content)
-		if a.questionContentDuplicateExists(r.Context(), tenantID, examID, newHash, qid) {
+		if examsmodule.QuestionContentDuplicateExists(r.Context(), a.db, tenantID, examID, newHash, qid) {
 			writeValidationError(w, map[string]string{
 				"content": "Another question with the same text already exists in this exam",
 			}, r)

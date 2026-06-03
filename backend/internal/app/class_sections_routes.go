@@ -1,9 +1,11 @@
 package app
 
 import (
+	"context"
 	"net/http"
 
 	academicmodule "morfoschools/backend/internal/modules/academic"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 func (a *App) registerClassSectionRoutes(mux *http.ServeMux) {
@@ -23,9 +25,13 @@ func (a *App) registerClassSectionRoutes(mux *http.ServeMux) {
 		Audit: func(r *http.Request, tenantID *string, userID, action, resourceType, resourceID string) {
 			a.audit(r.Context(), tenantID, userID, action, resourceType, resourceID, r)
 		},
-		WriteJSON:          writeJSON,
-		WriteError:         writeErrorJSON,
-		WriteValidation:    writeValidationError,
-		ValidateGradeLevel: a.validateTenantGradeLevel,
+		WriteJSON:       writeJSON,
+		WriteError:      writeErrorJSON,
+		WriteValidation: writeValidationError,
+		ValidateGradeLevel: func(ctx context.Context, tenantID, gradeLevel string) map[string]string {
+			return tenancymodule.ValidateTenantGradeLevel(ctx, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+				return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+			}, tenantID, gradeLevel)
+		},
 	}).RegisterClassSectionRoutes(mux)
 }
