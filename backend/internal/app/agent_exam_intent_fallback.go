@@ -21,7 +21,7 @@ func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID,
 		grade := fallback.GradeLevel
 		args.GradeLevel = &grade
 	}
-	raw, _ := json.Marshal(args)
+	raw := orchestrator.MustJSONBytes(args)
 	intentName, workflowName := orchestrator.CreateExamWorkflowNames()
 	return agentIntentResponse{Intent: intentName, Workflow: workflowName, Args: raw}, true
 }
