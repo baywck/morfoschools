@@ -72,7 +72,7 @@ func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blue
 		if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(ctx, s.app.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
 			return tenancymodule.LoadTenantEducationProfile(ctx, s.app.db, tenantID)
 		}, req.TenantID, toDomainSlotPayload(merged)); len(errs) > 0 {
-			return nil, fmt.Errorf("invalid blueprint slot edit: %s", orchestrator.MustJSON(errs))
+			return nil, orchestrator.InvalidBlueprintSlotEditError(orchestrator.MustJSON(errs))
 		}
 		diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInputFromApp(before), slotPayloadComparableInputFromApp(merged))
 		edits = append(edits, blueprint.SlotEdit{SlotID: slot.ID, Before: slot, After: blueprintDraftFromSlotPayload(slot.Position, merged), Diff: orchestrator.BlueprintDiffsFromSlotEditDiff(diff)})
@@ -102,7 +102,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 		return s.createEditBlueprintSlotsProposal(ctx, req, plan)
 	}
 	if plan.Workflow != blueprint.WorkflowCreateBlueprintSlots {
-		return blueprint.ProposalRef{}, fmt.Errorf("blueprint proposal workflow %q is not wired yet", plan.Workflow)
+		return blueprint.ProposalRef{}, orchestrator.UnwiredBlueprintProposalWorkflowError(plan.Workflow)
 	}
 	args := agentCreateBlueprintSlotsArgs{
 		ExamID:      req.ExamID,
@@ -122,7 +122,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	service := s.app.blueprintAgentWorkflowService()
 	args = fromBlueprintModuleCreateSlotsArgs(service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args)))
 	if fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, toBlueprintModuleCreateSlotsArgs(args)); len(fields) > 0 {
-		return blueprint.ProposalRef{}, fmt.Errorf("invalid blueprint proposal: %s", orchestrator.MustJSON(fields))
+		return blueprint.ProposalRef{}, orchestrator.InvalidBlueprintProposalError(orchestrator.MustJSON(fields))
 	}
 	raw, _ := json.Marshal(args)
 	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))

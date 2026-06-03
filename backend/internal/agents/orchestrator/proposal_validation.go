@@ -15,6 +15,18 @@ func ErrorMessageUserContext(situation, detail string) string {
 	return fmt.Sprintf("Situasi: %s\nDetail: %s", situation, detail)
 }
 
+func InvalidBlueprintSlotEditError(detail string) error {
+	return fmt.Errorf("invalid blueprint slot edit: %s", detail)
+}
+
+func InvalidBlueprintProposalError(detail string) error {
+	return fmt.Errorf("invalid blueprint proposal: %s", detail)
+}
+
+func UnwiredBlueprintProposalWorkflowError(workflow any) error {
+	return fmt.Errorf("blueprint proposal workflow %q is not wired yet", workflow)
+}
+
 func EmptyLLMResponseError() error {
 	return fmt.Errorf("empty LLM response")
 }
