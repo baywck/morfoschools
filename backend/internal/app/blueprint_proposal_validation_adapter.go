@@ -20,8 +20,5 @@ func (a *App) validatePendingBlueprintCreateSlotsProposal(ctx context.Context, t
 
 func (a *App) blueprintProposalValidationMessage(ctx context.Context, tenantID, userID string, fields map[string]string) string {
 	msg := a.askLLMForMessage(ctx, tenantID, userID, orchestrator.ProposalValidationPrompt(), orchestrator.ProposalValidationUserContext(fields))
-	if msg != "" {
-		return msg
-	}
-	return orchestrator.ProposalValidationFailureMessage(fields)
+	return orchestrator.ProposalValidationMessageOrFallback(msg, fields)
 }

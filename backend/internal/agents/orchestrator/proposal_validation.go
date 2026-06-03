@@ -144,6 +144,13 @@ func intFromAny(v any) int {
 	return 0
 }
 
+func ProposalValidationMessageOrFallback(message string, fields map[string]string) string {
+	if message != "" {
+		return message
+	}
+	return ProposalValidationFailureMessage(fields)
+}
+
 func ProposalValidationFailureMessage(fields map[string]string) string {
 	if len(fields) == 0 {
 		return "Proposal belum bisa disimpan karena validasi gagal."
