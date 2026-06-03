@@ -64,7 +64,7 @@ func (s AgentWorkflowService) BuildCreateBlueprintSlotsPreview(ctx context.Conte
 
 func (s AgentWorkflowService) ExecuteCreateBlueprintSlots(ctx context.Context, tenantID, userID string, args AgentCreateBlueprintSlotsArgs) (string, int, error) {
 	if fields := s.ValidateCreateBlueprintSlots(ctx, tenantID, userID, args); len(fields) > 0 {
-		return "", 0, fmt.Errorf("invalid blueprint slot proposal")
+		return "", 0, InvalidBlueprintSlotProposalError()
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

@@ -3,6 +3,7 @@ package blueprints
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 )
 
 type AgentEditBlueprintSlotsArgs struct {
@@ -19,6 +20,10 @@ func EncodeAgentEditBlueprintSlotArgs(args AgentEditBlueprintSlotArgs) ([]byte, 
 
 func EncodeAgentEditBlueprintSlotsArgs(args AgentEditBlueprintSlotsArgs) ([]byte, error) {
 	return json.Marshal(args)
+}
+
+func InvalidBlueprintSlotProposalError() error {
+	return fmt.Errorf("invalid blueprint slot proposal")
 }
 
 func UnreadableProposalFields() map[string]string {
