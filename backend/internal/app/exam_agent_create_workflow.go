@@ -8,6 +8,7 @@ import (
 
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 type agentCreateExamArgs struct {
@@ -38,7 +39,9 @@ func (a *App) validateAgentCreateExamArgs(ctx context.Context, tenantID string, 
 		fields["examType"] = "Exam type must be one of quiz, midterm, final, tryout, daily"
 	}
 	if args.GradeLevel != nil {
-		for key, message := range a.validateTenantGradeLevel(ctx, tenantID, *args.GradeLevel) {
+		for key, message := range tenancymodule.ValidateTenantGradeLevel(ctx, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+			return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+		}, tenantID, *args.GradeLevel) {
 			fields[key] = message
 		}
 	}

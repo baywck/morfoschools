@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 	"morfoschools/backend/internal/platform/httpx"
 )
 
@@ -155,7 +156,9 @@ func (a *App) handleCreateBlueprintTemplate(w http.ResponseWriter, r *http.Reque
 	if req.Title == "" {
 		fields["title"] = "Title is required"
 	}
-	for key, message := range a.validateTenantPhaseValue(r.Context(), tenantID, "gradeOrPhase", req.GradeOrPhase) {
+	for key, message := range tenancymodule.ValidateTenantPhaseValue(r.Context(), func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, "gradeOrPhase", req.GradeOrPhase) {
 		fields[key] = message
 	}
 	// Blueprints are now finalized around Kurikulum Merdeka only.
@@ -210,7 +213,9 @@ func (a *App) handleUpdateBlueprintTemplate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if req.GradeOrPhase != nil {
-		if fields := a.validateTenantPhaseValue(r.Context(), tenantID, "gradeOrPhase", *req.GradeOrPhase); len(fields) > 0 {
+		if fields := tenancymodule.ValidateTenantPhaseValue(r.Context(), func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+			return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+		}, tenantID, "gradeOrPhase", *req.GradeOrPhase); len(fields) > 0 {
 			writeValidationError(w, fields, r)
 			return
 		}
