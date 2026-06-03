@@ -30,12 +30,7 @@ func (a *App) classifyAgentTurn(ctx context.Context, tenantID, userID string, ro
 	if err := json.Unmarshal([]byte(content), &out); err != nil {
 		return agentTurnClassification{}, err
 	}
-	out.Mode = strings.ToLower(strings.TrimSpace(out.Mode))
-	out.Workflow = strings.TrimSpace(out.Workflow)
-	if len(out.Args) == 0 || string(out.Args) == "null" {
-		out.Args = json.RawMessage(`{}`)
-	}
-	return out, nil
+	return orchestrator.NormalizeTurnClassification(out), nil
 }
 
 func (a *App) agentTurnClassifierPrompt(ctx context.Context, tenantID, sessionID string, req aiChatRequest) string {

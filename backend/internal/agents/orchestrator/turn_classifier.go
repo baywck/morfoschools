@@ -24,6 +24,15 @@ type ClassifierPromptInput struct {
 	ExamCurriculumStatus string
 }
 
+func NormalizeTurnClassification(out TurnClassification) TurnClassification {
+	out.Mode = strings.ToLower(strings.TrimSpace(out.Mode))
+	out.Workflow = strings.TrimSpace(out.Workflow)
+	if len(out.Args) == 0 || string(out.Args) == "null" {
+		out.Args = []byte(`{}`)
+	}
+	return out
+}
+
 func BuildTurnClassifierPrompt(input ClassifierPromptInput) string {
 	var b strings.Builder
 	b.WriteString("Kamu adalah classifier intent untuk AI Agent Morfoschools. Balas JSON object valid saja. Jangan markdown. ")
