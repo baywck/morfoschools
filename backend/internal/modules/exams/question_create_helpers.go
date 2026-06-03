@@ -1,6 +1,34 @@
 package exams
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
+
+type Beginner interface {
+	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
+}
+
+type CreateQuestionTxResult struct {
+	QuestionID string
+	SlotID     string
+}
+
+func ExecuteCreateQuestionTransaction(ctx context.Context, db Beginner, fn func(*sql.Tx) (CreateQuestionTxResult, error)) (CreateQuestionTxResult, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return CreateQuestionTxResult{}, err
+	}
+	defer tx.Rollback()
+	result, err := fn(tx)
+	if err != nil {
+		return CreateQuestionTxResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return CreateQuestionTxResult{}, err
+	}
+	return result, nil
+}
 
 type CreateQuestionRow struct {
 	TenantID        string

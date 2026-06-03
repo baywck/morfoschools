@@ -189,111 +189,78 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create question", r)
-		return
-	}
-	defer tx.Rollback()
-
-	// Auto-blueprint + auto-slot path (Phase 9.8). When the exam tracks
-	// kisi-kisi but the request does not point at an existing slot, we
-	// ensure a blueprint exists and append a new slot carrying the
-	// inline metadata fields. The newly-minted slot id is then used as
-	// the question's binding.
-	slotIDForInsert := ""
-	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
-		slotIDForInsert = *req.BlueprintSlotID
-	} else if usesKisiKisi {
-		blueprintID, berr := a.ensureExamBlueprint(r.Context(), tx, tenantID, examID)
-		if berr != nil {
-			a.logger.Error("ensure blueprint failed", "error", berr)
-			writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not initialize kisi-kisi blueprint", r)
-			return
+	result, err := examsmodule.ExecuteCreateQuestionTransaction(r.Context(), a.db, func(tx *sql.Tx) (examsmodule.CreateQuestionTxResult, error) {
+		// Auto-blueprint + auto-slot path (Phase 9.8). When the exam tracks
+		// kisi-kisi but the request does not point at an existing slot, we
+		// ensure a blueprint exists and append a new slot carrying the
+		// inline metadata fields. The newly-minted slot id is then used as
+		// the question's binding.
+		slotIDForInsert := ""
+		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
+			slotIDForInsert = *req.BlueprintSlotID
+		} else if usesKisiKisi {
+			blueprintID, berr := a.ensureExamBlueprint(r.Context(), tx, tenantID, examID)
+			if berr != nil {
+				return examsmodule.CreateQuestionTxResult{}, berr
+			}
+			newSlotID, serr := a.appendBlueprintSlot(r.Context(), tx, blueprintID, slotPayload{
+				CPElementID:         req.CPElementID,
+				CapaianPembelajaran: req.CapaianPembelajaran,
+				ElemenCP:            req.ElemenCP,
+				TujuanPembelajaran:  req.TujuanPembelajaran,
+				MateriPokok:         req.MateriPokok,
+				Kelas:               req.Kelas,
+				Semester:            req.Semester,
+				IndikatorSoal:       req.IndikatorSoal,
+				CognitiveLevel:      req.CognitiveLevel,
+				Difficulty:          req.Difficulty,
+				QuestionType:        &req.QuestionType,
+				Points:              &points,
+			})
+			if serr != nil {
+				return examsmodule.CreateQuestionTxResult{}, serr
+			}
+			slotIDForInsert = newSlotID
 		}
-		newSlotID, serr := a.appendBlueprintSlot(r.Context(), tx, blueprintID, slotPayload{
-			CPElementID:         req.CPElementID,
-			CapaianPembelajaran: req.CapaianPembelajaran,
-			ElemenCP:            req.ElemenCP,
-			TujuanPembelajaran:  req.TujuanPembelajaran,
-			MateriPokok:         req.MateriPokok,
-			Kelas:               req.Kelas,
-			Semester:            req.Semester,
-			IndikatorSoal:       req.IndikatorSoal,
-			CognitiveLevel:      req.CognitiveLevel,
-			Difficulty:          req.Difficulty,
-			QuestionType:        &req.QuestionType,
-			Points:              &points,
+
+		id, err := examsmodule.InsertQuestion(r.Context(), tx, examsmodule.CreateQuestionRow{
+			TenantID: tenantID, ExamID: examID, SectionID: ptrToString(req.SectionID), QuestionType: req.QuestionType,
+			Content: req.Content, Explanation: req.Explanation, CorrectAnswer: req.CorrectAnswer, Rubric: string(req.Rubric),
+			Points: points, SortOrder: sortOrder, ScoringMode: scoringMode, WrongPenaltyPct: req.WrongPenaltyPct,
+			ShuffleOpts: req.ShuffleOpts, ContentHash: contentHash, ContentNorm: questionsdomain.NormalizeQuestionContent(req.Content),
+			CreatedBy: auth.UserID, BlueprintSlotID: slotIDForInsert, StimulusID: ptrToString(req.StimulusID), GroupID: ptrToString(req.GroupID),
 		})
-		if serr != nil {
-			a.logger.Error("append blueprint slot failed", "error", serr)
-			writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create slot for kisi-kisi question", r)
-			return
+		if err != nil {
+			return examsmodule.CreateQuestionTxResult{}, err
 		}
-		slotIDForInsert = newSlotID
-	}
 
-	id, err := examsmodule.InsertQuestion(r.Context(), tx, examsmodule.CreateQuestionRow{
-		TenantID: tenantID, ExamID: examID, SectionID: ptrToString(req.SectionID), QuestionType: req.QuestionType,
-		Content: req.Content, Explanation: req.Explanation, CorrectAnswer: req.CorrectAnswer, Rubric: string(req.Rubric),
-		Points: points, SortOrder: sortOrder, ScoringMode: scoringMode, WrongPenaltyPct: req.WrongPenaltyPct,
-		ShuffleOpts: req.ShuffleOpts, ContentHash: contentHash, ContentNorm: questionsdomain.NormalizeQuestionContent(req.Content),
-		CreatedBy: auth.UserID, BlueprintSlotID: slotIDForInsert, StimulusID: ptrToString(req.StimulusID), GroupID: ptrToString(req.GroupID),
+		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
+			if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, id); err != nil {
+				return examsmodule.CreateQuestionTxResult{}, err
+			}
+		}
+
+		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
+			inlinePatch := slotPayload{CPElementID: req.CPElementID, CapaianPembelajaran: req.CapaianPembelajaran, ElemenCP: req.ElemenCP, TujuanPembelajaran: req.TujuanPembelajaran, MateriPokok: req.MateriPokok, Kelas: req.Kelas, Semester: req.Semester, IndikatorSoal: req.IndikatorSoal, CognitiveLevel: req.CognitiveLevel, Difficulty: req.Difficulty}
+			if slotPayloadHasMeta(inlinePatch) {
+				if _, err := a.updateExamBlueprintSlot(r.Context(), tx, *req.BlueprintSlotID, inlinePatch); err != nil {
+					return examsmodule.CreateQuestionTxResult{}, err
+				}
+			}
+		}
+
+		if err := examsmodule.InsertQuestionOptions(r.Context(), tx, tenantID, id, toOptionReplacements(req.Options)); err != nil {
+			return examsmodule.CreateQuestionTxResult{}, err
+		}
+		return examsmodule.CreateQuestionTxResult{QuestionID: id, SlotID: slotIDForInsert}, nil
 	})
 	if err != nil {
 		a.logger.Error("create question failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create question", r)
 		return
 	}
-
-	// If forceLink was used on an existing slot, clear any other question
-	// previously linked to it so the partial unique index stays satisfied.
-	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
-		if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, id); err != nil {
-			writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not relink slot", r)
-			return
-		}
-	}
-
-	// When the request supplies an existing slot AND inline kisi-kisi
-	// fields, write them through to the slot so the metadata stays in
-	// sync with the question. Slots from auto-blueprints carry no lock,
-	// slots from template clones carry their template metadata; the
-	// frontend gates whether the inputs are editable.
-	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
-		inlinePatch := slotPayload{
-			CPElementID:         req.CPElementID,
-			CapaianPembelajaran: req.CapaianPembelajaran,
-			ElemenCP:            req.ElemenCP,
-			TujuanPembelajaran:  req.TujuanPembelajaran,
-			MateriPokok:         req.MateriPokok,
-			Kelas:               req.Kelas,
-			Semester:            req.Semester,
-			IndikatorSoal:       req.IndikatorSoal,
-			CognitiveLevel:      req.CognitiveLevel,
-			Difficulty:          req.Difficulty,
-		}
-		if slotPayloadHasMeta(inlinePatch) {
-			if _, err := a.updateExamBlueprintSlot(r.Context(), tx, *req.BlueprintSlotID, inlinePatch); err != nil {
-				writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not patch slot metadata", r)
-				return
-			}
-		}
-	}
-
-	// Insert options in the same transaction so a failure rolls back the
-	// question too. The trigger fn_exam_question_recount_correct will fire
-	// per-row and update correct_count automatically.
-	if err := examsmodule.InsertQuestionOptions(r.Context(), tx, tenantID, id, toOptionReplacements(req.Options)); err != nil {
-		a.logger.Error("create option failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create option", r)
-		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not finalize question", r)
-		return
-	}
+	id := result.QuestionID
+	slotIDForInsert := result.SlotID
 
 	a.audit(r.Context(), &tenantID, auth.UserID, "questions.create", "exam_question", id, r)
 	resp := map[string]any{"id": id}
