@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 
 	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 // Blueprint slots — the structural definition of an assessment unit.
@@ -133,7 +135,9 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
 		return
 	}
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, p); len(errs) > 0 {
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, toDomainSlotPayload(p)); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}
@@ -196,7 +200,9 @@ func (a *App) handleBulkAddTemplateSlots(w http.ResponseWriter, r *http.Request)
 
 	// Validate every payload first so we don't leave a half-inserted set.
 	for i, p := range req.Slots {
-		if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, p); len(errs) > 0 {
+		if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+			return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+		}, tenantID, toDomainSlotPayload(p)); len(errs) > 0 {
 			fields := map[string]string{"slots": "Invalid slot at index " + strconv.Itoa(i) + ": see field errors"}
 			for k, v := range errs {
 				fields["slots."+strconv.Itoa(i)+"."+k] = v
@@ -256,7 +262,9 @@ func (a *App) handleUpdateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	current := fromDomainSlotPayload(currentPayload)
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), parent.TenantID, fromDomainSlotPayload(blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p)))); len(errs) > 0 {
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, parent.TenantID, blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p))); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}
@@ -435,7 +443,9 @@ func (a *App) handleCreateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
 		return
 	}
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, p); len(errs) > 0 {
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, toDomainSlotPayload(p)); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}
@@ -486,7 +496,9 @@ func (a *App) handleUpdateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	current := fromDomainSlotPayload(currentPayload)
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, fromDomainSlotPayload(blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p)))); len(errs) > 0 {
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p))); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}

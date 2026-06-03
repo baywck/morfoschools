@@ -9,6 +9,7 @@ import (
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 func (a *App) registerBlueprintSlotAIRoutes(mux *http.ServeMux) {
@@ -63,7 +64,9 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 	}
 	merged := fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(before), toDomainSlotPayload(after)))
 	merged = a.repairBlueprintSlotEditPayload(r.Context(), tenantID, examID, merged)
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, merged); len(errs) > 0 {
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, toDomainSlotPayload(merged)); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}

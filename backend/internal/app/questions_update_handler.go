@@ -1,11 +1,14 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
-	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"net/http"
 
+	questionsdomain "morfoschools/backend/internal/domain/questions"
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 func toOptionReplacements(options []questionOption) []examsmodule.OptionReplacement {
@@ -93,7 +96,9 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
-	if errs := a.validateTenantKisiKisiPayload(r.Context(), tenantID, slotPayload{
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, toDomainSlotPayload(slotPayload{
 		CPElementID:         req.CPElementID,
 		CapaianPembelajaran: req.CapaianPembelajaran,
 		ElemenCP:            req.ElemenCP,
@@ -106,7 +111,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		Difficulty:          req.Difficulty,
 		QuestionType:        req.QuestionType,
 		Points:              req.Points,
-	}); len(errs) > 0 {
+	})); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}

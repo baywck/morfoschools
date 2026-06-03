@@ -5,6 +5,7 @@ import (
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
 func (a *App) blueprintAgentWorkflowService() blueprintsmodule.AgentWorkflowService {
@@ -14,7 +15,9 @@ func (a *App) blueprintAgentWorkflowService() blueprintsmodule.AgentWorkflowServ
 			return a.agentCanWriteExam(ctx, tenantID, userID, examID)
 		},
 		ValidateSlot: func(ctx context.Context, tenantID string, payload blueprintdomain.SlotPayload) map[string]string {
-			return a.validateTenantKisiKisiPayload(ctx, tenantID, fromDomainSlotPayload(payload))
+			return blueprintsmodule.ValidateTenantKisiKisiPayload(ctx, a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+				return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+			}, tenantID, payload)
 		},
 	}
 }

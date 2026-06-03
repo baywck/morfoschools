@@ -10,6 +10,7 @@ import (
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 	"morfoschools/backend/internal/platform/textutil"
 )
 
@@ -67,7 +68,9 @@ func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blue
 		}
 		merged := fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(before), toDomainSlotPayload(after)))
 		merged = s.app.repairBlueprintSlotEditPayload(ctx, req.TenantID, req.ExamID, merged)
-		if errs := s.app.validateTenantKisiKisiPayload(ctx, req.TenantID, merged); len(errs) > 0 {
+		if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(ctx, s.app.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+			return tenancymodule.LoadTenantEducationProfile(ctx, s.app.db, tenantID)
+		}, req.TenantID, toDomainSlotPayload(merged)); len(errs) > 0 {
 			return nil, fmt.Errorf("invalid blueprint slot edit: %s", mustJSON(errs))
 		}
 		diff := buildBlueprintSlotAIDiff(before, merged)
