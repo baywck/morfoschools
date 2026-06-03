@@ -29,6 +29,14 @@ func EmptyClassifierResponseError() error {
 	return fmt.Errorf("empty classifier response")
 }
 
+func ParseTurnClassification(content string) (TurnClassification, error) {
+	var out TurnClassification
+	if err := json.Unmarshal([]byte(ExtractJSONObject(content)), &out); err != nil {
+		return TurnClassification{}, err
+	}
+	return NormalizeTurnClassification(out), nil
+}
+
 func NormalizeTurnClassification(out TurnClassification) TurnClassification {
 	out.Mode = strings.ToLower(strings.TrimSpace(out.Mode))
 	out.Workflow = strings.TrimSpace(out.Workflow)

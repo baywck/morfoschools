@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
@@ -22,12 +21,7 @@ func (a *App) classifyAgentTurn(ctx context.Context, tenantID, userID string, ro
 	if len(resp.Choices) == 0 {
 		return orchestrator.TurnClassification{}, orchestrator.EmptyClassifierResponseError()
 	}
-	content := orchestrator.ExtractJSONObject(resp.Choices[0].Message.Content)
-	var out orchestrator.TurnClassification
-	if err := json.Unmarshal([]byte(content), &out); err != nil {
-		return orchestrator.TurnClassification{}, err
-	}
-	return orchestrator.NormalizeTurnClassification(out), nil
+	return orchestrator.ParseTurnClassification(resp.Choices[0].Message.Content)
 }
 
 func (a *App) agentTurnClassifierPrompt(ctx context.Context, tenantID, sessionID string, req aiChatRequest) string {
