@@ -94,7 +94,7 @@ func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID,
 func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenantID, examID string, position int) (orchestrator.ContextSlotSummary, bool) {
 	slot, ok := blueprintsmodule.LoadAgentContextSlotByPosition(ctx, a.db, tenantID, examID, position)
 	if !ok {
-		return orchestrator.ContextSlotSummary{}, false
+		return orchestrator.EmptyContextSlotSummary(), false
 	}
 	return orchestrator.ContextSlotSummaryFromSource(orchestrator.ContextSlotSource{
 		Position:            slot.Position,

@@ -137,6 +137,10 @@ type ContextSlotSource struct {
 	Connected           bool
 }
 
+func EmptyContextSlotSummary() ContextSlotSummary {
+	return ContextSlotSummary{}
+}
+
 func ContextSlotSummaryFromSource(slot ContextSlotSource) ContextSlotSummary {
 	return ContextSlotSummary{
 		Position:            slot.Position,
