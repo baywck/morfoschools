@@ -26,7 +26,7 @@ func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantI
 	if err != nil {
 		return slotPayload{}, false
 	}
-	cp := blueprint.CPForElement(blueprintCurriculumFromApp(ctxResp), *before.ElemenCP)
+	cp := blueprint.CPForElement(orchestrator.BlueprintCurriculumFromInput(blueprintCurriculumInputFromApp(ctxResp)), *before.ElemenCP)
 	if strings.TrimSpace(cp) == "" {
 		return slotPayload{}, false
 	}
