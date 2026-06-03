@@ -218,36 +218,17 @@ func (a *App) handleBulkAddTemplateSlots(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
-			"Could not start transaction", r)
-		return
-	}
-	defer tx.Rollback()
-
-	// Lock the next position. We compute once and increment locally to
-	// avoid a query per slot.
-	nextPos := blueprintsmodule.NextSlotPosition(r.Context(), tx, "blueprint_template_slots", "template_id", templateID)
-
-	ids := make([]string, 0, len(req.Slots))
+	domainSlots := make([]blueprintsdomain.SlotPayload, 0, len(req.Slots))
 	for _, p := range req.Slots {
-		pos := defaultInt(p.Position, nextPos)
-		nextPos = pos + 1
-		id, err := blueprintsmodule.InsertSlot(r.Context(), tx, "blueprint_template_slots", "template_id", templateID, pos, toDomainSlotPayload(p))
-		if err != nil {
-			a.logger.Error("bulk slot insert failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
-				"Could not insert slot at position "+strconv.Itoa(pos), r)
-			return
-		}
-		ids = append(ids, id)
+		domainSlots = append(domainSlots, toDomainSlotPayload(p))
 	}
-	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
-			"Could not finalize bulk insert", r)
+	result, err := blueprintsmodule.BulkInsertSlots(r.Context(), a.db, blueprintsmodule.BulkInsertSlotsInput{Table: "blueprint_template_slots", ParentCol: "template_id", ParentID: templateID, Slots: domainSlots})
+	if err != nil {
+		a.logger.Error("bulk slot insert failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not insert slots", r)
 		return
 	}
+	ids := result.IDs
 
 	a.recomputeBlueprintTotals(r, "blueprint_templates", "blueprint_template_slots",
 		"template_id", templateID)
@@ -609,15 +590,7 @@ func (a *App) handleAssignQuestionToSlot(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "assign_failed",
-			"Could not start transaction", r)
-		return
-	}
-	defer tx.Rollback()
-
-	if err := blueprintsmodule.AssignQuestionToSlot(r.Context(), tx, examID, slotID, req.QuestionID); err != nil {
+	if err := blueprintsmodule.AssignQuestionToSlotTransaction(r.Context(), a.db, examID, slotID, req.QuestionID); err != nil {
 		switch {
 		case errors.Is(err, blueprintsmodule.ErrQuestionNotFound):
 			writeErrorJSON(w, http.StatusNotFound, "not_found", "Question not found", r)
@@ -626,11 +599,6 @@ func (a *App) handleAssignQuestionToSlot(w http.ResponseWriter, r *http.Request)
 		default:
 			writeErrorJSON(w, http.StatusInternalServerError, "assign_failed", "Could not assign question to slot", r)
 		}
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "assign_failed",
-			"Could not finalize assignment", r)
 		return
 	}
 	auth := AuthFromContext(r.Context())
