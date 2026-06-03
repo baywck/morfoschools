@@ -9,9 +9,7 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
-type examCurriculumContextResponse = curriculummodule.ExamCurriculumContext
-
-func examCurriculumInputFromApp(curr examCurriculumContextResponse) orchestrator.ExamCurriculumContextInput {
+func examCurriculumInputFromApp(curr curriculummodule.ExamCurriculumContext) orchestrator.ExamCurriculumContextInput {
 	out := orchestrator.ExamCurriculumContextInput{SubjectName: curr.SubjectName, GradeLevel: curr.GradeLevel, Phase: curr.Phase, CPStatus: curr.Status, CPSource: curr.Source, Warnings: curr.Warnings}
 	if curr.Reference != nil {
 		out.GeneralCP = curr.Reference.GeneralCP
@@ -47,10 +45,10 @@ func (a *App) handleGetExamCurriculumContext(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, resp)
 }
 
-func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID string) (examCurriculumContextResponse, error) {
+func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID string) (curriculummodule.ExamCurriculumContext, error) {
 	info, err := examsmodule.LoadCurriculumContextExamInfo(ctx, a.db, tenantID, examID)
 	if err != nil {
-		return examCurriculumContextResponse{}, err
+		return curriculummodule.ExamCurriculumContext{}, err
 	}
 	var subjectID *string
 	if info.SubjectID.Valid {
