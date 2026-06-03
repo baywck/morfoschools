@@ -181,6 +181,10 @@ func ProposalCreatedChatResponse(content, sessionID, proposalID string, workflow
 	}
 }
 
+func DiscussionChatResponse(content, sessionID string, tokens int, suggestedActions []SuggestedAction) map[string]any {
+	return map[string]any{"message": map[string]string{"role": ChatMessageRoleAssistant(), "content": content}, "sessionId": sessionID, "tokens": tokens, "suggestedActions": suggestedActions}
+}
+
 func AssistantChatResponse(content, sessionID string) map[string]any {
 	return map[string]any{"message": map[string]string{"role": ChatMessageRoleAssistant(), "content": content}, "sessionId": sessionID, "tokens": ZeroTokenUsage()}
 }

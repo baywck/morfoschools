@@ -96,12 +96,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
 	_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"message":          map[string]string{"role": "assistant", "content": content},
-		"sessionId":        sessionID,
-		"tokens":           totalTokens,
-		"suggestedActions": suggestedActions,
-	})
+	writeJSON(w, http.StatusOK, orchestrator.DiscussionChatResponse(content, sessionID, totalTokens, suggestedActions))
 }
 
 func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID string, roles []string, active map[string]string, userMessage string) (string, []orchestrator.SuggestedAction, int, error) {
