@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
@@ -21,9 +22,15 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		ValidateGradeLevel: func(r *http.Request, tenantID string, gradeLevel string) map[string]string {
 			return a.validateTenantGradeLevel(r.Context(), tenantID, gradeLevel)
 		},
-		ValidateGroupForExam:     a.validateGroupForExam,
-		ValidateStimulusForExam:  a.validateStimulusForExam,
-		ValidateSlotForExam:      a.validateSlotForExam,
+		ValidateGroupForExam: func(ctx context.Context, tenantID, examID, groupID string) map[string]string {
+			return examsmodule.ValidateGroupForExam(ctx, a.db, tenantID, examID, groupID)
+		},
+		ValidateStimulusForExam: func(ctx context.Context, tenantID, examID, stimulusID string) map[string]string {
+			return examsmodule.ValidateStimulusForExam(ctx, a.db, tenantID, examID, stimulusID)
+		},
+		ValidateSlotForExam: func(ctx context.Context, tenantID, examID, slotID string, forceLink bool, excludeQuestionID string) map[string]string {
+			return examsmodule.ValidateSlotForExam(ctx, a.db, tenantID, examID, slotID, forceLink, excludeQuestionID)
+		},
 		HashContent:              hashContent,
 		NormalizeQuestionContent: questionsdomain.NormalizeQuestionContent,
 		NextSectionPosition:      examsmodule.NextSectionPosition,

@@ -108,7 +108,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		req.SectionID = &fallback
 	}
 	// Validate the section actually belongs to this exam (and tenant).
-	if errs := a.validateSectionForExam(r.Context(), tenantID, examID, *req.SectionID); len(errs) > 0 {
+	if errs := examsmodule.ValidateSectionForExam(r.Context(), a.db, tenantID, examID, *req.SectionID); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}
@@ -126,13 +126,13 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if hasStimulus {
-		if errs := a.validateStimulusForExam(r.Context(), tenantID, examID, *req.StimulusID); len(errs) > 0 {
+		if errs := examsmodule.ValidateStimulusForExam(r.Context(), a.db, tenantID, examID, *req.StimulusID); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}
 	}
 	if hasGroup {
-		if errs := a.validateGroupForExam(r.Context(), tenantID, examID, *req.GroupID); len(errs) > 0 {
+		if errs := examsmodule.ValidateGroupForExam(r.Context(), a.db, tenantID, examID, *req.GroupID); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}
@@ -154,7 +154,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
-		if errs := a.validateSlotForExam(r.Context(), tenantID, examID, *req.BlueprintSlotID, req.ForceLink, ""); len(errs) > 0 {
+		if errs := examsmodule.ValidateSlotForExam(r.Context(), a.db, tenantID, examID, *req.BlueprintSlotID, req.ForceLink, ""); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}
@@ -326,30 +326,6 @@ func slotPayloadHasMeta(p slotPayload) bool {
 		CognitiveLevel:      p.CognitiveLevel,
 		Difficulty:          p.Difficulty,
 	})
-}
-
-// validateStimulusForExam ensures the stimulus exists in the tenant
-// and is reachable from this exam (lifecycle=shared OR exam_scoped
-// belonging to this exam). Returns a fields map (empty when valid).
-
-func (a *App) validateSectionForExam(ctx context.Context, tenantID, examID, sectionID string) map[string]string {
-	return examsmodule.ValidateSectionForExam(ctx, a.db, tenantID, examID, sectionID)
-}
-
-func (a *App) questionContentDuplicateExists(ctx context.Context, tenantID, examID, contentHash, excludeQuestionID string) bool {
-	return examsmodule.QuestionContentDuplicateExists(ctx, a.db, tenantID, examID, contentHash, excludeQuestionID)
-}
-
-func (a *App) validateStimulusForExam(ctx context.Context, tenantID, examID, stimulusID string) map[string]string {
-	return examsmodule.ValidateStimulusForExam(ctx, a.db, tenantID, examID, stimulusID)
-}
-
-func (a *App) validateGroupForExam(ctx context.Context, tenantID, examID, groupID string) map[string]string {
-	return examsmodule.ValidateGroupForExam(ctx, a.db, tenantID, examID, groupID)
-}
-
-func (a *App) validateSlotForExam(ctx context.Context, tenantID, examID, slotID string, forceLink bool, excludeQuestionID string) map[string]string {
-	return examsmodule.ValidateSlotForExam(ctx, a.db, tenantID, examID, slotID, forceLink, excludeQuestionID)
 }
 
 // handleCreateQuestionFromSlot is the slot-first authoring entry point

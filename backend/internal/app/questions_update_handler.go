@@ -128,7 +128,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			if errs := a.validateSlotForExam(r.Context(), tenantID, examID, *req.BlueprintSlotID, req.ForceLink, qid); len(errs) > 0 {
+			if errs := examsmodule.ValidateSlotForExam(r.Context(), a.db, tenantID, examID, *req.BlueprintSlotID, req.ForceLink, qid); len(errs) > 0 {
 				writeValidationError(w, errs, r)
 				return
 			}
@@ -163,13 +163,13 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.StimulusID != nil && *req.StimulusID != "" {
-		if errs := a.validateStimulusForExam(r.Context(), tenantID, examID, *req.StimulusID); len(errs) > 0 {
+		if errs := examsmodule.ValidateStimulusForExam(r.Context(), a.db, tenantID, examID, *req.StimulusID); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}
 	}
 	if req.GroupID != nil && *req.GroupID != "" {
-		if errs := a.validateGroupForExam(r.Context(), tenantID, examID, *req.GroupID); len(errs) > 0 {
+		if errs := examsmodule.ValidateGroupForExam(r.Context(), a.db, tenantID, examID, *req.GroupID); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}
@@ -188,7 +188,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// (unless cleared). Without this check, a malicious caller can move a
 	// question into an unrelated section by guessing UUIDs.
 	if req.SectionID != nil && *req.SectionID != "" {
-		if errs := a.validateSectionForExam(r.Context(), tenantID, examID, *req.SectionID); len(errs) > 0 {
+		if errs := examsmodule.ValidateSectionForExam(r.Context(), a.db, tenantID, examID, *req.SectionID); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}
