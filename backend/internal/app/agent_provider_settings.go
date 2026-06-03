@@ -420,43 +420,38 @@ func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID
 }
 
 func (a *App) resolveUserAIProvider(ctx context.Context, userID string) (resolvedAIProvider, bool) {
-	var baseURL, encrypted, defaultModel string
-	var chatbotRaw, availableRaw []byte
-	err := a.db.QueryRowContext(ctx, `SELECT base_url, encrypted_api_key, COALESCE(default_model,''), chatbot_models, available_models FROM user_ai_provider_settings WHERE user_id=$1 AND enabled=true`, userID).Scan(&baseURL, &encrypted, &defaultModel, &chatbotRaw, &availableRaw)
+	provider, err := agentruntime.LoadEnabledUserProvider(ctx, a.db, userID)
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	apiKey, err := a.decryptAIKey(encrypted)
+	apiKey, err := a.decryptAIKey(provider.EncryptedKey)
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	models := parseAIModels(chatbotRaw)
+	models := parseAIModels(provider.ChatbotModels)
 	if len(models) == 0 {
-		models = parseAIModels(availableRaw)
+		models = parseAIModels(provider.Available)
 	}
-	return resolvedAIProvider{Scope: "user", BaseURL: baseURL, APIKey: apiKey, DefaultModel: defaultModel, Models: models}, true
+	return resolvedAIProvider{Scope: "user", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
 }
 
 func (a *App) resolveTenantAIProvider(ctx context.Context, tenantID string, userRoles []string) (resolvedAIProvider, bool) {
-	var baseURL, encrypted, defaultModel string
-	var allowed pqStringArray
-	var chatbotRaw, availableRaw []byte
-	err := a.db.QueryRowContext(ctx, `SELECT base_url, encrypted_api_key, COALESCE(default_model,''), allowed_roles, chatbot_models, available_models FROM tenant_ai_provider_settings WHERE tenant_id=$1 AND enabled=true`, tenantID).Scan(&baseURL, &encrypted, &defaultModel, &allowed, &chatbotRaw, &availableRaw)
+	provider, err := agentruntime.LoadEnabledTenantProvider(ctx, a.db, tenantID)
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	if len(allowed) > 0 && !rolesIntersect([]string(allowed), userRoles) {
+	if len(provider.AllowedRoles) > 0 && !rolesIntersect(provider.AllowedRoles, userRoles) {
 		return resolvedAIProvider{}, false
 	}
-	apiKey, err := a.decryptAIKey(encrypted)
+	apiKey, err := a.decryptAIKey(provider.EncryptedKey)
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	models := parseAIModels(chatbotRaw)
+	models := parseAIModels(provider.ChatbotModels)
 	if len(models) == 0 {
-		models = parseAIModels(availableRaw)
+		models = parseAIModels(provider.Available)
 	}
-	return resolvedAIProvider{Scope: "tenant", BaseURL: baseURL, APIKey: apiKey, DefaultModel: defaultModel, Models: models}, true
+	return resolvedAIProvider{Scope: "tenant", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
 }
 
 func fetchAIModels(ctx context.Context, baseURL, apiKey string) ([]aiModelInfo, map[string]string, error) {
