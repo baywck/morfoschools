@@ -114,7 +114,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// Kisi-kisi axis (ADR-0012). When uses_kisi_kisi=true the caller
 	// cannot null out blueprint_slot_id without first toggling kisi-kisi
 	// off. New slot bindings must validate against the exam's blueprint.
-	usesKisiKisi, err := a.loadExamUsesKisiKisi(r.Context(), tenantID, examID)
+	usesKisiKisi, err := examsmodule.LoadExamUsesKisiKisi(r.Context(), a.db, tenantID, examID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "exam_lookup_failed", "Could not load exam state", r)
 		return
@@ -208,7 +208,8 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	if req.QuestionType != nil && *req.QuestionType != "" {
 		// QuestionType is locked when bound to a template slot.
 		slotID, _ := examsmodule.LoadQuestionSlotID(r.Context(), a.db, tenantID, qid)
-		if slotID.Valid && slotID.String != "" && a.isTemplateSlotLocked(r.Context(), tenantID, slotID.String) && *req.QuestionType != curType {
+		locked, lockErr := blueprintsmodule.IsTemplateSlotLocked(r.Context(), a.db, tenantID, slotID.String)
+		if slotID.Valid && slotID.String != "" && lockErr == nil && locked && *req.QuestionType != curType {
 			writeValidationError(w, map[string]string{
 				"questionType": "Type is locked from template; unlink the slot first",
 			}, r)
@@ -319,7 +320,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		if slotPayloadHasMeta(slotPatch) {
 			effectiveSlotID := examsmodule.ResolveQuestionSlotID(r.Context(), tx, tenantID, qid, req.BlueprintSlotID)
 			if effectiveSlotID != "" {
-				updated, err := a.updateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, slotPatch)
+				updated, err := blueprintsmodule.UpdateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, toDomainSlotPayload(slotPatch))
 				if err != nil {
 					return examsmodule.UpdateQuestionTxResult{}, err
 				}

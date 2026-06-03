@@ -148,7 +148,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	//
 	// When uses_kisi_kisi=false the link is optional and we leave the
 	// behaviour untouched.
-	usesKisiKisi, err := a.loadExamUsesKisiKisi(r.Context(), tenantID, examID)
+	usesKisiKisi, err := examsmodule.LoadExamUsesKisiKisi(r.Context(), a.db, tenantID, examID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "exam_lookup_failed", "Could not load exam state", r)
 		return
@@ -199,11 +199,11 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
 			slotIDForInsert = *req.BlueprintSlotID
 		} else if usesKisiKisi {
-			blueprintID, berr := a.ensureExamBlueprint(r.Context(), tx, tenantID, examID)
+			blueprintID, berr := blueprintsmodule.EnsureExamBlueprint(r.Context(), tx, tenantID, examID)
 			if berr != nil {
 				return examsmodule.CreateQuestionTxResult{}, berr
 			}
-			newSlotID, serr := a.appendBlueprintSlot(r.Context(), tx, blueprintID, slotPayload{
+			newSlotID, serr := blueprintsmodule.AppendExamBlueprintSlot(r.Context(), tx, blueprintID, toDomainSlotPayload(slotPayload{
 				CPElementID:         req.CPElementID,
 				CapaianPembelajaran: req.CapaianPembelajaran,
 				ElemenCP:            req.ElemenCP,
@@ -216,7 +216,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 				Difficulty:          req.Difficulty,
 				QuestionType:        &req.QuestionType,
 				Points:              &points,
-			})
+			}))
 			if serr != nil {
 				return examsmodule.CreateQuestionTxResult{}, serr
 			}
@@ -243,7 +243,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
 			inlinePatch := slotPayload{CPElementID: req.CPElementID, CapaianPembelajaran: req.CapaianPembelajaran, ElemenCP: req.ElemenCP, TujuanPembelajaran: req.TujuanPembelajaran, MateriPokok: req.MateriPokok, Kelas: req.Kelas, Semester: req.Semester, IndikatorSoal: req.IndikatorSoal, CognitiveLevel: req.CognitiveLevel, Difficulty: req.Difficulty}
 			if slotPayloadHasMeta(inlinePatch) {
-				if _, err := a.updateExamBlueprintSlot(r.Context(), tx, *req.BlueprintSlotID, inlinePatch); err != nil {
+				if _, err := blueprintsmodule.UpdateExamBlueprintSlot(r.Context(), tx, *req.BlueprintSlotID, toDomainSlotPayload(inlinePatch)); err != nil {
 					return examsmodule.CreateQuestionTxResult{}, err
 				}
 			}
@@ -282,33 +282,6 @@ func validateQuestionPayload(qType, content, scoringMode string, options []quest
 }
 
 // --- Update question ---
-
-func (a *App) loadExamUsesKisiKisi(ctx context.Context, tenantID, examID string) (bool, error) {
-	return examsmodule.LoadExamUsesKisiKisi(ctx, a.db, tenantID, examID)
-}
-
-// ensureExamBlueprint returns the exam's blueprint id, creating an
-// ad-hoc one when missing. Runs inside the supplied transaction so the
-// question insert and blueprint creation share a fate.
-
-func (a *App) updateExamBlueprintSlot(ctx context.Context, tx *sql.Tx, slotID string, p slotPayload) (bool, error) {
-	return blueprintsmodule.UpdateExamBlueprintSlot(ctx, tx, slotID, toDomainSlotPayload(p))
-}
-
-func (a *App) isTemplateSlotLocked(ctx context.Context, tenantID, slotID string) bool {
-	locked, err := blueprintsmodule.IsTemplateSlotLocked(ctx, a.db, tenantID, slotID)
-	return err == nil && locked
-}
-
-func (a *App) ensureExamBlueprint(ctx context.Context, tx *sql.Tx, tenantID, examID string) (string, error) {
-	return blueprintsmodule.EnsureExamBlueprint(ctx, tx, tenantID, examID)
-}
-
-// appendBlueprintSlot inserts a new slot at the end of the blueprint
-// and returns its id. Runs inside the supplied transaction.
-func (a *App) appendBlueprintSlot(ctx context.Context, tx *sql.Tx, blueprintID string, p slotPayload) (string, error) {
-	return blueprintsmodule.AppendExamBlueprintSlot(ctx, tx, blueprintID, toDomainSlotPayload(p))
-}
 
 // slotPayloadHasMeta reports whether the inline kisi-kisi fields on a
 // slot payload are non-empty. Used to decide whether handleUpdate /
