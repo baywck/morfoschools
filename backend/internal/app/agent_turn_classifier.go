@@ -33,10 +33,7 @@ func (a *App) agentTurnClassifierPrompt(ctx context.Context, tenantID, sessionID
 	if examID := strings.TrimSpace(req.Shadow.ActiveEntities["examId"]); examID != "" {
 		ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)
 		if err == nil {
-			input.ExamSubjectName = ctxResp.SubjectName
-			input.ExamGradeLevel = ctxResp.GradeLevel
-			input.ExamPhase = ctxResp.Phase
-			input.ExamCurriculumStatus = ctxResp.Status
+			input = orchestrator.ClassifierPromptInputWithExamCurriculum(input, examCurriculumInputFromApp(ctxResp))
 		}
 	}
 	return orchestrator.BuildTurnClassifierPrompt(input)

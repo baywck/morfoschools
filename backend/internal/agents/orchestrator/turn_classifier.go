@@ -15,6 +15,14 @@ type TurnClassification struct {
 	NeedsClarification bool            `json:"needsClarification,omitempty"`
 }
 
+func ClassifierPromptInputWithExamCurriculum(input ClassifierPromptInput, curr ExamCurriculumContextInput) ClassifierPromptInput {
+	input.ExamSubjectName = curr.SubjectName
+	input.ExamGradeLevel = curr.GradeLevel
+	input.ExamPhase = curr.Phase
+	input.ExamCurriculumStatus = curr.CPStatus
+	return input
+}
+
 type ClassifierPromptInput struct {
 	Route                string
 	ActiveEntities       map[string]string
