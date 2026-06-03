@@ -93,7 +93,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 	if !orchestrator.IsExamProposalWorkflow(workflow) {
 		return false
 	}
-	if orchestrator.IntentResponseHasMissingFields(orchestrator.IntentResponse{MissingFields: intent.MissingFields}) {
+	if orchestrator.IntentResponseHasMissingFields(orchestrator.IntentResponseFromMissingFields(intent.MissingFields)) {
 		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, orchestrator.MissingFieldsSituation(), orchestrator.MissingFieldsDetail(intent.MissingFields))
 		if content == "" {
 			content = orchestrator.MissingFieldsMessage(intent.MissingFields)

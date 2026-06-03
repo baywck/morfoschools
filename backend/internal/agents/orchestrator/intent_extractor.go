@@ -32,6 +32,10 @@ func IntentResponseHasMissingFields(intent IntentResponse) bool {
 	return len(intent.MissingFields) > 0
 }
 
+func IntentResponseFromMissingFields(fields []string) IntentResponse {
+	return IntentResponse{MissingFields: fields}
+}
+
 func IntentFromClassification(workflow string, args []byte) IntentResponse {
 	return IntentResponseFromRaw(workflow, workflow, args)
 }
