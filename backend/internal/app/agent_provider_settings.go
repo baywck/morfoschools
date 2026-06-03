@@ -308,7 +308,7 @@ func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiP
 	}
 	modelsJSON, _ := json.Marshal(models)
 	chatbotJSON, _ := json.Marshal(chatbotModels)
-	_, err = a.db.ExecContext(ctx, `INSERT INTO user_ai_provider_settings (user_id, tenant_id, base_url, encrypted_api_key, default_model, available_models, chatbot_models, enabled) VALUES ($1, NULLIF($2,'')::uuid, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id) DO UPDATE SET tenant_id=EXCLUDED.tenant_id, base_url=EXCLUDED.base_url, encrypted_api_key=EXCLUDED.encrypted_api_key, default_model=EXCLUDED.default_model, available_models=EXCLUDED.available_models, chatbot_models=EXCLUDED.chatbot_models, enabled=EXCLUDED.enabled, updated_at=now()`, auth.UserID, tenantID, strings.TrimRight(req.BaseURL, "/"), encrypted, defaultModel, modelsJSON, chatbotJSON, enabled)
+	err = agentruntime.SaveUserProviderSettings(ctx, a.db, agentruntime.SaveUserProviderSettingsInput{UserID: auth.UserID, TenantID: tenantID, BaseURL: strings.TrimRight(req.BaseURL, "/"), EncryptedKey: encrypted, DefaultModel: defaultModel, Available: modelsJSON, ChatbotModels: chatbotJSON, Enabled: enabled})
 	if err != nil {
 		return aiProviderSettingsResponse{}, nil, err
 	}
@@ -342,7 +342,7 @@ func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenan
 	modelsJSON, _ := json.Marshal(models)
 	chatbotJSON, _ := json.Marshal(chatbotModels)
 	roles := sanitizeRoleSlugs(req.AllowedRoles)
-	_, err = a.db.ExecContext(ctx, `INSERT INTO tenant_ai_provider_settings (tenant_id, base_url, encrypted_api_key, default_model, available_models, chatbot_models, allowed_roles, enabled, created_by, updated_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) ON CONFLICT (tenant_id) DO UPDATE SET base_url=EXCLUDED.base_url, encrypted_api_key=EXCLUDED.encrypted_api_key, default_model=EXCLUDED.default_model, available_models=EXCLUDED.available_models, chatbot_models=EXCLUDED.chatbot_models, allowed_roles=EXCLUDED.allowed_roles, enabled=EXCLUDED.enabled, updated_by=EXCLUDED.updated_by, updated_at=now()`, tenantID, strings.TrimRight(req.BaseURL, "/"), encrypted, defaultModel, modelsJSON, chatbotJSON, pqStringArrayValue(roles), enabled, auth.UserID)
+	err = agentruntime.SaveTenantProviderSettings(ctx, a.db, agentruntime.SaveTenantProviderSettingsInput{TenantID: tenantID, UserID: auth.UserID, BaseURL: strings.TrimRight(req.BaseURL, "/"), EncryptedKey: encrypted, DefaultModel: defaultModel, Available: modelsJSON, ChatbotModels: chatbotJSON, AllowedRoles: roles, Enabled: enabled})
 	if err != nil {
 		return aiProviderSettingsResponse{}, nil, err
 	}
