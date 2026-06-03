@@ -111,11 +111,7 @@ func (a *App) pendingBlueprintCreateSlotsProposalFields(r *http.Request, tenantI
 	if !orchestrator.ShouldValidateCreateBlueprintSlotsProposal(workflow) {
 		return nil
 	}
-	var args agentCreateBlueprintSlotsArgs
-	if err := orchestrator.DecodeJSONBytes(raw, &args); err != nil {
-		return orchestrator.UnreadableProposalFields()
-	}
-	return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlots(r.Context(), tenantID, userID, toBlueprintModuleCreateSlotsArgs(args))
+	return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlotsRaw(r.Context(), tenantID, userID, raw)
 }
 
 func (a *App) blueprintProposalValidationContent(r *http.Request, tenantID, userID string, fields map[string]string) string {

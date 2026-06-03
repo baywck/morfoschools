@@ -1,6 +1,9 @@
 package blueprints
 
-import "encoding/json"
+import (
+	"context"
+	"encoding/json"
+)
 
 type AgentEditBlueprintSlotsArgs struct {
 	Items []AgentEditBlueprintSlotArgs `json:"items"`
@@ -16,6 +19,14 @@ func EncodeAgentEditBlueprintSlotArgs(args AgentEditBlueprintSlotArgs) ([]byte, 
 
 func EncodeAgentEditBlueprintSlotsArgs(args AgentEditBlueprintSlotsArgs) ([]byte, error) {
 	return json.Marshal(args)
+}
+
+func (s AgentWorkflowService) ValidateCreateBlueprintSlotsRaw(ctx context.Context, tenantID, userID string, raw []byte) map[string]string {
+	args, err := DecodeAgentCreateBlueprintSlotsArgs(raw)
+	if err != nil {
+		return map[string]string{"proposal": "Proposal tidak bisa dibaca"}
+	}
+	return s.ValidateCreateBlueprintSlots(ctx, tenantID, userID, args)
 }
 
 func DecodeAgentCreateBlueprintSlotsArgs(raw []byte) (AgentCreateBlueprintSlotsArgs, error) {
