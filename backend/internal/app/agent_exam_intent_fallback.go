@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
-	"strings"
 
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	subjectsmodule "morfoschools/backend/internal/modules/subjects"
