@@ -43,8 +43,8 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 	var req struct {
 		Instruction string `json:"instruction"`
 	}
-	if err := readJSON(r, &req); err != nil || strings.TrimSpace(req.Instruction) == "" {
-		writeValidationError(w, map[string]string{"instruction": "Instruksi perubahan wajib diisi"}, r)
+	if err := readJSON(r, &req); err != nil || orchestrator.TrimmedValue(req.Instruction) == "" {
+		writeValidationError(w, orchestrator.MissingInstructionFields(), r)
 		return
 	}
 	beforePayload, err := blueprintsmodule.LoadSlotPayload(r.Context(), a.db, "exam_blueprint_slots", slotID)
@@ -72,7 +72,7 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 	}
 	diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInputFromApp(before), slotPayloadComparableInputFromApp(merged))
 	if len(diff) == 0 {
-		writeValidationError(w, map[string]string{"instruction": "AI tidak menghasilkan perubahan bermakna. Coba instruksi lebih spesifik (mis. sebutkan field dan target perubahan)."}, r)
+		writeValidationError(w, orchestrator.NoMeaningfulSlotChangeFields(), r)
 		return
 	}
 	warnings := blueprintsmodule.BlueprintSlotEditWarnings(r.Context(), a.db, slotID)

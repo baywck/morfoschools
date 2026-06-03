@@ -25,6 +25,14 @@ func IsCPRepairInstruction(instruction string) bool {
 	return strings.Contains(lower, "cp") || strings.Contains(lower, "capaian pembelajaran")
 }
 
+func MissingInstructionFields() map[string]string {
+	return map[string]string{"instruction": "Instruksi perubahan wajib diisi"}
+}
+
+func NoMeaningfulSlotChangeFields() map[string]string {
+	return map[string]string{"instruction": "AI tidak menghasilkan perubahan bermakna. Coba instruksi lebih spesifik (mis. sebutkan field dan target perubahan)."}
+}
+
 func HasTextPtr(value *string) bool {
 	return strings.TrimSpace(StringPtrValue(value)) != ""
 }
