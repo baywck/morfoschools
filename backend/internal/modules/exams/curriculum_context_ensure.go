@@ -7,7 +7,7 @@ import (
 	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 )
 
-func EnsureCurriculumContext(ctx context.Context, examsDB Queryer, curriculumDB curriculummodule.Queryer, client *http.Client, tenantID, examID string) (curriculummodule.ExamCurriculumContext, error) {
+func EnsureCurriculumContextWithClient(ctx context.Context, examsDB Queryer, curriculumDB curriculummodule.Queryer, client *http.Client, tenantID, examID string) (curriculummodule.ExamCurriculumContext, error) {
 	info, err := LoadCurriculumContextExamInfo(ctx, examsDB, tenantID, examID)
 	if err != nil {
 		return curriculummodule.ExamCurriculumContext{}, err

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	curriculummodule "morfoschools/backend/internal/modules/curriculum"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
@@ -35,5 +34,5 @@ func (a *App) handleGetExamCurriculumContext(w http.ResponseWriter, r *http.Requ
 }
 
 func (a *App) ensureExamCurriculumContext(ctx context.Context, tenantID, examID string) (curriculummodule.ExamCurriculumContext, error) {
-	return examsmodule.EnsureCurriculumContext(ctx, a.db, a.db, http.DefaultClient, tenantID, examID)
+	return examsmodule.EnsureCurriculumContextWithClient(ctx, a.db, a.db, http.DefaultClient, tenantID, examID)
 }
