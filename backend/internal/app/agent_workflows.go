@@ -16,35 +16,31 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 	case orchestrator.WorkflowCreateExamSection:
 		return a.executeAgentCreateExamSection(ctx, tenantID, userID, args)
 	case orchestrator.WorkflowCreateBlueprintSlots:
-		var createArgs agentCreateBlueprintSlotsArgs
-		if err := orchestrator.DecodeJSONBytes(args, &createArgs); err != nil {
+		createArgs, err := blueprintsmodule.DecodeAgentCreateBlueprintSlotsArgs(args)
+		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
-		blueprintID, created, err := a.blueprintAgentWorkflowService().ExecuteCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(createArgs))
+		blueprintID, created, err := a.blueprintAgentWorkflowService().ExecuteCreateBlueprintSlots(ctx, tenantID, userID, createArgs)
 		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
 		return orchestrator.NewCreateBlueprintSlotsResult(createArgs.ExamID, blueprintID, created), nil
 	case orchestrator.WorkflowEditBlueprintSlot:
-		var editArgs agentEditBlueprintSlotArgs
-		if err := orchestrator.DecodeJSONBytes(args, &editArgs); err != nil {
+		editArgs, err := blueprintsmodule.DecodeAgentEditBlueprintSlotArgs(args)
+		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
-		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlot(ctx, tenantID, userID, toBlueprintModuleEditSlotArgs(editArgs))
+		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlot(ctx, tenantID, userID, editArgs)
 		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
 		return orchestrator.NewEditBlueprintSlotResult(result.SlotID, result.ExamID, result.Status), nil
 	case orchestrator.WorkflowEditBlueprintSlots:
-		var editArgs agentEditBlueprintSlotsArgs
-		if err := orchestrator.DecodeJSONBytes(args, &editArgs); err != nil {
+		editArgs, err := blueprintsmodule.DecodeAgentEditBlueprintSlotsArgs(args)
+		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
-		items := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(editArgs.Items))
-		for _, item := range editArgs.Items {
-			items = append(items, toBlueprintModuleEditSlotArgs(item))
-		}
-		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlots(ctx, tenantID, userID, items)
+		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlots(ctx, tenantID, userID, editArgs.Items)
 		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
