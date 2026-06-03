@@ -263,7 +263,7 @@ func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProvider
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
 	}
-	return aiProviderSettingsResponse{Scope: "user", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: parseAIModels(settings.Available), ChatbotModels: parseAIModels(settings.ChatbotModels), Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
+	return aiProviderSettingsResponse{Scope: "user", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: orchestrator.ParseModels(settings.Available), ChatbotModels: orchestrator.ParseModels(settings.ChatbotModels), Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
 }
 
 func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProviderSettingsResponse, error) {
@@ -274,11 +274,11 @@ func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProv
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
 	}
-	return aiProviderSettingsResponse{Scope: "tenant", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: parseAIModels(settings.Available), ChatbotModels: parseAIModels(settings.ChatbotModels), AllowedRoles: settings.AllowedRoles, Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
+	return aiProviderSettingsResponse{Scope: "tenant", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: orchestrator.ParseModels(settings.Available), ChatbotModels: orchestrator.ParseModels(settings.ChatbotModels), AllowedRoles: settings.AllowedRoles, Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
 }
 
 func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
-	fields := validateAIProviderRequest(req, false)
+	fields := orchestrator.ValidateProviderRequest(req.BaseURL, req.APIKey)
 	if len(fields) > 0 {
 		return aiProviderSettingsResponse{}, fields, nil
 	}
@@ -290,8 +290,8 @@ func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiP
 	if len(fields) > 0 || err != nil {
 		return aiProviderSettingsResponse{}, fields, err
 	}
-	defaultModel := chooseDefaultModel(req.DefaultModel, models)
-	chatbotModels := filterModelIDs(req.ChatbotModels, models)
+	defaultModel := orchestrator.ChooseDefaultModel(req.DefaultModel, models)
+	chatbotModels := orchestrator.FilterModelIDs(req.ChatbotModels, models)
 	encrypted, err := a.encryptAIKey(apiKey)
 	if err != nil {
 		return aiProviderSettingsResponse{}, nil, err
@@ -315,7 +315,7 @@ func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiP
 }
 
 func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenantID string, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
-	fields := validateAIProviderRequest(req, true)
+	fields := orchestrator.ValidateProviderRequest(req.BaseURL, req.APIKey)
 	if len(fields) > 0 {
 		return aiProviderSettingsResponse{}, fields, nil
 	}
@@ -327,8 +327,8 @@ func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenan
 	if len(fields) > 0 || err != nil {
 		return aiProviderSettingsResponse{}, fields, err
 	}
-	defaultModel := chooseDefaultModel(req.DefaultModel, models)
-	chatbotModels := filterModelIDs(req.ChatbotModels, models)
+	defaultModel := orchestrator.ChooseDefaultModel(req.DefaultModel, models)
+	chatbotModels := orchestrator.FilterModelIDs(req.ChatbotModels, models)
 	encrypted, err := a.encryptAIKey(apiKey)
 	if err != nil {
 		return aiProviderSettingsResponse{}, nil, err
@@ -339,17 +339,13 @@ func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenan
 	}
 	modelsJSON, _ := json.Marshal(models)
 	chatbotJSON, _ := json.Marshal(chatbotModels)
-	roles := sanitizeRoleSlugs(req.AllowedRoles)
+	roles := orchestrator.SanitizeRoleSlugs(req.AllowedRoles)
 	err = agentruntime.SaveTenantProviderSettings(ctx, a.db, agentruntime.SaveTenantProviderSettingsInput{TenantID: tenantID, UserID: auth.UserID, BaseURL: strings.TrimRight(req.BaseURL, "/"), EncryptedKey: encrypted, DefaultModel: defaultModel, Available: modelsJSON, ChatbotModels: chatbotJSON, AllowedRoles: roles, Enabled: enabled})
 	if err != nil {
 		return aiProviderSettingsResponse{}, nil, err
 	}
 	settings, err := a.loadTenantAISettings(ctx, tenantID)
 	return settings, nil, err
-}
-
-func validateAIProviderRequest(req aiProviderSettingsRequest, tenant bool) map[string]string {
-	return orchestrator.ValidateProviderRequest(req.BaseURL, req.APIKey)
 }
 
 func (a *App) resolveSubmittedAPIKey(ctx context.Context, scope, id, submitted string) (string, map[string]string, error) {
@@ -405,9 +401,9 @@ func (a *App) resolveUserAIProvider(ctx context.Context, userID string) (resolve
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	models := parseAIModels(provider.ChatbotModels)
+	models := orchestrator.ParseModels(provider.ChatbotModels)
 	if len(models) == 0 {
-		models = parseAIModels(provider.Available)
+		models = orchestrator.ParseModels(provider.Available)
 	}
 	return resolvedAIProvider{Scope: "user", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
 }
@@ -417,16 +413,16 @@ func (a *App) resolveTenantAIProvider(ctx context.Context, tenantID string, user
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	if len(provider.AllowedRoles) > 0 && !rolesIntersect(provider.AllowedRoles, userRoles) {
+	if len(provider.AllowedRoles) > 0 && !orchestrator.RolesIntersect(provider.AllowedRoles, userRoles) {
 		return resolvedAIProvider{}, false
 	}
 	apiKey, err := a.decryptAIKey(provider.EncryptedKey)
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	models := parseAIModels(provider.ChatbotModels)
+	models := orchestrator.ParseModels(provider.ChatbotModels)
 	if len(models) == 0 {
-		models = parseAIModels(provider.Available)
+		models = orchestrator.ParseModels(provider.Available)
 	}
 	return resolvedAIProvider{Scope: "tenant", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
 }
@@ -575,26 +571,6 @@ func doLLMRequest(httpReq *http.Request) (*llmResponse, error) {
 		}{Role: "assistant", Content: content.String()}}}, Usage: usage}, nil
 	}
 	return nil, fmt.Errorf("failed to parse LLM response: %s", string(respBody[:min(len(respBody), 200)]))
-}
-
-func parseAIModels(raw []byte) []aiModelInfo {
-	return orchestrator.ParseModels(raw)
-}
-
-func chooseDefaultModel(selected string, models []aiModelInfo) string {
-	return orchestrator.ChooseDefaultModel(selected, models)
-}
-
-func filterModelIDs(ids []string, models []aiModelInfo) []aiModelInfo {
-	return orchestrator.FilterModelIDs(ids, models)
-}
-
-func sanitizeRoleSlugs(in []string) []string {
-	return orchestrator.SanitizeRoleSlugs(in)
-}
-
-func rolesIntersect(allowed, current []string) bool {
-	return orchestrator.RolesIntersect(allowed, current)
 }
 
 func (a *App) encryptAIKey(plain string) (string, error) {
