@@ -26,11 +26,3 @@ func slotPayloadComparable(p slotPayload) blueprint.SlotEditComparable {
 		QuestionType:        orchestrator.StringPtrValue(p.QuestionType),
 	}
 }
-
-func buildBlueprintSlotEditPreview(diff []blueprintSlotAIDiff, warnings []string) string {
-	items := make([]blueprint.SlotEditDiff, 0, len(diff))
-	for _, item := range diff {
-		items = append(items, blueprint.SlotEditDiff{Field: item.Field, Label: item.Label, Before: item.Before, After: item.After})
-	}
-	return blueprint.RenderSlotEditPreview(items, warnings)
-}
