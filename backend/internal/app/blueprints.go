@@ -231,51 +231,14 @@ func (a *App) handleUpdateBlueprintTemplate(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	parts := []string{"updated_at = now()", "version = version + 1"}
-	args := []any{}
-	idx := 1
-	add := func(col string, val any) {
-		parts = append(parts, col+" = $"+strconv.Itoa(idx))
-		args = append(args, val)
-		idx++
-	}
-	if req.Title != nil {
-		add("title", *req.Title)
-	}
-	if req.Description != nil {
-		if *req.Description == "" {
-			parts = append(parts, "description = NULL")
-		} else {
-			add("description", *req.Description)
-		}
-	}
-	if req.SubjectCode != nil {
-		if *req.SubjectCode == "" {
-			parts = append(parts, "subject_code = NULL")
-		} else {
-			add("subject_code", *req.SubjectCode)
-		}
-	}
-	if req.GradeOrPhase != nil {
-		if *req.GradeOrPhase == "" {
-			parts = append(parts, "grade_or_phase = NULL")
-		} else {
-			add("grade_or_phase", *req.GradeOrPhase)
-		}
-	}
-	if req.StrictCoverage != nil {
-		add("strict_coverage", *req.StrictCoverage)
-	}
-	if len(args) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"id": id, "status": "no_change"})
-		return
-	}
-	q := "UPDATE blueprint_templates SET " + strings.Join(parts, ", ") +
-		" WHERE id = $" + strconv.Itoa(idx) + " AND tenant_id = $" + strconv.Itoa(idx+1)
-	args = append(args, id, tenantID)
-	if _, err := a.db.ExecContext(r.Context(), q, args...); err != nil {
+	updated, err := blueprintsmodule.UpdateBlueprintTemplate(r.Context(), a.db, blueprintsmodule.UpdateTemplateInput{TemplateID: id, TenantID: tenantID, Title: req.Title, Description: req.Description, SubjectCode: req.SubjectCode, GradeOrPhase: req.GradeOrPhase, StrictCoverage: req.StrictCoverage})
+	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
 			"Could not update blueprint template", r)
+		return
+	}
+	if !updated {
+		writeJSON(w, http.StatusOK, map[string]any{"id": id, "status": "no_change"})
 		return
 	}
 	auth := AuthFromContext(r.Context())

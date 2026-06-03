@@ -15,6 +15,16 @@ type TemplateListFilter struct {
 	Offset     int
 }
 
+type UpdateTemplateInput struct {
+	TemplateID     string
+	TenantID       string
+	Title          *string
+	Description    *string
+	SubjectCode    *string
+	GradeOrPhase   *string
+	StrictCoverage *bool
+}
+
 type CreateTemplateInput struct {
 	TenantID       string
 	OwnerUserID    string
@@ -47,6 +57,56 @@ type TemplateRow struct {
 	CreatedAt       string  `json:"createdAt"`
 	UpdatedAt       string  `json:"updatedAt"`
 	CanAccess       bool    `json:"canAccess"`
+}
+
+func UpdateBlueprintTemplate(ctx context.Context, db Execer, input UpdateTemplateInput) (bool, error) {
+	parts := []string{"updated_at = now()", "version = version + 1"}
+	args := []any{}
+	idx := 1
+	add := func(col string, val any) {
+		parts = append(parts, col+" = $"+strconv.Itoa(idx))
+		args = append(args, val)
+		idx++
+	}
+	if input.Title != nil {
+		add("title", *input.Title)
+	}
+	if input.Description != nil {
+		if *input.Description == "" {
+			parts = append(parts, "description = NULL")
+		} else {
+			add("description", *input.Description)
+		}
+	}
+	if input.SubjectCode != nil {
+		if *input.SubjectCode == "" {
+			parts = append(parts, "subject_code = NULL")
+		} else {
+			add("subject_code", *input.SubjectCode)
+		}
+	}
+	if input.GradeOrPhase != nil {
+		if *input.GradeOrPhase == "" {
+			parts = append(parts, "grade_or_phase = NULL")
+		} else {
+			add("grade_or_phase", *input.GradeOrPhase)
+		}
+	}
+	if input.StrictCoverage != nil {
+		add("strict_coverage", *input.StrictCoverage)
+	}
+	if len(args) == 0 {
+		return false, nil
+	}
+	q := "UPDATE blueprint_templates SET " + strings.Join(parts, ", ") +
+		" WHERE id = $" + strconv.Itoa(idx) + " AND tenant_id = $" + strconv.Itoa(idx+1)
+	args = append(args, input.TemplateID, input.TenantID)
+	res, err := db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
 }
 
 func CreateBlueprintTemplate(ctx context.Context, db Queryer, input CreateTemplateInput) (string, error) {
