@@ -8,6 +8,7 @@ import (
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 type agentIntentResponse struct {
@@ -67,14 +68,14 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	}
 	intent, err := a.extractAgentIntent(r.Context(), tenantID, userID, roles, sessionID, req)
 	if err != nil {
-		if fallback, ok := a.buildFallbackCreateExamIntent(r.Context(), tenantID, sessionID, req.Message); ok {
-			intent = fallback
+		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
+			intent = agentIntentResponse{Intent: fallback.Intent, Workflow: fallback.Workflow, Args: fallback.RawArgs}
 		} else {
 			return false
 		}
 	} else if (intent.Intent == "discussion" || a.genericAgentCreateExamIntent(intent)) && orchestrator.ContainsCreateWord(lower) {
-		if fallback, ok := a.buildFallbackCreateExamIntent(r.Context(), tenantID, sessionID, req.Message); ok {
-			intent = fallback
+		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
+			intent = agentIntentResponse{Intent: fallback.Intent, Workflow: fallback.Workflow, Args: fallback.RawArgs}
 		}
 	}
 	return a.createAgentProposalFromIntentResponse(w, r, tenantID, userID, sessionID, req, intent)
