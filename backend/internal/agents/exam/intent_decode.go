@@ -26,6 +26,10 @@ func DecodeEditArgs(raw []byte) (EditArgs, error) {
 	return args, err
 }
 
+func DecodeGenericCreateArgs(raw []byte) (CreateArgs, error) {
+	return DecodeCreateArgs(raw)
+}
+
 func DecodeCreateSectionArgs(raw []byte) (CreateSectionArgs, error) {
 	var args CreateSectionArgs
 	err := json.Unmarshal(raw, &args)

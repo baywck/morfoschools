@@ -157,8 +157,8 @@ func (a *App) genericAgentCreateExamIntent(intent agentIntentResponse) bool {
 	if intent.Intent != string(orchestrator.WorkflowCreateExam) && intent.Workflow != string(orchestrator.WorkflowCreateExam) {
 		return false
 	}
-	var args agentCreateExamArgs
-	if err := json.Unmarshal(intent.Args, &args); err != nil {
+	args, err := examagent.DecodeGenericCreateArgs(intent.Args)
+	if err != nil {
 		return false
 	}
 	return orchestrator.IsGenericCreateExamIntent(intent.Intent, intent.Workflow, args.Title)
