@@ -62,3 +62,29 @@ type ContextMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
+
+type ContextSlotSource struct {
+	Position            int
+	ElemenCP            string
+	CapaianPembelajaran string
+	TujuanPembelajaran  string
+	MateriPokok         string
+	CognitiveLevel      string
+	QuestionType        string
+	IndikatorSoal       string
+	Connected           bool
+}
+
+func ContextSlotSummaryFromSource(slot ContextSlotSource) ContextSlotSummary {
+	return ContextSlotSummary{
+		Position:            slot.Position,
+		ElemenCP:            slot.ElemenCP,
+		CapaianPembelajaran: slot.CapaianPembelajaran,
+		TujuanPembelajaran:  slot.TujuanPembelajaran,
+		MateriPokok:         slot.MateriPokok,
+		CognitiveLevel:      slot.CognitiveLevel,
+		QuestionType:        slot.QuestionType,
+		IndikatorSoal:       slot.IndikatorSoal,
+		Connected:           slot.Connected,
+	}
+}

@@ -133,7 +133,7 @@ func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenan
 	if !ok {
 		return agentContextSlotSummary{}, false
 	}
-	return agentContextSlotSummary{
+	return orchestrator.ContextSlotSummaryFromSource(orchestrator.ContextSlotSource{
 		Position:            slot.Position,
 		ElemenCP:            slot.ElemenCP,
 		CapaianPembelajaran: slot.CapaianPembelajaran,
@@ -143,7 +143,7 @@ func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenan
 		QuestionType:        slot.QuestionType,
 		IndikatorSoal:       slot.IndikatorSoal,
 		Connected:           slot.Connected,
-	}, true
+	}), true
 }
 
 func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID string) agentContextBlueprint {
@@ -169,7 +169,7 @@ func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID st
 	bp.RecentIndicators = loaded.RecentIndicators
 	bp.PotentialDuplicateHint = loaded.PotentialDuplicateHint
 	for _, slot := range loaded.Slots {
-		bp.Slots = append(bp.Slots, agentContextSlotSummary{
+		bp.Slots = append(bp.Slots, orchestrator.ContextSlotSummaryFromSource(orchestrator.ContextSlotSource{
 			Position:            slot.Position,
 			ElemenCP:            slot.ElemenCP,
 			CapaianPembelajaran: slot.CapaianPembelajaran,
@@ -179,7 +179,7 @@ func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID st
 			QuestionType:        slot.QuestionType,
 			IndikatorSoal:       slot.IndikatorSoal,
 			Connected:           slot.Connected,
-		})
+		}))
 	}
 	return bp
 }
