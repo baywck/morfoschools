@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"net/http"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
