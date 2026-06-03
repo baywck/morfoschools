@@ -237,14 +237,6 @@ func (a *App) callLLM(ctx context.Context, messages []llmMessage) (*llmResponse,
 	return a.callLLMWithProvider(ctx, provider, messages)
 }
 
-func classifyShortReply(msg string) string {
-	return orchestrator.ClassifyShortReply(msg)
-}
-
-func isNaturalApprovalReply(normalized string) bool {
-	return orchestrator.IsNaturalApprovalReply(normalized)
-}
-
 func (a *App) handleListAISessions(w http.ResponseWriter, r *http.Request) {
 	auth := AuthFromContext(r.Context())
 	if auth == nil || auth.UserID == "" {
