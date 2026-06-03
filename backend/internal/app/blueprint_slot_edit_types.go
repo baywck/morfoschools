@@ -9,12 +9,7 @@ type agentEditBlueprintSlotArgs struct {
 	After       slotPayload `json:"after"`
 }
 
-type blueprintSlotAIDiff struct {
-	Field  string `json:"field"`
-	Label  string `json:"label"`
-	Before string `json:"before"`
-	After  string `json:"after"`
-}
+type blueprintSlotAIDiff = orchestrator.SlotEditDiff
 
 type blueprintSlotAIEditResponse struct {
 	ProposalID string                `json:"proposalId"`
