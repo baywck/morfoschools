@@ -19,12 +19,9 @@ func (a *App) validatePendingBlueprintProposal(ctx context.Context, tenantID, us
 }
 
 func (a *App) agentProposalValidationMessage(ctx context.Context, tenantID, userID string, fields map[string]string) string {
-	if len(fields) == 0 {
-		return "Proposal belum bisa disimpan karena validasi gagal."
-	}
 	msg := a.askLLMForMessage(ctx, tenantID, userID, orchestrator.ProposalValidationPrompt(), orchestrator.ProposalValidationUserContext(fields))
 	if msg != "" {
 		return msg
 	}
-	return orchestrator.ProposalValidationFallbackMessage(fields)
+	return orchestrator.ProposalValidationFailureMessage(fields)
 }

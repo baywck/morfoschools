@@ -88,6 +88,13 @@ func intFromAny(v any) int {
 	return 0
 }
 
+func ProposalValidationFailureMessage(fields map[string]string) string {
+	if len(fields) == 0 {
+		return "Proposal belum bisa disimpan karena validasi gagal."
+	}
+	return ProposalValidationFallbackMessage(fields)
+}
+
 func ProposalValidationFallbackMessage(fields map[string]string) string {
 	keys := make([]string, 0, len(fields))
 	for key := range fields {
