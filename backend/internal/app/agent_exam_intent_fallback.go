@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 
 	agentruntime "morfoschools/backend/internal/agents/runtime"
