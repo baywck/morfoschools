@@ -10,14 +10,7 @@ import (
 )
 
 func examCurriculumInputFromApp(curr curriculummodule.ExamCurriculumContext) orchestrator.ExamCurriculumContextInput {
-	out := orchestrator.ExamCurriculumContextInput{SubjectName: curr.SubjectName, GradeLevel: curr.GradeLevel, Phase: curr.Phase, CPStatus: curr.Status, CPSource: curr.Source, Warnings: curr.Warnings}
-	if curr.Reference != nil {
-		out.GeneralCP = curr.Reference.GeneralCP
-	}
-	for _, element := range curr.Elements {
-		out.Elements = append(out.Elements, orchestrator.CurriculumElementInput{Name: element.Name, Content: element.Content})
-	}
-	return out
+	return orchestrator.ExamCurriculumInputFromModule(curr)
 }
 
 func (a *App) registerExamCurriculumContextRoutes(mux *http.ServeMux) {
