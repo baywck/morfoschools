@@ -115,7 +115,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 			writeValidationError(w, fields, r)
 			return true
 		}
-		cleanArgs, _ = json.Marshal(args)
+		cleanArgs, _ = examagent.EncodeCreateArgs(args)
 		preview = a.buildAgentCreateExamPreview(args)
 	} else if workflow == orchestrator.WorkflowEditExam {
 		args, err := examagent.DecodeEditArgs(intent.Args)
