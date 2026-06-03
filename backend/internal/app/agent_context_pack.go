@@ -45,7 +45,7 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 }
 
 func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string) (string, string) {
-	if a.db == nil || strings.TrimSpace(sessionID) == "" {
+	if a.db == nil || orchestrator.EmptyScopedSession(sessionID) {
 		return "", ""
 	}
 	scopeKey, err := agentruntime.LoadSessionScopeKey(ctx, a.db, sessionID)
@@ -54,9 +54,9 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 	}
 	examID, ok := orchestrator.ExamIDFromScopeKey(scopeKey)
 	if !ok {
-		return "", strings.TrimSpace(scopeKey)
+		return "", orchestrator.ScopeKeyOrGlobal(scopeKey)
 	}
-	return examID, strings.TrimSpace(scopeKey)
+	return examID, orchestrator.ScopeKeyOrGlobal(scopeKey)
 }
 
 func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []orchestrator.ContextMessage {

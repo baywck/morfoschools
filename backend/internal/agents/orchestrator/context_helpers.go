@@ -24,6 +24,18 @@ func HasLLMContent(content string) bool {
 	return strings.TrimSpace(content) != ""
 }
 
+func EmptyScopedSession(sessionID string) bool {
+	return strings.TrimSpace(sessionID) == ""
+}
+
+func ScopeKeyOrGlobal(scopeKey string) string {
+	trimmed := strings.TrimSpace(scopeKey)
+	if trimmed == "" {
+		return "global"
+	}
+	return trimmed
+}
+
 func ActiveExamID(active map[string]string) string {
 	if active == nil {
 		return ""
