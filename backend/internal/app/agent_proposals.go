@@ -3,12 +3,11 @@ package app
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
 	"strings"
 	"time"
 
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
@@ -119,49 +118,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 // the concrete counts the workflow returned, so the chat can never claim a
 // generic success when nothing was actually written.
 func summarizeAgentProposalResult(result orchestrator.WorkflowResult) string {
-	switch result.Workflow {
-	case orchestrator.WorkflowCreateBlueprintSlots:
-		n := intFromAny(result.Data["createdSlots"])
-		if n <= 0 {
-			return "⚠️ Tidak ada slot kisi-kisi yang dibuat. Proposal tidak berisi slot valid."
-		}
-		return fmt.Sprintf("✅ %d slot kisi-kisi berhasil dibuat.", n)
-	case orchestrator.WorkflowEditBlueprintSlot:
-		return "✅ Slot kisi-kisi berhasil diperbarui."
-	case orchestrator.WorkflowEditBlueprintSlots:
-		n := intFromAny(result.Data["updatedSlots"])
-		if n <= 0 {
-			return "⚠️ Tidak ada slot yang diperbarui."
-		}
-		return fmt.Sprintf("✅ %d slot kisi-kisi berhasil diperbarui.", n)
-	case orchestrator.WorkflowCreateExam:
-		content := "✅ Exam berhasil dibuat."
-		if examID, ok := result.Data["examId"].(string); ok && examID != "" {
-			content += "\n\nExam ID: " + examID
-		}
-		return content
-	case orchestrator.WorkflowCreateExamSection:
-		return "✅ Bagian/section exam berhasil dibuat."
-	case orchestrator.WorkflowEditExam:
-		return "✅ Detail exam berhasil diperbarui."
-	}
-	content := "✅ Proposal dikonfirmasi dan berhasil disimpan."
-	if examID, ok := result.Data["examId"].(string); ok && examID != "" {
-		content += "\n\nExam ID: " + examID
-	}
-	return content
-}
-
-func intFromAny(v any) int {
-	switch n := v.(type) {
-	case int:
-		return n
-	case int64:
-		return int(n)
-	case float64:
-		return int(n)
-	}
-	return 0
+	return orchestrator.SummarizeProposalResult(result)
 }
 
 func (a *App) handleAgentCancel(w http.ResponseWriter, r *http.Request) {

@@ -29,6 +29,52 @@ func FormatValidationFields(fields map[string]string) string {
 	return detail.String()
 }
 
+func SummarizeProposalResult(result WorkflowResult) string {
+	switch result.Workflow {
+	case WorkflowCreateBlueprintSlots:
+		n := intFromAny(result.Data["createdSlots"])
+		if n <= 0 {
+			return "⚠️ Tidak ada slot kisi-kisi yang dibuat. Proposal tidak berisi slot valid."
+		}
+		return fmt.Sprintf("✅ %d slot kisi-kisi berhasil dibuat.", n)
+	case WorkflowEditBlueprintSlot:
+		return "✅ Slot kisi-kisi berhasil diperbarui."
+	case WorkflowEditBlueprintSlots:
+		n := intFromAny(result.Data["updatedSlots"])
+		if n <= 0 {
+			return "⚠️ Tidak ada slot yang diperbarui."
+		}
+		return fmt.Sprintf("✅ %d slot kisi-kisi berhasil diperbarui.", n)
+	case WorkflowCreateExam:
+		content := "✅ Exam berhasil dibuat."
+		if examID, ok := result.Data["examId"].(string); ok && examID != "" {
+			content += "\n\nExam ID: " + examID
+		}
+		return content
+	case WorkflowCreateExamSection:
+		return "✅ Bagian/section exam berhasil dibuat."
+	case WorkflowEditExam:
+		return "✅ Detail exam berhasil diperbarui."
+	}
+	content := "✅ Proposal dikonfirmasi dan berhasil disimpan."
+	if examID, ok := result.Data["examId"].(string); ok && examID != "" {
+		content += "\n\nExam ID: " + examID
+	}
+	return content
+}
+
+func intFromAny(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case int64:
+		return int(n)
+	case float64:
+		return int(n)
+	}
+	return 0
+}
+
 func ProposalValidationFallbackMessage(fields map[string]string) string {
 	keys := make([]string, 0, len(fields))
 	for key := range fields {
