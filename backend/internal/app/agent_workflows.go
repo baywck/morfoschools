@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 
@@ -70,38 +69,4 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 	default:
 		return agentWorkflowResult{}, fmt.Errorf("unsupported agent workflow: %s", workflow)
 	}
-}
-
-func (a *App) ensureExamBlueprintContainer(ctx context.Context, tx *sql.Tx, tenantID, examID, title string) (string, error) {
-	var blueprintID string
-	err := tx.QueryRowContext(ctx,
-		`SELECT id::text FROM exam_blueprints WHERE exam_id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&blueprintID)
-	if err == nil {
-		return blueprintID, nil
-	}
-	if err != sql.ErrNoRows {
-		return "", err
-	}
-	var curriculumID string
-	if err := tx.QueryRowContext(ctx, `SELECT id::text FROM curricula WHERE code = 'merdeka' LIMIT 1`).Scan(&curriculumID); err != nil {
-		return "", err
-	}
-	if title == "" {
-		title = "Kisi-Kisi"
-	}
-	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO exam_blueprints (
-		    tenant_id, exam_id, source_template_id, source_template_version,
-		    created_via, title, description, curriculum_id,
-		    blueprint_type, total_slots, total_points, strict_coverage, status
-		) VALUES ($1, $2, NULL, NULL, 'manual', $3, NULL, $4,
-		          'reguler', 0, 0, false, 'draft')
-		RETURNING id::text`,
-		tenantID, examID, title, curriculumID,
-	).Scan(&blueprintID); err != nil {
-		return "", err
-	}
-	return blueprintID, nil
 }

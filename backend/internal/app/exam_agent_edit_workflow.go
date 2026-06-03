@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
@@ -170,7 +171,7 @@ func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string,
 	}
 	blueprintID := ""
 	if args.UsesKisiKisi != nil && *args.UsesKisiKisi {
-		blueprintID, err = a.ensureExamBlueprintContainer(ctx, tx, tenantID, args.ExamID, "Kisi-Kisi")
+		blueprintID, err = blueprintsmodule.EnsureExamBlueprintWithTitle(ctx, tx, tenantID, args.ExamID, "Kisi-Kisi")
 		if err != nil {
 			return agentWorkflowResult{}, err
 		}

@@ -9,6 +9,15 @@ import (
 )
 
 func EnsureExamBlueprint(ctx context.Context, tx DBTX, tenantID, examID string) (string, error) {
+	var title string
+	_ = tx.QueryRowContext(ctx,
+		`SELECT title FROM exams WHERE id = $1 AND tenant_id = $2`,
+		examID, tenantID,
+	).Scan(&title)
+	return EnsureExamBlueprintWithTitle(ctx, tx, tenantID, examID, title)
+}
+
+func EnsureExamBlueprintWithTitle(ctx context.Context, tx DBTX, tenantID, examID, title string) (string, error) {
 	var blueprintID string
 	err := tx.QueryRowContext(ctx,
 		`SELECT id::text FROM exam_blueprints WHERE exam_id = $1 AND tenant_id = $2`,
@@ -28,13 +37,8 @@ func EnsureExamBlueprint(ctx context.Context, tx DBTX, tenantID, examID string) 
 		return "", err
 	}
 
-	var examTitle string
-	_ = tx.QueryRowContext(ctx,
-		`SELECT title FROM exams WHERE id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&examTitle)
-	if examTitle == "" {
-		examTitle = "Kisi-Kisi"
+	if title == "" {
+		title = "Kisi-Kisi"
 	}
 
 	if err := tx.QueryRowContext(ctx, `
@@ -45,7 +49,7 @@ func EnsureExamBlueprint(ctx context.Context, tx DBTX, tenantID, examID string) 
 		) VALUES ($1, $2, NULL, NULL, 'manual', $3, NULL, $4,
 		          'reguler', 0, 0, false, 'draft')
 		RETURNING id::text`,
-		tenantID, examID, examTitle, curriculumID,
+		tenantID, examID, title, curriculumID,
 	).Scan(&blueprintID); err != nil {
 		return "", err
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
@@ -143,7 +144,7 @@ func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID strin
 	sectionID := created.DefaultSectionID
 	blueprintID := ""
 	if args.UsesKisiKisi {
-		blueprintID, err = a.ensureExamBlueprintContainer(ctx, tx, tenantID, examID, strings.TrimSpace(args.Title))
+		blueprintID, err = blueprintsmodule.EnsureExamBlueprintWithTitle(ctx, tx, tenantID, examID, strings.TrimSpace(args.Title))
 		if err != nil {
 			return agentWorkflowResult{}, err
 		}
