@@ -2,6 +2,7 @@ package exams
 
 import (
 	"context"
+	"encoding/json"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
@@ -15,11 +16,11 @@ type AgentFallbackIntentInput struct {
 }
 
 type AgentFallbackIntentArgs struct {
-	ExamType     string
-	UsesKisiKisi bool
-	GradeLevel   string
-	SubjectName  string
-	Title        string
+	ExamType     string  `json:"examType"`
+	UsesKisiKisi bool    `json:"usesKisiKisi"`
+	GradeLevel   *string `json:"gradeLevel,omitempty"`
+	SubjectName  string  `json:"subjectName"`
+	Title        string  `json:"title"`
 }
 
 type AgentFallbackIntentResult struct {
@@ -31,6 +32,7 @@ type AgentFallbackIntentResult struct {
 	SubjectName  string
 	Title        string
 	Args         AgentFallbackIntentArgs
+	RawArgs      json.RawMessage
 }
 
 func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentruntime.RowQueryer, subjects subjectsmodule.Queryer, input AgentFallbackIntentInput) (AgentFallbackIntentResult, bool) {
@@ -46,7 +48,11 @@ func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentrunti
 	if !ok {
 		return AgentFallbackIntentResult{}, false
 	}
-	args := AgentFallbackIntentArgs{ExamType: fallback.ExamType, UsesKisiKisi: fallback.UsesKisiKisi, GradeLevel: fallback.GradeLevel, SubjectName: fallback.SubjectName, Title: fallback.Title}
+	args := AgentFallbackIntentArgs{ExamType: fallback.ExamType, UsesKisiKisi: fallback.UsesKisiKisi, SubjectName: fallback.SubjectName, Title: fallback.Title}
+	if fallback.GradeLevel != "" {
+		grade := fallback.GradeLevel
+		args.GradeLevel = &grade
+	}
 	return AgentFallbackIntentResult{
 		Intent:       fallback.Intent,
 		Workflow:     fallback.Workflow,
@@ -56,5 +62,6 @@ func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentrunti
 		SubjectName:  fallback.SubjectName,
 		Title:        fallback.Title,
 		Args:         args,
+		RawArgs:      orchestrator.MustJSONBytes(args),
 	}, true
 }
