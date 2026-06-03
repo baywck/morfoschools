@@ -37,9 +37,9 @@ func (a *App) agentRecentPlainContext(ctx context.Context, sessionID string) str
 }
 
 func (a *App) inferAgentSubjectName(ctx context.Context, tenantID, lower string) string {
-	names, err := subjectsmodule.ListSubjectNamesByLength(ctx, a.db, tenantID)
+	subject, err := subjectsmodule.InferSubjectName(ctx, a.db, tenantID, lower)
 	if err != nil {
 		return ""
 	}
-	return orchestrator.MatchSubjectName(lower, names)
+	return subject
 }

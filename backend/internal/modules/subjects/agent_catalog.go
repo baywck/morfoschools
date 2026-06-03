@@ -1,6 +1,9 @@
 package subjects
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 type Rows interface {
 	Next() bool
@@ -26,6 +29,19 @@ func ListSubjectNames(ctx context.Context, db Queryer, tenantID string, limit in
 		}
 	}
 	return names, nil
+}
+
+func InferSubjectName(ctx context.Context, db Queryer, tenantID, lower string) (string, error) {
+	names, err := ListSubjectNamesByLength(ctx, db, tenantID)
+	if err != nil {
+		return "", err
+	}
+	for _, name := range names {
+		if strings.Contains(lower, strings.ToLower(name)) {
+			return name, nil
+		}
+	}
+	return "", nil
 }
 
 func ListSubjectNamesByLength(ctx context.Context, db Queryer, tenantID string) ([]string, error) {
