@@ -20,6 +20,15 @@ func BlueprintSlotEditRepairPrompt(prompt string) string {
 	return prompt + " Output sebelumnya tidak valid/terpotong. Perbaiki menjadi JSON valid saja, satu object slot lengkap, tanpa markdown."
 }
 
+func IsCPRepairInstruction(instruction string) bool {
+	lower := strings.ToLower(instruction)
+	return strings.Contains(lower, "cp") || strings.Contains(lower, "capaian pembelajaran")
+}
+
+func ShouldDeterministicCPRepair(instruction string, beforeCP, beforeElement *string) bool {
+	return IsCPRepairInstruction(instruction) && strings.TrimSpace(StringPtrValue(beforeCP)) == "" && strings.TrimSpace(StringPtrValue(beforeElement)) != ""
+}
+
 func ExtractSlotEditJSONContent(content string) string {
 	content = strings.TrimSpace(content)
 	content = strings.TrimPrefix(content, "```json")

@@ -11,14 +11,7 @@ import (
 )
 
 func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantID, examID, instruction string, before slotPayload) (slotPayload, bool) {
-	lower := strings.ToLower(instruction)
-	if !(strings.Contains(lower, "cp") || strings.Contains(lower, "capaian pembelajaran")) {
-		return slotPayload{}, false
-	}
-	if before.CapaianPembelajaran != nil && strings.TrimSpace(*before.CapaianPembelajaran) != "" {
-		return slotPayload{}, false
-	}
-	if before.ElemenCP == nil || strings.TrimSpace(*before.ElemenCP) == "" {
+	if !orchestrator.ShouldDeterministicCPRepair(instruction, before.CapaianPembelajaran, before.ElemenCP) {
 		return slotPayload{}, false
 	}
 	ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)
