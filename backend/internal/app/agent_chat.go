@@ -140,9 +140,9 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 		return "", nil, resp.Usage.TotalTokens, fmt.Errorf("empty LLM response")
 	}
 	out := strings.TrimSpace(resp.Choices[0].Message.Content)
-	content, actions := extractStructuredAgentSuggestedActions(out)
+	content, actions := orchestrator.ExtractStructuredSuggestedActions(out)
 	if len(actions) == 0 {
-		actions = extractAgentSuggestedActions(content)
+		actions = orchestrator.ExtractSuggestedActions(content)
 	}
 	return content, actions, resp.Usage.TotalTokens, nil
 }
