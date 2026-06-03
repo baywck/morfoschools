@@ -32,7 +32,7 @@ func (s blueprintAgentStoreAdapter) LoadContext(ctx context.Context, req bluepri
 
 func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID, examID string) (blueprint.AuditFacts, error) {
 	facts := s.app.auditAgentBlueprintSlots(ctx, tenantID, examID)
-	return blueprint.AuditFacts{Source: facts.Source, TotalSlots: facts.TotalSlots, TopIssues: blueprintIssuesFromApp(facts.TopIssues)}, nil
+	return blueprint.AuditFacts{Source: facts.Source, TotalSlots: facts.TotalSlots, TopIssues: orchestrator.BlueprintIssuesFromContext(facts.TopIssues)}, nil
 }
 
 func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
@@ -75,7 +75,7 @@ func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blue
 			return nil, fmt.Errorf("invalid blueprint slot edit: %s", orchestrator.MustJSON(errs))
 		}
 		diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInput(before), slotPayloadComparableInput(merged))
-		edits = append(edits, blueprint.SlotEdit{SlotID: slot.ID, Before: slot, After: blueprintDraftFromSlotPayload(slot.Position, merged), Diff: blueprintDiffsFromApp(diff)})
+		edits = append(edits, blueprint.SlotEdit{SlotID: slot.ID, Before: slot, After: blueprintDraftFromSlotPayload(slot.Position, merged), Diff: orchestrator.BlueprintDiffsFromSlotEditDiff(diff)})
 	}
 	return edits, nil
 }
@@ -231,10 +231,10 @@ func blueprintContextFromPack(pack agentContextPack) blueprint.Context {
 		Curriculum: blueprint.CurriculumContext{
 			Warnings: pack.Notes,
 		},
-		Blueprint: blueprint.BlueprintContext{ExistingSlotCount: pack.Blueprint.ExistingSlotCount, Slots: blueprintSlotsFromApp(pack.Blueprint.Slots), RequestedSlots: blueprintSlotsFromApp(pack.Blueprint.RequestedSlots)},
+		Blueprint: blueprint.BlueprintContext{ExistingSlotCount: pack.Blueprint.ExistingSlotCount, Slots: orchestrator.BlueprintSlotsFromContext(pack.Blueprint.Slots), RequestedSlots: orchestrator.BlueprintSlotsFromContext(pack.Blueprint.RequestedSlots)},
 	}
 	if pack.BlueprintAudit.Source != "" {
-		audit := blueprint.AuditFacts{Source: pack.BlueprintAudit.Source, TotalSlots: pack.BlueprintAudit.TotalSlots, TopIssues: blueprintIssuesFromApp(pack.BlueprintAudit.TopIssues)}
+		audit := blueprint.AuditFacts{Source: pack.BlueprintAudit.Source, TotalSlots: pack.BlueprintAudit.TotalSlots, TopIssues: orchestrator.BlueprintIssuesFromContext(pack.BlueprintAudit.TopIssues)}
 		ctx.Audit = &audit
 	}
 	return ctx
@@ -247,14 +247,6 @@ func blueprintCurriculumFromApp(curr examCurriculumContextResponse) blueprint.Cu
 	}
 	for _, element := range curr.Elements {
 		out.Elements = append(out.Elements, blueprint.CurriculumElement{Name: element.Name, Content: element.Content})
-	}
-	return out
-}
-
-func blueprintSlotsFromApp(slots []agentContextSlotSummary) []blueprint.SlotSummary {
-	out := make([]blueprint.SlotSummary, 0, len(slots))
-	for _, slot := range slots {
-		out = append(out, blueprint.SlotSummary{Position: slot.Position, ElemenCP: slot.ElemenCP, CapaianPembelajaran: slot.CapaianPembelajaran, TujuanPembelajaran: slot.TujuanPembelajaran, MateriPokok: slot.MateriPokok, CognitiveLevel: slot.CognitiveLevel, IndikatorSoal: slot.IndikatorSoal, QuestionType: slot.QuestionType, Connected: slot.Connected})
 	}
 	return out
 }
@@ -273,20 +265,4 @@ func blueprintDraftFromSlotPayload(position int, payload slotPayload) blueprint.
 		points = *payload.Points
 	}
 	return blueprint.SlotDraft{Position: position, CapaianPembelajaran: orchestrator.StringPtrValue(payload.CapaianPembelajaran), ElemenCP: orchestrator.StringPtrValue(payload.ElemenCP), TujuanPembelajaran: orchestrator.StringPtrValue(payload.TujuanPembelajaran), MateriPokok: orchestrator.StringPtrValue(payload.MateriPokok), CognitiveLevel: orchestrator.StringPtrValue(payload.CognitiveLevel), IndikatorSoal: orchestrator.StringPtrValue(payload.IndikatorSoal), QuestionType: orchestrator.StringPtrValue(payload.QuestionType), Points: points}
-}
-
-func blueprintDiffsFromApp(diff []blueprintSlotAIDiff) []blueprint.SlotEditDiff {
-	out := make([]blueprint.SlotEditDiff, 0, len(diff))
-	for _, item := range diff {
-		out = append(out, blueprint.SlotEditDiff{Field: item.Field, Label: item.Label, Before: item.Before, After: item.After})
-	}
-	return out
-}
-
-func blueprintIssuesFromApp(issues []agentContextBlueprintIssue) []blueprint.AuditIssue {
-	out := make([]blueprint.AuditIssue, 0, len(issues))
-	for _, issue := range issues {
-		out = append(out, blueprint.AuditIssue{Severity: blueprint.Severity(issue.Severity), Code: issue.Code, Field: issue.Field, Positions: issue.Positions, Message: issue.Message})
-	}
-	return out
 }
