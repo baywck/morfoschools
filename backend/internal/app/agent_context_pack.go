@@ -12,12 +12,10 @@ import (
 )
 
 type agentContextPack = orchestrator.ContextPack
-type agentContextExam = orchestrator.ContextExam
 type agentContextBlueprint = orchestrator.ContextBlueprint
 type agentContextBlueprintAudit = orchestrator.ContextBlueprintAudit
 type agentContextBlueprintIssue = orchestrator.ContextBlueprintIssue
 type agentContextSlotSummary = orchestrator.ContextSlotSummary
-type agentContextMessage = orchestrator.ContextMessage
 
 func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) agentContextPack {
 	pack := agentContextPack{SessionID: sessionID}
@@ -69,7 +67,7 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 	return examID, strings.TrimSpace(scopeKey)
 }
 
-func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []agentContextMessage {
+func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []orchestrator.ContextMessage {
 	if sessionID == "" || a.db == nil {
 		return nil
 	}
