@@ -19,6 +19,14 @@ type ExamCurriculumContextInput struct {
 	Warnings    []string
 }
 
+func DiscussionPromptFromExamCurriculum(examID string, in ExamCurriculumContextInput) DiscussionPromptInput {
+	out := DiscussionPromptInput{ExamID: examID, SubjectName: in.SubjectName, GradeLevel: in.GradeLevel, Phase: in.Phase, CPStatus: in.CPStatus, CPSource: in.CPSource, Warnings: in.Warnings, GeneralCP: in.GeneralCP}
+	for _, element := range in.Elements {
+		out.Elements = append(out.Elements, DiscussionPromptElement{Name: element.Name, Content: element.Content})
+	}
+	return out
+}
+
 func ContextExamFromExamCurriculum(in ExamCurriculumContextInput) ContextExam {
 	return ContextExamFromCurriculum(ContextExamInput{SubjectName: in.SubjectName, GradeLevel: in.GradeLevel, Phase: in.Phase, CPStatus: in.CPStatus, CPSource: in.CPSource})
 }

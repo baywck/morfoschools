@@ -156,7 +156,7 @@ func (a *App) discussionSystemPrompt(ctx context.Context, tenantID string, activ
 	input := orchestrator.DiscussionPromptInput{}
 	if examID := strings.TrimSpace(active["examId"]); examID != "" && a.db != nil {
 		if ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID); err == nil {
-			input = discussionPromptInputFromApp(examID, ctxResp)
+			input = orchestrator.DiscussionPromptFromExamCurriculum(examID, examCurriculumInputFromApp(ctxResp))
 		}
 	}
 	return orchestrator.BuildDiscussionSystemPrompt(input)
