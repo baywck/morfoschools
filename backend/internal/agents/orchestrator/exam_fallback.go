@@ -19,19 +19,6 @@ type FallbackCreateExamResult struct {
 	Title        string
 }
 
-func RecentPlainContext(parts []string) string {
-	return strings.Join(parts, "\n")
-}
-
-func MatchSubjectName(lower string, names []string) string {
-	for _, name := range names {
-		if strings.Contains(lower, strings.ToLower(name)) {
-			return name
-		}
-	}
-	return ""
-}
-
 func FallbackContext(message, recentContext string) string {
 	return strings.ToLower(strings.TrimSpace(message + "\n" + recentContext))
 }
