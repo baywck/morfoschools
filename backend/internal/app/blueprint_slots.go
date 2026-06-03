@@ -94,18 +94,6 @@ func fromDomainSlotPayload(p blueprintsdomain.SlotPayload) slotPayload {
 	}
 }
 
-// nextSlotPosition returns max(position)+1 for the parent.
-func (a *App) nextSlotPosition(r *http.Request, table, parentCol, parentID string) int {
-	return blueprintsmodule.NextSlotPosition(r.Context(), a.db, table, parentCol, parentID)
-}
-
-// recomputeBlueprintTotals refreshes total_slots and total_points
-// after slot insert/update/delete. Called by both template and exam
-// blueprint slot handlers.
-func (a *App) recomputeBlueprintTotals(r *http.Request, parentTable, slotsTable, parentCol, parentID string) {
-	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, parentTable, slotsTable, parentCol, parentID)
-}
-
 // =========================================================================
 // Template slot handlers
 // =========================================================================
@@ -150,7 +138,7 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pos := defaultInt(p.Position, a.nextSlotPosition(r, "blueprint_template_slots", "template_id", templateID))
+	pos := defaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID))
 	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID, pos, toDomainSlotPayload(p))
 	if err != nil {
 		a.logger.Error("create template slot failed", "error", err)
@@ -159,7 +147,7 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a.recomputeBlueprintTotals(r, "blueprint_templates", "blueprint_template_slots",
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
 		"template_id", templateID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &tenantID, auth.UserID,
@@ -230,7 +218,7 @@ func (a *App) handleBulkAddTemplateSlots(w http.ResponseWriter, r *http.Request)
 	}
 	ids := result.IDs
 
-	a.recomputeBlueprintTotals(r, "blueprint_templates", "blueprint_template_slots",
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
 		"template_id", templateID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &tenantID, auth.UserID,
@@ -283,7 +271,7 @@ func (a *App) handleUpdateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
 		return
 	}
-	a.recomputeBlueprintTotals(r, "blueprint_templates", "blueprint_template_slots",
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
 		"template_id", parent.TemplateID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &parent.TenantID, auth.UserID,
@@ -314,7 +302,7 @@ func (a *App) handleDeleteTemplateSlot(w http.ResponseWriter, r *http.Request) {
 			"Could not delete slot", r)
 		return
 	}
-	a.recomputeBlueprintTotals(r, "blueprint_templates", "blueprint_template_slots",
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
 		"template_id", parent.TemplateID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &parent.TenantID, auth.UserID,
@@ -451,14 +439,14 @@ func (a *App) handleCreateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, errs, r)
 		return
 	}
-	pos := defaultInt(p.Position, a.nextSlotPosition(r, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
+	pos := defaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
 	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID, pos, toDomainSlotPayload(p))
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
 			"Could not create slot", r)
 		return
 	}
-	a.recomputeBlueprintTotals(r, "exam_blueprints", "exam_blueprint_slots",
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "exam_blueprints", "exam_blueprint_slots",
 		"exam_blueprint_id", ref.BlueprintID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &tenantID, auth.UserID,
@@ -512,7 +500,7 @@ func (a *App) handleUpdateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
 		return
 	}
-	a.recomputeBlueprintTotals(r, "exam_blueprints", "exam_blueprint_slots",
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "exam_blueprints", "exam_blueprint_slots",
 		"exam_blueprint_id", blueprintID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &tenantID, auth.UserID,
@@ -545,7 +533,7 @@ func (a *App) handleDeleteExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 			"Could not delete slot", r)
 		return
 	}
-	a.recomputeBlueprintTotals(r, "exam_blueprints", "exam_blueprint_slots",
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "exam_blueprints", "exam_blueprint_slots",
 		"exam_blueprint_id", blueprintID)
 	auth := AuthFromContext(r.Context())
 	a.audit(r.Context(), &tenantID, auth.UserID,
