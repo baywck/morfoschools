@@ -67,13 +67,13 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	}
 	intent, err := a.extractAgentIntent(r.Context(), tenantID, userID, roles, sessionID, req)
 	if err != nil {
-		if fallback, ok := a.fallbackCreateExamIntent(r.Context(), tenantID, sessionID, req.Message); ok {
+		if fallback, ok := a.buildFallbackCreateExamIntent(r.Context(), tenantID, sessionID, req.Message); ok {
 			intent = fallback
 		} else {
 			return false
 		}
 	} else if (intent.Intent == "discussion" || a.genericAgentCreateExamIntent(intent)) && orchestrator.ContainsCreateWord(lower) {
-		if fallback, ok := a.fallbackCreateExamIntent(r.Context(), tenantID, sessionID, req.Message); ok {
+		if fallback, ok := a.buildFallbackCreateExamIntent(r.Context(), tenantID, sessionID, req.Message); ok {
 			intent = fallback
 		}
 	}
