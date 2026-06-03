@@ -36,6 +36,10 @@ func ScopeKeyOrGlobal(scopeKey string) string {
 	return trimmed
 }
 
+func HasSessionStore(sessionID string, hasDB bool) bool {
+	return hasDB && strings.TrimSpace(sessionID) != ""
+}
+
 func ActiveExamID(active map[string]string) string {
 	if active == nil {
 		return ""

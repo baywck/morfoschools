@@ -60,7 +60,7 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 }
 
 func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []orchestrator.ContextMessage {
-	if sessionID == "" || a.db == nil {
+	if !orchestrator.HasSessionStore(sessionID, a.db != nil) {
 		return nil
 	}
 	messages, err := agentruntime.LoadRecentMessages(ctx, a.db, sessionID, limit)
