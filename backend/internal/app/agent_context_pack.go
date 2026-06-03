@@ -62,12 +62,11 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 	if err != nil {
 		return "", ""
 	}
-	scopeKey = strings.TrimSpace(scopeKey)
-	if !strings.HasPrefix(scopeKey, "exam:") {
-		return "", scopeKey
+	examID, ok := orchestrator.ExamIDFromScopeKey(scopeKey)
+	if !ok {
+		return "", strings.TrimSpace(scopeKey)
 	}
-	examID := strings.TrimSpace(strings.TrimPrefix(scopeKey, "exam:"))
-	return examID, scopeKey
+	return examID, strings.TrimSpace(scopeKey)
 }
 
 func agentBlueprintQualityRubric() []string {

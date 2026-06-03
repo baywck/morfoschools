@@ -5,6 +5,15 @@ import (
 	"strings"
 )
 
+func ExamIDFromScopeKey(scopeKey string) (string, bool) {
+	scopeKey = strings.TrimSpace(scopeKey)
+	if !strings.HasPrefix(scopeKey, "exam:") {
+		return "", false
+	}
+	examID := strings.TrimSpace(strings.TrimPrefix(scopeKey, "exam:"))
+	return examID, examID != ""
+}
+
 func MustJSON(v any) string {
 	b, err := json.Marshal(v)
 	if err != nil {
