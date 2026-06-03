@@ -74,7 +74,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		} else {
 			return false
 		}
-	} else if (intent.Intent == "discussion" || a.genericAgentCreateExamIntent(intent)) && orchestrator.ContainsCreateWord(lower) {
+	} else if (orchestrator.IsDiscussionIntent(intent.Intent) || a.genericAgentCreateExamIntent(intent)) && orchestrator.ContainsCreateWord(lower) {
 		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
 			raw := orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs)
 			intent = agentIntentResponse{Intent: raw.Intent, Workflow: raw.Workflow, Args: raw.Args}

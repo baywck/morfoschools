@@ -27,6 +27,10 @@ type IntentResponse struct {
 	Args     []byte
 }
 
+func IsDiscussionIntent(intent string) bool {
+	return intent == "discussion"
+}
+
 func EmptyJSONArgsNeeded(args []byte) bool {
 	return len(args) == 0 || string(args) == "null"
 }
