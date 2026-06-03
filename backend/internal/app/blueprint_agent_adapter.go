@@ -41,17 +41,13 @@ func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, session
 }
 
 func (s blueprintAgentStoreAdapter) LoadSlotsByPosition(ctx context.Context, tenantID, examID string, positions []int) ([]blueprint.SlotSummary, error) {
-	out := make([]blueprint.SlotSummary, 0, len(positions))
-	for _, position := range positions {
-		slotID, err := blueprintsmodule.FindExamBlueprintSlotIDByPosition(ctx, s.app.db, tenantID, examID, position)
-		if err != nil || slotID == "" {
-			continue
-		}
-		payload, err := blueprintsmodule.LoadSlotPayload(ctx, s.app.db, "exam_blueprint_slots", slotID)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, slotPayloadSummary(slotID, position, fromDomainSlotPayload(payload)))
+	rows, err := blueprintsmodule.LoadAgentSlotPayloadsByPosition(ctx, s.app.db, tenantID, examID, positions)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]blueprint.SlotSummary, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, slotPayloadSummary(row.ID, row.Position, fromDomainSlotPayload(row.Payload)))
 	}
 	return out, nil
 }
