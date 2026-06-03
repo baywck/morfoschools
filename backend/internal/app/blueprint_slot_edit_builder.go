@@ -123,7 +123,7 @@ func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider resolve
 		}
 	}
 	if content == "" {
-		return "", fmt.Errorf("empty slot edit content")
+		return "", orchestrator.EmptySlotEditContentError()
 	}
 	return content, nil
 }

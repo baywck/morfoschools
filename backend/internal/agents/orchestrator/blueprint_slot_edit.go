@@ -21,6 +21,10 @@ func EmptySlotEditResponseError() error {
 	return fmt.Errorf("empty slot edit response")
 }
 
+func EmptySlotEditContentError() error {
+	return fmt.Errorf("empty slot edit content")
+}
+
 func BlueprintSlotEditRepairUserContext(content string) string {
 	return "Perbaiki JSON slot edit ini menjadi valid dan lengkap: " + content
 }
