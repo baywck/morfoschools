@@ -147,7 +147,7 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pos := defaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID))
+	pos := orchestrator.DefaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID))
 	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID, pos, toDomainSlotPayload(p))
 	if err != nil {
 		a.logger.Error("create template slot failed", "error", err)
@@ -164,13 +164,6 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "position": pos})
 }
 
-func defaultInt(p *int, d int) int {
-	return orchestrator.DefaultInt(p, d)
-}
-
-// handleBulkAddTemplateSlots accepts an array of slot payloads and
-// inserts them in a single transaction. Position is auto-assigned per
-// slot if not provided. Returns the IDs in input order.
 func (a *App) handleBulkAddTemplateSlots(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "blueprints:write") {
 		return
@@ -451,7 +444,7 @@ func (a *App) handleCreateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, errs, r)
 		return
 	}
-	pos := defaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
+	pos := orchestrator.DefaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
 	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID, pos, toDomainSlotPayload(p))
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
