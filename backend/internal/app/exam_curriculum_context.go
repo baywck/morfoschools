@@ -26,7 +26,7 @@ func (a *App) handleGetExamCurriculumContext(w http.ResponseWriter, r *http.Requ
 	resp, err := a.ensureExamCurriculumContext(r.Context(), tenantID, examID)
 	if err != nil {
 		a.logger.Error("ensure exam curriculum context failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "curriculum_context_failed", "Could not load curriculum context", r)
+		writeErrorJSON(w, http.StatusInternalServerError, examsmodule.CurriculumContextErrorCode(), examsmodule.CurriculumContextErrorMessage(), r)
 		return
 	}
 	writeJSON(w, http.StatusOK, resp)
