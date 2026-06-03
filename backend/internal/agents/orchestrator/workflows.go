@@ -14,6 +14,10 @@ const (
 	WorkflowEditBlueprintSlots   Workflow = "edit_blueprint_slots"
 )
 
+func NormalizeWorkflowEntityID(entityID, fallbackID string) string {
+	return DefaultEntityID(entityID, fallbackID)
+}
+
 func NormalizeCreateExamType(examType string) string {
 	return DefaultCreateExamType(examType)
 }
