@@ -24,6 +24,13 @@ func HasLLMContent(content string) bool {
 	return strings.TrimSpace(content) != ""
 }
 
+func ActiveExamID(active map[string]string) string {
+	if active == nil {
+		return ""
+	}
+	return strings.TrimSpace(active["examId"])
+}
+
 func NormalizeMessage(message string) string {
 	return strings.TrimSpace(message)
 }

@@ -13,9 +13,7 @@ import (
 
 func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) orchestrator.ContextPack {
 	pack := orchestrator.ContextPack{SessionID: sessionID}
-	if active != nil {
-		pack.ExamID = strings.TrimSpace(active["examId"])
-	}
+	pack.ExamID = orchestrator.ActiveExamID(active)
 	scopeKey := orchestrator.DeriveScopeKey(active)
 	if pack.ExamID == "" {
 		if scopedExamID, scopedKey := a.examIDFromAgentSessionScope(ctx, sessionID); scopedExamID != "" {
