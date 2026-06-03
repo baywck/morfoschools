@@ -202,6 +202,34 @@ func ListBlueprintTemplates(ctx context.Context, db Querier, tenantID string, fi
 	return out, nil
 }
 
+func AccessibleTemplateIDs(ctx context.Context, db Querier, tenantID, userID string, templateIDs []string) (map[string]bool, error) {
+	out := make(map[string]bool, len(templateIDs))
+	if len(templateIDs) == 0 {
+		return out, nil
+	}
+	rows, err := db.QueryContext(ctx, `
+		WITH ids AS (SELECT unnest($3::uuid[]) AS template_id)
+		SELECT i.template_id::text
+		  FROM ids i
+		  JOIN blueprint_templates t ON t.id = i.template_id AND t.tenant_id = $2
+		 WHERE t.owner_user_id = $1
+		    OR EXISTS (
+		        SELECT 1 FROM blueprint_template_collaborators c
+		         WHERE c.template_id = t.id AND c.user_id = $1
+		    )`, userID, tenantID, pgUUIDArray(templateIDs))
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err == nil {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
 func LoadBlueprintTemplate(ctx context.Context, db Queryer, tenantID, templateID string) (TemplateRow, error) {
 	var t TemplateRow
 	err := db.QueryRowContext(ctx, `
@@ -223,6 +251,17 @@ func LoadBlueprintTemplate(ctx context.Context, db Queryer, tenantID, templateID
 		&t.Status, &t.Version,
 		&t.CreatedAt, &t.UpdatedAt)
 	return t, err
+}
+
+func pgUUIDArray(ids []string) string {
+	if len(ids) == 0 {
+		return "{}"
+	}
+	escaped := make([]string, len(ids))
+	for i, id := range ids {
+		escaped[i] = `"` + strings.ReplaceAll(id, `"`, `\"`) + `"`
+	}
+	return "{" + strings.Join(escaped, ",") + "}"
 }
 
 func buildTemplateListWhere(tenantID string, filter TemplateListFilter) (string, []any, int) {

@@ -95,28 +95,12 @@ func (a *App) canAccessBlueprintReadBatch(
 		}
 		return out
 	}
-	rows, err := a.db.QueryContext(ctx, `
-		WITH ids AS (SELECT unnest($3::uuid[]) AS template_id)
-		SELECT i.template_id::text
-		  FROM ids i
-		  JOIN blueprint_templates t ON t.id = i.template_id AND t.tenant_id = $2
-		 WHERE t.owner_user_id = $1
-		    OR EXISTS (
-		        SELECT 1 FROM blueprint_template_collaborators c
-		         WHERE c.template_id = t.id AND c.user_id = $1
-		    )`, auth.UserID, tenantID, pgUUIDArray(templateIDs))
+	access, err := blueprintsmodule.AccessibleTemplateIDs(ctx, a.db, tenantID, auth.UserID, templateIDs)
 	if err != nil {
 		a.logger.Error("canAccessBlueprintReadBatch query failed", "error", err)
 		return out
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err == nil {
-			out[id] = true
-		}
-	}
-	return out
+	return access
 }
 
 func (a *App) handleGetBlueprintTemplate(w http.ResponseWriter, r *http.Request) {
