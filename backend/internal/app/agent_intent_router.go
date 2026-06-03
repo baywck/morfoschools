@@ -86,7 +86,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		return false
 	}
 	if len(intent.MissingFields) > 0 {
-		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, "User ingin membuat proposal tapi informasi belum lengkap", orchestrator.MissingFieldsDetail(intent.MissingFields))
+		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, orchestrator.MissingFieldsSituation(), orchestrator.MissingFieldsDetail(intent.MissingFields))
 		if content == "" {
 			content = orchestrator.MissingFieldsMessage(intent.MissingFields)
 		}
