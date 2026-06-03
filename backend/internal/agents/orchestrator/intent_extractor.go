@@ -27,6 +27,10 @@ type IntentResponse struct {
 	Args     []byte
 }
 
+func IntentFromClassification(workflow string, args []byte) IntentResponse {
+	return IntentResponseFromRaw(workflow, workflow, args)
+}
+
 func IsDiscussionIntent(intent string) bool {
 	return intent == "discussion"
 }

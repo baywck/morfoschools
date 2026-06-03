@@ -63,7 +63,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	} else if orchestrator.Workflow(classification.Workflow) == orchestrator.WorkflowCreateBlueprintSlots {
 		return false
 	} else if orchestrator.HasClassifierArgs(classification.Args) {
-		intent := agentIntentResponseFromOrchestrator(orchestrator.IntentResponseFromRaw(classification.Workflow, classification.Workflow, classification.Args))
+		intent := agentIntentResponseFromOrchestrator(orchestrator.IntentFromClassification(classification.Workflow, classification.Args))
 		return a.createAgentProposalFromIntentResponse(w, r, tenantID, userID, sessionID, req, intent)
 	}
 	intent, err := a.extractAgentIntent(r.Context(), tenantID, userID, roles, sessionID, req)
