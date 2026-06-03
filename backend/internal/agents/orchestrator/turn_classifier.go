@@ -45,6 +45,10 @@ func IsProposalRequestMode(mode string) bool {
 	return mode == "proposal_request"
 }
 
+func HasClassifierArgs(args []byte) bool {
+	return len(args) > 0 && string(args) != "{}"
+}
+
 func EmptyClassifierResponseError() error {
 	return fmt.Errorf("empty classifier response")
 }
