@@ -88,7 +88,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		content := a.blueprintProposalValidationContent(r, tenantID, userID, fields)
 		b := orchestrator.ProposalValidationJSON(fields)
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, orchestrator.ProposalValidationFailedReason(), b)
-		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
+		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
 		writeJSON(w, http.StatusOK, orchestrator.ProposalValidationChatResponse(content, sessionID, fields))
 		return true
 	}

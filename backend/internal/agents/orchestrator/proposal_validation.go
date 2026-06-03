@@ -152,8 +152,16 @@ func ProposalValidationFailedReason() string {
 	return "validation failed"
 }
 
+func ChatMessageRoleAssistant() string {
+	return "assistant"
+}
+
+func ZeroTokenUsage() int {
+	return 0
+}
+
 func ProposalValidationChatResponse(content, sessionID string, fields map[string]string) map[string]any {
-	return map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": false, "validation": fields}
+	return map[string]any{"message": map[string]string{"role": ChatMessageRoleAssistant(), "content": content}, "sessionId": sessionID, "tokens": ZeroTokenUsage(), "mutated": false, "validation": fields}
 }
 
 func ProposalValidationMessageOrFallback(message string, fields map[string]string) string {
