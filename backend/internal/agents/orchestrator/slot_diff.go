@@ -1,6 +1,31 @@
 package orchestrator
 
-import blueprint "morfoschools/backend/internal/agents/blueprint"
+import (
+	"strings"
+
+	blueprint "morfoschools/backend/internal/agents/blueprint"
+)
+
+func HasAnySlotValue(capaianPembelajaran, elemenCP, tujuanPembelajaran, materiPokok, kelas, semester, cognitiveLevel, difficulty, indikatorSoal, questionType *string, points *float64) bool {
+	if points != nil {
+		return true
+	}
+	for _, value := range []*string{capaianPembelajaran, elemenCP, tujuanPembelajaran, materiPokok, kelas, semester, cognitiveLevel, difficulty, indikatorSoal, questionType} {
+		if value != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func HasEditableSlotValue(capaianPembelajaran, elemenCP, tujuanPembelajaran, materiPokok, cognitiveLevel, difficulty, indikatorSoal, questionType *string) bool {
+	for _, value := range []*string{capaianPembelajaran, elemenCP, tujuanPembelajaran, materiPokok, cognitiveLevel, difficulty, indikatorSoal, questionType} {
+		if value != nil && strings.TrimSpace(*value) != "" {
+			return true
+		}
+	}
+	return false
+}
 
 func SlotPayloadComparableInputFromPointers(capaianPembelajaran, elemenCP, tujuanPembelajaran, materiPokok, cognitiveLevel, difficulty, indikatorSoal, questionType *string) SlotPayloadComparableInput {
 	return SlotPayloadComparableInput{CapaianPembelajaran: capaianPembelajaran, ElemenCP: elemenCP, TujuanPembelajaran: tujuanPembelajaran, MateriPokok: materiPokok, CognitiveLevel: cognitiveLevel, Difficulty: difficulty, IndikatorSoal: indikatorSoal, QuestionType: questionType}

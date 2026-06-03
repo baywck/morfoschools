@@ -100,7 +100,7 @@ func parseBlueprintSlotEditPayload(content string) (slotPayload, error) {
 }
 
 func slotPayloadHasEditableValue(p slotPayload) bool {
-	return p.CapaianPembelajaran != nil || p.ElemenCP != nil || p.TujuanPembelajaran != nil || p.MateriPokok != nil || p.Kelas != nil || p.Semester != nil || p.CognitiveLevel != nil || p.Difficulty != nil || p.IndikatorSoal != nil || p.QuestionType != nil || p.Points != nil
+	return orchestrator.HasAnySlotValue(p.CapaianPembelajaran, p.ElemenCP, p.TujuanPembelajaran, p.MateriPokok, p.Kelas, p.Semester, p.CognitiveLevel, p.Difficulty, p.IndikatorSoal, p.QuestionType, p.Points)
 }
 
 func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider resolvedAIProvider, prompt, userMessage string) (string, error) {
