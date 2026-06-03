@@ -141,11 +141,7 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verify user belongs to tenant
-	var exists bool
-	_ = a.db.QueryRowContext(r.Context(),
-		`SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2)`,
-		tenantID, userID,
-	).Scan(&exists)
+	exists, _ := identitymodule.UserBelongsToTenant(r.Context(), a.db, tenantID, userID)
 	if !exists {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "User not found", r)
 		return
@@ -170,27 +166,14 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// Check uniqueness
-		var emailTaken bool
-		_ = a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1 AND id != $2)`, email, userID).Scan(&emailTaken)
+		emailTaken, _ := identitymodule.UserEmailTakenByOther(r.Context(), a.db, email, userID)
 		if emailTaken {
 			writeValidationError(w, map[string]string{"email": "Email already in use"}, r)
 			return
 		}
-		_, err := a.db.ExecContext(r.Context(), `UPDATE users SET email = $1, updated_at = now() WHERE id = $2`, email, userID)
-		if err != nil {
-			a.logger.Error("update user email failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update email", r)
-			return
-		}
+		req.Email = &email
 	}
-	if req.DisplayName != nil {
-		_, err := a.db.ExecContext(r.Context(), `UPDATE users SET display_name = $1, updated_at = now() WHERE id = $2`, *req.DisplayName, userID)
-		if err != nil {
-			a.logger.Error("update user name failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update user", r)
-			return
-		}
-	}
+	var passwordHash *string
 	if req.Password != nil {
 		password := *req.Password
 		if len(password) < 6 {
@@ -198,20 +181,12 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		hash := hashPassword(password)
-		_, err := a.db.ExecContext(r.Context(), `UPDATE password_credentials SET password_hash = $1 WHERE user_id = $2`, hash, userID)
-		if err != nil {
-			a.logger.Error("update user password failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update password", r)
-			return
-		}
+		passwordHash = &hash
 	}
-	if req.Status != nil {
-		_, err := a.db.ExecContext(r.Context(), `UPDATE users SET status = $1, updated_at = now() WHERE id = $2`, *req.Status, userID)
-		if err != nil {
-			a.logger.Error("update user status failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update user", r)
-			return
-		}
+	if err := identitymodule.UpdateUser(r.Context(), a.db, identitymodule.UpdateUserInput{UserID: userID, Email: req.Email, DisplayName: req.DisplayName, PasswordHash: passwordHash, Status: req.Status}); err != nil {
+		a.logger.Error("update user failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update user", r)
+		return
 	}
 
 	// Audit
@@ -219,17 +194,13 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 	a.audit(r.Context(), &tenantID, auth.UserID, "users.update", "user", userID, r)
 
 	// Return updated user
-	var email, displayName, status string
-	var createdAt string
-	_ = a.db.QueryRowContext(r.Context(),
-		`SELECT email, display_name, status, created_at FROM users WHERE id = $1`, userID,
-	).Scan(&email, &displayName, &status, &createdAt)
+	updated, _ := identitymodule.LoadUser(r.Context(), a.db, userID)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"id":          userID,
-		"email":       email,
-		"displayName": displayName,
-		"status":      status,
+		"email":       updated.Email,
+		"displayName": updated.DisplayName,
+		"status":      updated.Status,
 	})
 }
 

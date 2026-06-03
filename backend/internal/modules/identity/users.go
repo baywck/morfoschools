@@ -35,6 +35,44 @@ type CreateUserInput struct {
 	RoleSlug     string
 }
 
+type UpdateUserInput struct {
+	UserID       string
+	Email        *string
+	DisplayName  *string
+	PasswordHash *string
+	Status       *string
+}
+
+func UpdateUser(ctx context.Context, db Execer, input UpdateUserInput) error {
+	if input.Email != nil {
+		if _, err := db.ExecContext(ctx, `UPDATE users SET email = $1, updated_at = now() WHERE id = $2`, *input.Email, input.UserID); err != nil {
+			return err
+		}
+	}
+	if input.DisplayName != nil {
+		if _, err := db.ExecContext(ctx, `UPDATE users SET display_name = $1, updated_at = now() WHERE id = $2`, *input.DisplayName, input.UserID); err != nil {
+			return err
+		}
+	}
+	if input.PasswordHash != nil {
+		if _, err := db.ExecContext(ctx, `UPDATE password_credentials SET password_hash = $1 WHERE user_id = $2`, *input.PasswordHash, input.UserID); err != nil {
+			return err
+		}
+	}
+	if input.Status != nil {
+		if _, err := db.ExecContext(ctx, `UPDATE users SET status = $1, updated_at = now() WHERE id = $2`, *input.Status, input.UserID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func LoadUser(ctx context.Context, db Queryer, userID string) (UserRow, error) {
+	var u UserRow
+	err := db.QueryRowContext(ctx, `SELECT id, email, display_name, status, is_platform_admin, created_at FROM users WHERE id = $1`, userID).Scan(&u.ID, &u.Email, &u.DisplayName, &u.Status, &u.IsPlatformAdmin, &u.CreatedAt)
+	return u, err
+}
+
 func UserExistsByEmail(ctx context.Context, db Queryer, email string) (bool, error) {
 	var exists bool
 	err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)`, email).Scan(&exists)
