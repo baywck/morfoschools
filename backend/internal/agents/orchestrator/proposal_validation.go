@@ -152,6 +152,10 @@ func ProposalValidationFailedReason() string {
 	return "validation failed"
 }
 
+func ProposalValidationChatResponse(content, sessionID string, fields map[string]string) map[string]any {
+	return map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": false, "validation": fields}
+}
+
 func ProposalValidationMessageOrFallback(message string, fields map[string]string) string {
 	if message != "" {
 		return message
