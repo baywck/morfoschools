@@ -27,14 +27,14 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 			content = "Saya tidak bisa menghapus ujian lewat chat. Silakan hapus langsung dari halaman Exams."
 		}
 		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
-		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
+		writeJSON(w, http.StatusOK, orchestrator.AssistantChatResponse(content, sessionID))
 		return true
 	}
 	isBlueprintPage := orchestrator.IsBlueprintPage(req.Shadow.Route, req.Shadow.ActiveEntities)
 	if isBlueprintPage && orchestrator.ContainsDeleteWord(lower) {
 		content := "Saya tidak bisa menghapus slot kisi-kisi lewat chat. Untuk duplikasi, hapus slot langsung dari UI atau minta saya membuat proposal edit agar slot duplikat diganti menjadi konten baru."
 		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
-		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
+		writeJSON(w, http.StatusOK, orchestrator.AssistantChatResponse(content, sessionID))
 		return true
 	}
 	if isBlueprintPage && (orchestrator.ClassifyShortReply(lower) == "affirm" || blueprint.IsDraftSaveRequest(lower)) {
@@ -96,7 +96,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 			content = orchestrator.MissingFieldsMessage(intent.MissingFields)
 		}
 		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
-		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
+		writeJSON(w, http.StatusOK, orchestrator.AssistantChatResponse(content, sessionID))
 		return true
 	}
 	var cleanArgs []byte
