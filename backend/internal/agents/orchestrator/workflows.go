@@ -14,6 +14,24 @@ const (
 	WorkflowEditBlueprintSlots   Workflow = "edit_blueprint_slots"
 )
 
+func WorkflowFromIntent(intent, workflow string) Workflow {
+	out := Workflow(workflow)
+	if out == "" && intent == string(WorkflowCreateExam) {
+		out = WorkflowCreateExam
+	}
+	if out == "" && intent == string(WorkflowEditExam) {
+		out = WorkflowEditExam
+	}
+	if out == "" && intent == string(WorkflowCreateExamSection) {
+		out = WorkflowCreateExamSection
+	}
+	return out
+}
+
+func IsExamProposalWorkflow(workflow Workflow) bool {
+	return workflow == WorkflowCreateExam || workflow == WorkflowEditExam || workflow == WorkflowCreateExamSection
+}
+
 func NewCreateBlueprintSlotsResult(examID, blueprintID string, created int) WorkflowResult {
 	return WorkflowResult{Workflow: WorkflowCreateBlueprintSlots, Data: map[string]any{"examId": examID, "blueprintId": blueprintID, "createdSlots": created}}
 }

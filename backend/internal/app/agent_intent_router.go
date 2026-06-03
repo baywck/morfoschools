@@ -81,17 +81,8 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 }
 
 func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, intent agentIntentResponse) bool {
-	workflow := orchestrator.Workflow(intent.Workflow)
-	if workflow == "" && intent.Intent == string(orchestrator.WorkflowCreateExam) {
-		workflow = orchestrator.WorkflowCreateExam
-	}
-	if workflow == "" && intent.Intent == string(orchestrator.WorkflowEditExam) {
-		workflow = orchestrator.WorkflowEditExam
-	}
-	if workflow == "" && intent.Intent == string(orchestrator.WorkflowCreateExamSection) {
-		workflow = orchestrator.WorkflowCreateExamSection
-	}
-	if workflow != orchestrator.WorkflowCreateExam && workflow != orchestrator.WorkflowEditExam && workflow != orchestrator.WorkflowCreateExamSection {
+	workflow := orchestrator.WorkflowFromIntent(intent.Intent, intent.Workflow)
+	if !orchestrator.IsExamProposalWorkflow(workflow) {
 		return false
 	}
 	if len(intent.MissingFields) > 0 {
