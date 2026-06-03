@@ -78,7 +78,7 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 	warnings := blueprintsmodule.BlueprintSlotEditWarnings(r.Context(), a.db, slotID)
 	args := agentEditBlueprintSlotArgs{SlotID: slotID, Instruction: req.Instruction, Before: before, After: merged}
 	raw, _ := json.Marshal(args)
-	preview := blueprint.RenderSlotEditPreview(blueprintDiffsFromApp(diff), warnings)
+	preview := blueprint.RenderSlotEditPreview(orchestrator.BlueprintDiffsFromSlotEditDiff(diff), warnings)
 	proposalID, err := a.createAgentProposal(r, tenantID, auth.UserID, "", orchestrator.WorkflowEditBlueprintSlot, raw, preview)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "proposal_failed", "Could not create proposal", r)
