@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	"morfoschools/backend/internal/platform/textutil"
 )
@@ -31,13 +32,6 @@ type aiChatRequest struct {
 type llmMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content,omitempty"`
-}
-
-type agentSuggestedAction struct {
-	ID      string `json:"id"`
-	Label   string `json:"label"`
-	Type    string `json:"type"`
-	Message string `json:"message"`
 }
 
 // deriveScopeKey returns a stable scope identifier for the active page.
