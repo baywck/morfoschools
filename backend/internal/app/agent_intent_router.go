@@ -68,12 +68,15 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	}
 	intent, err := a.extractAgentIntent(r.Context(), tenantID, userID, roles, sessionID, req)
 	if err != nil {
+		if !orchestrator.ShouldFallbackToExamIntent(err, lower) {
+			return false
+		}
 		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
 			intent = agentIntentResponseFromOrchestrator(orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs))
 		} else {
 			return false
 		}
-	} else if (orchestrator.IsDiscussionIntent(intent.Intent) || a.genericAgentCreateExamIntent(intent)) && orchestrator.ContainsCreateWord(lower) {
+	} else if orchestrator.ShouldReplaceDiscussionWithFallback(orchestrator.IntentResponseFromRaw(intent.Intent, intent.Workflow, intent.Args), lower, a.genericAgentCreateExamIntent(intent)) {
 		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
 			intent = agentIntentResponseFromOrchestrator(orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs))
 		}

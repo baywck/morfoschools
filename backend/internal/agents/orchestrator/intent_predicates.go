@@ -51,6 +51,14 @@ func ExamDeleteDeniedMessage() string {
 	return "Saya tidak bisa menghapus ujian lewat chat. Silakan hapus langsung dari halaman Exams."
 }
 
+func ShouldFallbackToExamIntent(extractionErr error, lower string) bool {
+	return extractionErr != nil && IsExamMutationCandidate(lower)
+}
+
+func ShouldReplaceDiscussionWithFallback(intent IntentResponse, lower string, isGenericCreateExam bool) bool {
+	return (IsDiscussionIntent(intent.Intent) || isGenericCreateExam) && ContainsCreateWord(lower)
+}
+
 func BlueprintSlotDeleteDeniedMessage() string {
 	return "Saya tidak bisa menghapus slot kisi-kisi lewat chat. Untuk duplikasi, hapus slot langsung dari UI atau minta saya membuat proposal edit agar slot duplikat diganti menjadi konten baru."
 }
