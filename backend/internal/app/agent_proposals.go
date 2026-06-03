@@ -57,7 +57,7 @@ func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := a.executeAgentWorkflow(r.Context(), proposal.TenantID, auth.UserID, orchestrator.Workflow(proposal.Workflow), proposal.Args)
 	if err != nil {
-		b, _ := json.Marshal(map[string]any{"error": err.Error()})
+		b := orchestrator.ProposalExecutionErrorJSON(err)
 		_ = agentruntime.MarkFailed(r.Context(), a.db, req.ProposalID, err.Error(), b)
 		writeErrorJSON(w, http.StatusInternalServerError, "execution_failed", "Could not execute proposal", r)
 		return
@@ -86,7 +86,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 	}
 	if fields := a.validatePendingBlueprintProposal(r.Context(), tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args); len(fields) > 0 {
 		content := a.agentProposalValidationMessage(r.Context(), tenantID, userID, fields)
-		b, _ := json.Marshal(map[string]any{"fields": fields})
+		b := orchestrator.ProposalValidationJSON(fields)
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, "validation failed", b)
 		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": false, "validation": fields})
@@ -94,7 +94,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 	}
 	result, err := a.executeAgentWorkflow(r.Context(), tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args)
 	if err != nil {
-		b, _ := json.Marshal(map[string]any{"error": err.Error()})
+		b := orchestrator.ProposalExecutionErrorJSON(err)
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, err.Error(), b)
 		writeErrorJSON(w, http.StatusInternalServerError, "execution_failed", "Could not execute proposal", r)
 		return true

@@ -27,6 +27,14 @@ func UnwiredBlueprintProposalWorkflowError(workflow any) error {
 	return fmt.Errorf("blueprint proposal workflow %q is not wired yet", workflow)
 }
 
+func ProposalExecutionErrorJSON(err error) []byte {
+	return MustJSONBytes(map[string]any{"error": err.Error()})
+}
+
+func ProposalValidationJSON(fields map[string]string) []byte {
+	return MustJSONBytes(map[string]any{"fields": fields})
+}
+
 func EmptyLLMResponseError() error {
 	return fmt.Errorf("empty LLM response")
 }
