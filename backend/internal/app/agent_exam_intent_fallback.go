@@ -29,11 +29,11 @@ func (a *App) agentRecentPlainContext(ctx context.Context, sessionID string) str
 	if sessionID == "" {
 		return ""
 	}
-	parts, err := agentruntime.LoadRecentMessageContents(ctx, a.db, sessionID, 6)
+	recent, err := agentruntime.LoadRecentPlainContext(ctx, a.db, sessionID, 6)
 	if err != nil {
 		return ""
 	}
-	return orchestrator.RecentPlainContext(parts)
+	return recent
 }
 
 func (a *App) inferAgentSubjectName(ctx context.Context, tenantID, lower string) string {

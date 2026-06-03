@@ -1,6 +1,9 @@
 package agentruntime
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 type Rows interface {
 	Next() bool
@@ -37,6 +40,17 @@ func LoadRecentMessages(ctx context.Context, db RowQueryer, sessionID string, li
 		}
 	}
 	return messages, nil
+}
+
+func LoadRecentPlainContext(ctx context.Context, db RowQueryer, sessionID string, limit int) (string, error) {
+	if sessionID == "" {
+		return "", nil
+	}
+	parts, err := LoadRecentMessageContents(ctx, db, sessionID, limit)
+	if err != nil {
+		return "", err
+	}
+	return strings.Join(parts, "\n"), nil
 }
 
 func LoadRecentMessageContents(ctx context.Context, db RowQueryer, sessionID string, limit int) ([]string, error) {
