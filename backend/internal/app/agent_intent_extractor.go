@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	subjectsmodule "morfoschools/backend/internal/modules/subjects"
 )
 
 func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) (agentIntentResponse, error) {
@@ -73,15 +75,13 @@ func activeEntitiesJSON(active map[string]string) string {
 }
 
 func (a *App) agentSubjectCatalog(ctx context.Context, tenantID string) string {
-	rows, err := a.db.QueryContext(ctx, `SELECT name FROM subjects WHERE tenant_id=$1 ORDER BY name LIMIT 50`, tenantID)
+	rows, err := subjectsmodule.ListSubjectNames(ctx, a.db, tenantID, 50)
 	if err != nil {
 		return "[]"
 	}
-	defer rows.Close()
 	var names []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err == nil && strings.TrimSpace(name) != "" {
+	for _, name := range rows {
+		if strings.TrimSpace(name) != "" {
 			names = append(names, strings.TrimSpace(name))
 		}
 	}

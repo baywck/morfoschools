@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	agentruntime "morfoschools/backend/internal/agents/runtime"
+	subjectsmodule "morfoschools/backend/internal/modules/subjects"
 )
 
 func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID, message string) (agentIntentResponse, bool) {
@@ -61,14 +62,12 @@ func inferAgentGradeLevel(lower string) string {
 }
 
 func (a *App) inferAgentSubjectName(ctx context.Context, tenantID, lower string) string {
-	rows, err := a.db.QueryContext(ctx, `SELECT name FROM subjects WHERE tenant_id=$1 ORDER BY length(name) DESC`, tenantID)
+	names, err := subjectsmodule.ListSubjectNamesByLength(ctx, a.db, tenantID)
 	if err != nil {
 		return ""
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err == nil && strings.Contains(lower, strings.ToLower(name)) {
+	for _, name := range names {
+		if strings.Contains(lower, strings.ToLower(name)) {
 			return name
 		}
 	}
