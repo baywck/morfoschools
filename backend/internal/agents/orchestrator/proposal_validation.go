@@ -148,6 +148,10 @@ func HasProposalValidationFields(fields map[string]string) bool {
 	return len(fields) > 0
 }
 
+func ProposalValidationFailedReason() string {
+	return "validation failed"
+}
+
 func ProposalValidationMessageOrFallback(message string, fields map[string]string) string {
 	if message != "" {
 		return message
