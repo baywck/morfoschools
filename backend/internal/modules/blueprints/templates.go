@@ -1,0 +1,109 @@
+package blueprints
+
+import (
+	"context"
+	"strconv"
+	"strings"
+)
+
+type TemplateListFilter struct {
+	Search     string
+	Status     string
+	Curriculum string
+	Type       string
+	Limit      int
+	Offset     int
+}
+
+type TemplateRow struct {
+	ID              string  `json:"id"`
+	OwnerUserID     string  `json:"ownerUserId"`
+	OwnerName       string  `json:"ownerName"`
+	Title           string  `json:"title"`
+	Description     *string `json:"description,omitempty"`
+	CurriculumID    string  `json:"curriculumId"`
+	CurriculumCode  string  `json:"curriculumCode"`
+	CurriculumLabel string  `json:"competencyLabel"`
+	SubjectCode     *string `json:"subjectCode,omitempty"`
+	GradeOrPhase    *string `json:"gradeOrPhase,omitempty"`
+	BlueprintType   string  `json:"blueprintType"`
+	TotalSlots      int     `json:"totalSlots"`
+	TotalPoints     float64 `json:"totalPoints"`
+	StrictCoverage  bool    `json:"strictCoverage"`
+	Status          string  `json:"status"`
+	Version         int     `json:"version"`
+	CreatedAt       string  `json:"createdAt"`
+	UpdatedAt       string  `json:"updatedAt"`
+	CanAccess       bool    `json:"canAccess"`
+}
+
+func CountBlueprintTemplates(ctx context.Context, db Queryer, tenantID string, filter TemplateListFilter) (int, error) {
+	whereClause, args, _ := buildTemplateListWhere(tenantID, filter)
+	var total int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM blueprint_templates t JOIN curricula c ON c.id = t.curriculum_id`+whereClause, args...).Scan(&total)
+	return total, err
+}
+
+func ListBlueprintTemplates(ctx context.Context, db Querier, tenantID string, filter TemplateListFilter) ([]TemplateRow, error) {
+	whereClause, args, idx := buildTemplateListWhere(tenantID, filter)
+	idx++
+	limitArg := "$" + strconv.Itoa(idx)
+	idx++
+	offsetArg := "$" + strconv.Itoa(idx)
+	args = append(args, filter.Limit, filter.Offset)
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT t.id::text, t.owner_user_id::text, COALESCE(u.display_name, ''),
+		       t.title, t.description,
+		       t.curriculum_id::text, c.code, c.competency_label,
+		       t.subject_code, t.grade_or_phase,
+		       t.blueprint_type, t.total_slots, t.total_points, t.strict_coverage,
+		       t.status, t.version,
+		       t.created_at::text, t.updated_at::text
+		  FROM blueprint_templates t
+		  JOIN curricula c ON c.id = t.curriculum_id
+		  LEFT JOIN users u ON u.id = t.owner_user_id`+whereClause+
+		` ORDER BY t.updated_at DESC LIMIT `+limitArg+` OFFSET `+offsetArg, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TemplateRow{}
+	for rows.Next() {
+		var t TemplateRow
+		if err := rows.Scan(&t.ID, &t.OwnerUserID, &t.OwnerName,
+			&t.Title, &t.Description,
+			&t.CurriculumID, &t.CurriculumCode, &t.CurriculumLabel,
+			&t.SubjectCode, &t.GradeOrPhase,
+			&t.BlueprintType, &t.TotalSlots, &t.TotalPoints, &t.StrictCoverage,
+			&t.Status, &t.Version,
+			&t.CreatedAt, &t.UpdatedAt); err == nil {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+func buildTemplateListWhere(tenantID string, filter TemplateListFilter) (string, []any, int) {
+	whereParts := []string{"t.tenant_id = $1"}
+	args := []any{tenantID}
+	idx := 1
+	add := func(clause string, val any) {
+		idx++
+		whereParts = append(whereParts, strings.Replace(clause, "$$", "$"+strconv.Itoa(idx), 1))
+		args = append(args, val)
+	}
+	if filter.Status != "" {
+		add("t.status = $$", filter.Status)
+	}
+	if filter.Curriculum != "" {
+		add("c.code = $$", filter.Curriculum)
+	}
+	if filter.Type != "" {
+		add("t.blueprint_type = $$", filter.Type)
+	}
+	if filter.Search != "" {
+		add("t.title ILIKE $$", "%"+filter.Search+"%")
+	}
+	return " WHERE " + strings.Join(whereParts, " AND "), args, idx
+}

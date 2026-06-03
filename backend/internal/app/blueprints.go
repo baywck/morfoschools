@@ -3,9 +3,8 @@ package app
 import (
 	"context"
 	"net/http"
-	"strconv"
-	"strings"
 
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"morfoschools/backend/internal/platform/httpx"
 )
 
@@ -34,27 +33,7 @@ func (a *App) registerBlueprintTemplateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/blueprint-templates/{id}", a.handleHardDeleteBlueprintTemplate)
 }
 
-type blueprintTemplateRow struct {
-	ID              string  `json:"id"`
-	OwnerUserID     string  `json:"ownerUserId"`
-	OwnerName       string  `json:"ownerName"`
-	Title           string  `json:"title"`
-	Description     *string `json:"description,omitempty"`
-	CurriculumID    string  `json:"curriculumId"`
-	CurriculumCode  string  `json:"curriculumCode"`
-	CurriculumLabel string  `json:"competencyLabel"`
-	SubjectCode     *string `json:"subjectCode,omitempty"`
-	GradeOrPhase    *string `json:"gradeOrPhase,omitempty"`
-	BlueprintType   string  `json:"blueprintType"`
-	TotalSlots      int     `json:"totalSlots"`
-	TotalPoints     float64 `json:"totalPoints"`
-	StrictCoverage  bool    `json:"strictCoverage"`
-	Status          string  `json:"status"`
-	Version         int     `json:"version"`
-	CreatedAt       string  `json:"createdAt"`
-	UpdatedAt       string  `json:"updatedAt"`
-	CanAccess       bool    `json:"canAccess"`
-}
+type blueprintTemplateRow = blueprintsmodule.TemplateRow
 
 func (a *App) handleListBlueprintTemplates(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "blueprints:read") {
@@ -71,82 +50,24 @@ func (a *App) handleListBlueprintTemplates(w http.ResponseWriter, r *http.Reques
 	curriculum := httpx.QueryString(r, "curriculum", "merdeka")
 	bptype := httpx.QueryString(r, "type", "")
 
-	var (
-		whereParts = []string{"t.tenant_id = $1"}
-		args       = []any{tenantID}
-		idx        = 1
-	)
-	add := func(clause string, val any) {
-		idx++
-		whereParts = append(whereParts, strings.Replace(clause, "$$", "$"+strconv.Itoa(idx), 1))
-		args = append(args, val)
-	}
-	if status != "" {
-		add("t.status = $$", status)
-	}
-	if curriculum != "" {
-		add("c.code = $$", curriculum)
-	}
-	if bptype != "" {
-		add("t.blueprint_type = $$", bptype)
-	}
-	if search != "" {
-		add("t.title ILIKE $$", "%"+search+"%")
-	}
-	whereClause := " WHERE " + strings.Join(whereParts, " AND ")
-
-	var total int
-	if err := a.db.QueryRowContext(r.Context(),
-		`SELECT COUNT(*) FROM blueprint_templates t
-		   JOIN curricula c ON c.id = t.curriculum_id`+whereClause, args...,
-	).Scan(&total); err != nil {
+	filter := blueprintsmodule.TemplateListFilter{Search: search, Status: status, Curriculum: curriculum, Type: bptype, Limit: p.PageSize, Offset: p.Offset}
+	total, err := blueprintsmodule.CountBlueprintTemplates(r.Context(), a.db, tenantID, filter)
+	if err != nil {
 		a.logger.Error("count blueprint templates failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load blueprint templates", r)
 		return
 	}
-
-	idx++
-	limitArg := "$" + strconv.Itoa(idx)
-	idx++
-	offsetArg := "$" + strconv.Itoa(idx)
-	args = append(args, p.PageSize, p.Offset)
-
-	rows, err := a.db.QueryContext(r.Context(), `
-		SELECT t.id::text, t.owner_user_id::text, COALESCE(u.display_name, ''),
-		       t.title, t.description,
-		       t.curriculum_id::text, c.code, c.competency_label,
-		       t.subject_code, t.grade_or_phase,
-		       t.blueprint_type, t.total_slots, t.total_points, t.strict_coverage,
-		       t.status, t.version,
-		       t.created_at::text, t.updated_at::text
-		  FROM blueprint_templates t
-		  JOIN curricula c ON c.id = t.curriculum_id
-		  LEFT JOIN users u ON u.id = t.owner_user_id`+whereClause+
-		` ORDER BY t.updated_at DESC LIMIT `+limitArg+` OFFSET `+offsetArg, args...,
-	)
+	out, err := blueprintsmodule.ListBlueprintTemplates(r.Context(), a.db, tenantID, filter)
 	if err != nil {
 		a.logger.Error("list blueprint templates failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load blueprint templates", r)
 		return
 	}
-	defer rows.Close()
-
-	out := make([]blueprintTemplateRow, 0)
-	var ids []string
-	for rows.Next() {
-		var t blueprintTemplateRow
-		if err := rows.Scan(&t.ID, &t.OwnerUserID, &t.OwnerName,
-			&t.Title, &t.Description,
-			&t.CurriculumID, &t.CurriculumCode, &t.CurriculumLabel,
-			&t.SubjectCode, &t.GradeOrPhase,
-			&t.BlueprintType, &t.TotalSlots, &t.TotalPoints, &t.StrictCoverage,
-			&t.Status, &t.Version,
-			&t.CreatedAt, &t.UpdatedAt); err == nil {
-			out = append(out, t)
-			ids = append(ids, t.ID)
-		}
+	ids := make([]string, 0, len(out))
+	for _, t := range out {
+		ids = append(ids, t.ID)
 	}
 
 	// Compute canAccess in batch (per ADR-0009 list-response contract)
