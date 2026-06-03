@@ -1,5 +1,18 @@
 package orchestrator
 
+func BlueprintQualityRubric() []string {
+	return []string{
+		"Kurikulum Merdeka: gunakan CP/Elemen CP/TP; jangan gunakan KD/SK.",
+		"Setiap slot wajib punya ABCD: Audience=peserta didik, Behavior=KKO terukur, Condition=stimulus/konteks yang disajikan, Degree=kriteria keberhasilan eksplisit.",
+		"Indikator wajib berbasis stimulus dan operasional: awali konteks seperti Disajikan wacana/studi kasus/data/diagram/tabel/infografik/skenario, lalu tugas peserta didik.",
+		"KKO harus selaras dengan level: C1 mengingat, C2 memahami/menjelaskan, C3 menerapkan/menentukan, C4 menganalisis, C5 mengevaluasi, C6 merumuskan/merancang/mencipta.",
+		"Degree harus eksplisit: misalnya dengan tepat, minimal dua, berdasarkan prinsip/kriteria tertentu, aspek tertentu, atau alasan logis.",
+		"Satu indikator = satu soal; hindari dua tugas besar dalam satu indikator.",
+		"Untuk HOTS C4-C6, stimulus harus bermakna dan menuntut penalaran, bukan trivia/hafalan dangkal.",
+		"Materi/indikator harus sesuai subject, kelas/fase, CP, dan tidak menduplikasi slot yang sudah ada.",
+	}
+}
+
 type ContextPack struct {
 	SessionID      string                `json:"sessionId,omitempty"`
 	ExamID         string                `json:"examId,omitempty"`
