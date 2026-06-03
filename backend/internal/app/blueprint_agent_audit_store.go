@@ -8,8 +8,8 @@ import (
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
-func (a *App) auditAgentBlueprintSlots(ctx context.Context, tenantID, examID string) agentContextBlueprintAudit {
-	audit := agentContextBlueprintAudit{Source: "db", TopIssues: []agentContextBlueprintIssue{}}
+func (a *App) auditAgentBlueprintSlots(ctx context.Context, tenantID, examID string) orchestrator.ContextBlueprintAudit {
+	audit := orchestrator.ContextBlueprintAudit{Source: "db", TopIssues: []orchestrator.ContextBlueprintIssue{}}
 	if a.db == nil || strings.TrimSpace(examID) == "" {
 		return audit
 	}

@@ -11,9 +11,6 @@ import (
 	"morfoschools/backend/internal/platform/textutil"
 )
 
-type agentContextBlueprintAudit = orchestrator.ContextBlueprintAudit
-type agentContextBlueprintIssue = orchestrator.ContextBlueprintIssue
-
 func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) orchestrator.ContextPack {
 	pack := orchestrator.ContextPack{SessionID: sessionID}
 	if active != nil {
