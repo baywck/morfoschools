@@ -54,9 +54,9 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		if !orchestrator.IsExamMutationCandidate(lower) {
 			return false
 		}
-	} else if classification.Mode == "plan_request" {
+	} else if orchestrator.IsPlanRequestMode(classification.Mode) {
 		return false
-	} else if classification.Mode != "proposal_request" {
+	} else if !orchestrator.IsProposalRequestMode(classification.Mode) {
 		return false
 	} else if orchestrator.Workflow(classification.Workflow) == "" && isBlueprintPage {
 		return false

@@ -37,6 +37,14 @@ func ClassifierResponseFormatOption() map[string]any {
 	return map[string]any{"response_format": map[string]string{"type": "json_object"}}
 }
 
+func IsPlanRequestMode(mode string) bool {
+	return mode == "plan_request"
+}
+
+func IsProposalRequestMode(mode string) bool {
+	return mode == "proposal_request"
+}
+
 func EmptyClassifierResponseError() error {
 	return fmt.Errorf("empty classifier response")
 }
