@@ -283,7 +283,7 @@ func (a *App) authMiddleware(next http.Handler) http.Handler {
 		}
 
 		// Load roles and permissions
-		auth.Roles, auth.Permissions, err = a.loadRolesAndPermissions(r.Context(), auth.UserID, auth.EffectiveTenantID)
+		auth.Roles, auth.Permissions, err = identitymodule.LoadRolesAndPermissions(r.Context(), a.db, auth.UserID, auth.EffectiveTenantID)
 		if err != nil {
 			a.logger.Error("load roles failed", "error", err)
 		}
@@ -291,10 +291,6 @@ func (a *App) authMiddleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(r.Context(), ctxKeyAuth, &auth)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
-}
-
-func (a *App) loadRolesAndPermissions(ctx context.Context, userID string, tenantID *string) ([]string, []string, error) {
-	return identitymodule.LoadRolesAndPermissions(ctx, a.db, userID, tenantID)
 }
 
 // --- CSRF Middleware ---
