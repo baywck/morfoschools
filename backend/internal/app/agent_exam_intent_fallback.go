@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+
+	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
 func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID, message string) (agentIntentResponse, bool) {
@@ -42,17 +44,9 @@ func (a *App) agentRecentPlainContext(ctx context.Context, sessionID string) str
 	if sessionID == "" {
 		return ""
 	}
-	rows, err := a.db.QueryContext(ctx, `SELECT content FROM ai_messages WHERE session_id=$1 ORDER BY created_at DESC LIMIT 6`, sessionID)
+	parts, err := agentruntime.LoadRecentMessageContents(ctx, a.db, sessionID, 6)
 	if err != nil {
 		return ""
-	}
-	defer rows.Close()
-	parts := []string{}
-	for rows.Next() {
-		var content string
-		if err := rows.Scan(&content); err == nil {
-			parts = append(parts, content)
-		}
 	}
 	return strings.Join(parts, "\n")
 }

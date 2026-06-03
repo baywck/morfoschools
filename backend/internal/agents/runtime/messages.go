@@ -2,6 +2,16 @@ package agentruntime
 
 import "context"
 
+type Rows interface {
+	Next() bool
+	Scan(dest ...any) error
+	Close() error
+}
+
+type RowQueryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (Rows, error)
+}
+
 type MessageRow struct {
 	Role      string `json:"role"`
 	Content   string `json:"content"`
@@ -11,4 +21,36 @@ type MessageRow struct {
 func AppendMessage(ctx context.Context, db Execer, sessionID, role, content string, tokens int) error {
 	_, err := db.ExecContext(ctx, `INSERT INTO ai_messages (session_id, role, content, tokens_used) VALUES ($1, $2, $3, $4)`, sessionID, role, content, tokens)
 	return err
+}
+
+func LoadRecentMessages(ctx context.Context, db RowQueryer, sessionID string, limit int) ([]MessageRow, error) {
+	rows, err := db.QueryContext(ctx, `SELECT role, content FROM ai_messages WHERE session_id=$1 AND role IN ('user','assistant') ORDER BY created_at DESC LIMIT $2`, sessionID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var messages []MessageRow
+	for rows.Next() {
+		var m MessageRow
+		if err := rows.Scan(&m.Role, &m.Content); err == nil {
+			messages = append(messages, m)
+		}
+	}
+	return messages, nil
+}
+
+func LoadRecentMessageContents(ctx context.Context, db RowQueryer, sessionID string, limit int) ([]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT content FROM ai_messages WHERE session_id=$1 ORDER BY created_at DESC LIMIT $2`, sessionID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	contents := []string{}
+	for rows.Next() {
+		var content string
+		if err := rows.Scan(&content); err == nil {
+			contents = append(contents, content)
+		}
+	}
+	return contents, nil
 }

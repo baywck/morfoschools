@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	agentruntime "morfoschools/backend/internal/agents/runtime"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"morfoschools/backend/internal/platform/textutil"
 )
@@ -153,18 +154,16 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 	if sessionID == "" || a.db == nil {
 		return nil
 	}
-	rows, err := a.db.QueryContext(ctx, `SELECT role, content FROM ai_messages WHERE session_id=$1 AND role IN ('user','assistant') ORDER BY created_at DESC LIMIT $2`, sessionID, limit)
+	messages, err := agentruntime.LoadRecentMessages(ctx, a.db, sessionID, limit)
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
 	var reversed []agentContextMessage
-	for rows.Next() {
-		var m agentContextMessage
-		if err := rows.Scan(&m.Role, &m.Content); err == nil {
-			m.Content = textutil.TruncateForPrompt(m.Content, maxChars)
-			reversed = append(reversed, m)
-		}
+	for _, message := range messages {
+		reversed = append(reversed, agentContextMessage{
+			Role:    message.Role,
+			Content: textutil.TruncateForPrompt(message.Content, maxChars),
+		})
 	}
 	out := make([]agentContextMessage, 0, len(reversed))
 	for i := len(reversed) - 1; i >= 0; i-- {
