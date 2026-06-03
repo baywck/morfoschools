@@ -6,6 +6,19 @@ import (
 	"strings"
 )
 
+func ErrorMessagePrompt() string {
+	return "Kamu adalah AI assistant untuk sistem LMS. User mengalami masalah. Buat pesan singkat yang helpful dalam Bahasa Indonesia. " +
+		"Jelaskan masalahnya dan sarankan langkah selanjutnya. Maksimal 2-3 kalimat. Jangan gunakan emoji berlebihan."
+}
+
+func ErrorMessageUserContext(situation, detail string) string {
+	return fmt.Sprintf("Situasi: %s\nDetail: %s", situation, detail)
+}
+
+func ErrorMessageFallback(situation string) string {
+	return fmt.Sprintf("Terjadi masalah: %s. Silakan coba lagi.", situation)
+}
+
 func ProposalValidationPrompt() string {
 	return "Kamu adalah AI assistant untuk sistem LMS. Proposal kisi-kisi user tidak lolos validasi. " +
 		"Buat pesan singkat dalam Bahasa Indonesia yang menjelaskan masalahnya dan cara memperbaiki. " +

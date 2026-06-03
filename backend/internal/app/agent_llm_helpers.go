@@ -2,8 +2,9 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"strings"
+
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 )
 
 // askLLMForMessage is a lightweight LLM call for generating short contextual messages.
@@ -31,12 +32,9 @@ func (a *App) askLLMForMessage(ctx context.Context, tenantID, userID, prompt, us
 
 // askLLMForErrorMessage generates a user-facing error/helpful message when an operation fails.
 func (a *App) askLLMForErrorMessage(ctx context.Context, tenantID, userID, situation, detail string) string {
-	prompt := "Kamu adalah AI assistant untuk sistem LMS. User mengalami masalah. Buat pesan singkat yang helpful dalam Bahasa Indonesia. " +
-		"Jelaskan masalahnya dan sarankan langkah selanjutnya. Maksimal 2-3 kalimat. Jangan gunakan emoji berlebihan."
-	userCtx := fmt.Sprintf("Situasi: %s\nDetail: %s", situation, detail)
-	msg := a.askLLMForMessage(ctx, tenantID, userID, prompt, userCtx)
+	msg := a.askLLMForMessage(ctx, tenantID, userID, orchestrator.ErrorMessagePrompt(), orchestrator.ErrorMessageUserContext(situation, detail))
 	if msg == "" {
-		return fmt.Sprintf("Terjadi masalah: %s. Silakan coba lagi.", situation)
+		return orchestrator.ErrorMessageFallback(situation)
 	}
 	return msg
 }
