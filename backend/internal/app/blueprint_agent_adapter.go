@@ -204,10 +204,14 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 	workflow := orchestrator.WorkflowEditBlueprintSlot
 	var raw []byte
 	if len(items) == 1 {
-		raw, _ = json.Marshal(items[0])
+		raw, _ = blueprintsmodule.EncodeAgentEditBlueprintSlotArgs(toBlueprintModuleEditSlotArgs(items[0]))
 	} else {
 		workflow = orchestrator.WorkflowEditBlueprintSlots
-		raw, _ = json.Marshal(agentEditBlueprintSlotsArgs{Items: items})
+		moduleItems := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(items))
+		for _, item := range items {
+			moduleItems = append(moduleItems, toBlueprintModuleEditSlotArgs(item))
+		}
+		raw, _ = blueprintsmodule.EncodeAgentEditBlueprintSlotsArgs(blueprintsmodule.AgentEditBlueprintSlotsArgs{Items: moduleItems})
 	}
 	preview := strings.Join(previews, "\n\n---\n\n")
 	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(workflow), Args: raw, Preview: preview})

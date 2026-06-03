@@ -10,6 +10,14 @@ func EncodeAgentCreateBlueprintSlotsArgs(args AgentCreateBlueprintSlotsArgs) ([]
 	return json.Marshal(args)
 }
 
+func EncodeAgentEditBlueprintSlotArgs(args AgentEditBlueprintSlotArgs) ([]byte, error) {
+	return json.Marshal(args)
+}
+
+func EncodeAgentEditBlueprintSlotsArgs(args AgentEditBlueprintSlotsArgs) ([]byte, error) {
+	return json.Marshal(args)
+}
+
 func DecodeAgentCreateBlueprintSlotsArgs(raw []byte) (AgentCreateBlueprintSlotsArgs, error) {
 	var args AgentCreateBlueprintSlotsArgs
 	err := json.Unmarshal(raw, &args)
