@@ -2,6 +2,8 @@ package app
 
 import (
 	"net/http"
+
+	identitymodule "morfoschools/backend/internal/modules/identity"
 )
 
 func (a *App) registerRoleRoutes(mux *http.ServeMux) {
@@ -17,33 +19,15 @@ func (a *App) handleListRoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := a.db.QueryContext(r.Context(),
-		`SELECT id, slug, name FROM roles WHERE tenant_id = $1 ORDER BY name`, tenantID,
-	)
+	roles, err := identitymodule.ListRoles(r.Context(), a.db, tenantID)
 	if err != nil {
 		a.logger.Error("list roles failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "roles_lookup_failed", "Could not load roles", r)
 		return
 	}
-	defer rows.Close()
-
-	type RoleRow struct {
-		ID   string `json:"id"`
-		Slug string `json:"slug"`
-		Name string `json:"name"`
-	}
-
-	var roles []RoleRow
-	for rows.Next() {
-		var role RoleRow
-		if err := rows.Scan(&role.ID, &role.Slug, &role.Name); err != nil {
-			continue
-		}
-		roles = append(roles, role)
-	}
 
 	if roles == nil {
-		roles = []RoleRow{}
+		roles = []identitymodule.RoleRow{}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"data": roles})
