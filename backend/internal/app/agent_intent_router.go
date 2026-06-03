@@ -73,7 +73,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		} else {
 			return false
 		}
-	} else if (intent.Intent == "discussion" || genericAgentCreateExamIntent(intent)) && strings.Contains(lower, "buat") {
+	} else if (intent.Intent == "discussion" || a.genericAgentCreateExamIntent(intent)) && strings.Contains(lower, "buat") {
 		if fallback, ok := a.fallbackCreateExamIntent(r.Context(), tenantID, sessionID, req.Message); ok {
 			intent = fallback
 		}
@@ -173,7 +173,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 	return true
 }
 
-func genericAgentCreateExamIntent(intent agentIntentResponse) bool {
+func (a *App) genericAgentCreateExamIntent(intent agentIntentResponse) bool {
 	if intent.Intent != string(orchestrator.WorkflowCreateExam) && intent.Workflow != string(orchestrator.WorkflowCreateExam) {
 		return false
 	}
