@@ -34,7 +34,7 @@ func (a *App) agentRecentPlainContext(ctx context.Context, sessionID string) str
 	if err != nil {
 		return ""
 	}
-	return strings.Join(parts, "\n")
+	return orchestrator.RecentPlainContext(parts)
 }
 
 func (a *App) inferAgentSubjectName(ctx context.Context, tenantID, lower string) string {
@@ -42,10 +42,5 @@ func (a *App) inferAgentSubjectName(ctx context.Context, tenantID, lower string)
 	if err != nil {
 		return ""
 	}
-	for _, name := range names {
-		if strings.Contains(lower, strings.ToLower(name)) {
-			return name
-		}
-	}
-	return ""
+	return orchestrator.MatchSubjectName(lower, names)
 }
