@@ -102,8 +102,8 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 	resultJSON := orchestrator.ProposalResultJSON(result)
 	_ = agentruntime.MarkConfirmed(r.Context(), a.db, proposal.ID, resultJSON)
 	content := orchestrator.SummarizeProposalResult(result)
-	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
-	writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": true, "result": result})
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
+	writeJSON(w, http.StatusOK, orchestrator.ConfirmedProposalChatResponse(content, sessionID, result))
 	return true
 }
 
