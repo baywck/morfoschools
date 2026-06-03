@@ -36,6 +36,10 @@ func ScopeKeyOrGlobal(scopeKey string) string {
 	return trimmed
 }
 
+func TrimmedValue(value string) string {
+	return strings.TrimSpace(value)
+}
+
 func NormalizeLookupKey(value string) string {
 	return strings.TrimSpace(strings.ToLower(value))
 }

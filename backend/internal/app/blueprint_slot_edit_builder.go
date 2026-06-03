@@ -35,13 +35,13 @@ func (a *App) repairBlueprintSlotEditPayload(ctx context.Context, tenantID, exam
 	if err != nil {
 		return payload
 	}
-	wanted := strings.TrimSpace(strings.ToLower(*payload.ElemenCP))
+	wanted := orchestrator.NormalizeLookupKey(*payload.ElemenCP)
 	for _, el := range ctxResp.Elements {
-		if strings.TrimSpace(strings.ToLower(el.Name)) == wanted {
-			name := strings.TrimSpace(el.Name)
+		if orchestrator.NormalizeLookupKey(el.Name) == wanted {
+			name := orchestrator.TrimmedValue(el.Name)
 			payload.ElemenCP = &name
-			if strings.TrimSpace(el.Content) != "" {
-				content := strings.TrimSpace(el.Content)
+			if orchestrator.TrimmedValue(el.Content) != "" {
+				content := orchestrator.TrimmedValue(el.Content)
 				payload.CapaianPembelajaran = &content
 			}
 			return payload
