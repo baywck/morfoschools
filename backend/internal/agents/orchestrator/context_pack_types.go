@@ -83,6 +83,23 @@ type ContextSlotSummary struct {
 	Connected           bool   `json:"connected"`
 }
 
+func ContextMessagesFromRecent(messages []RecentMessageInput, maxChars int, truncate func(string, int) string) []ContextMessage {
+	var reversed []ContextMessage
+	for _, message := range messages {
+		content := message.Content
+		if truncate != nil {
+			content = truncate(content, maxChars)
+		}
+		reversed = append(reversed, ContextMessage{Role: message.Role, Content: content})
+	}
+	return ReverseContextMessages(reversed)
+}
+
+type RecentMessageInput struct {
+	Role    string
+	Content string
+}
+
 type ContextMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`

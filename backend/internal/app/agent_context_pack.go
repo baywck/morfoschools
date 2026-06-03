@@ -77,14 +77,11 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 	if err != nil {
 		return nil
 	}
-	var reversed []agentContextMessage
+	inputs := make([]orchestrator.RecentMessageInput, 0, len(messages))
 	for _, message := range messages {
-		reversed = append(reversed, agentContextMessage{
-			Role:    message.Role,
-			Content: textutil.TruncateForPrompt(message.Content, maxChars),
-		})
+		inputs = append(inputs, orchestrator.RecentMessageInput{Role: message.Role, Content: message.Content})
 	}
-	return orchestrator.ReverseContextMessages(reversed)
+	return orchestrator.ContextMessagesFromRecent(inputs, maxChars, textutil.TruncateForPrompt)
 }
 
 func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []agentContextSlotSummary {
