@@ -258,36 +258,25 @@ func (a *App) aiSettingsTenantID(r *http.Request) string {
 }
 
 func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProviderSettingsResponse, error) {
-	var baseURL, encryptedKey string
-	var defaultModel sql.NullString
-	var availableRaw, chatbotRaw []byte
-	var enabled bool
-	var updatedAt time.Time
-	err := a.db.QueryRowContext(ctx, `SELECT base_url, encrypted_api_key, default_model, available_models, chatbot_models, enabled, updated_at FROM user_ai_provider_settings WHERE user_id=$1`, userID).Scan(&baseURL, &encryptedKey, &defaultModel, &availableRaw, &chatbotRaw, &enabled, &updatedAt)
+	settings, err := agentruntime.LoadUserProviderSettings(ctx, a.db, userID)
 	if err == sql.ErrNoRows {
 		return aiProviderSettingsResponse{Scope: "user", Enabled: false, AvailableModels: []aiModelInfo{}, ChatbotModels: []aiModelInfo{}}, nil
 	}
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
 	}
-	return aiProviderSettingsResponse{Scope: "user", BaseURL: baseURL, HasAPIKey: encryptedKey != "", DefaultModel: defaultModel.String, AvailableModels: parseAIModels(availableRaw), ChatbotModels: parseAIModels(chatbotRaw), Enabled: enabled, UpdatedAt: updatedAt.Format(time.RFC3339)}, nil
+	return aiProviderSettingsResponse{Scope: "user", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: parseAIModels(settings.Available), ChatbotModels: parseAIModels(settings.ChatbotModels), Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
 }
 
 func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProviderSettingsResponse, error) {
-	var baseURL, encryptedKey string
-	var defaultModel sql.NullString
-	var availableRaw, chatbotRaw []byte
-	var roles pqStringArray
-	var enabled bool
-	var updatedAt time.Time
-	err := a.db.QueryRowContext(ctx, `SELECT base_url, encrypted_api_key, default_model, available_models, chatbot_models, allowed_roles, enabled, updated_at FROM tenant_ai_provider_settings WHERE tenant_id=$1`, tenantID).Scan(&baseURL, &encryptedKey, &defaultModel, &availableRaw, &chatbotRaw, &roles, &enabled, &updatedAt)
+	settings, err := agentruntime.LoadTenantProviderSettings(ctx, a.db, tenantID)
 	if err == sql.ErrNoRows {
 		return aiProviderSettingsResponse{Scope: "tenant", Enabled: false, AvailableModels: []aiModelInfo{}, ChatbotModels: []aiModelInfo{}, AllowedRoles: []string{}}, nil
 	}
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
 	}
-	return aiProviderSettingsResponse{Scope: "tenant", BaseURL: baseURL, HasAPIKey: encryptedKey != "", DefaultModel: defaultModel.String, AvailableModels: parseAIModels(availableRaw), ChatbotModels: parseAIModels(chatbotRaw), AllowedRoles: []string(roles), Enabled: enabled, UpdatedAt: updatedAt.Format(time.RFC3339)}, nil
+	return aiProviderSettingsResponse{Scope: "tenant", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: parseAIModels(settings.Available), ChatbotModels: parseAIModels(settings.ChatbotModels), AllowedRoles: settings.AllowedRoles, Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
 }
 
 func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {

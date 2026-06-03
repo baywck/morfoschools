@@ -2,9 +2,22 @@ package agentruntime
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 )
+
+type ProviderSettingsRow struct {
+	BaseURL       string
+	EncryptedKey  string
+	DefaultModel  sql.NullString
+	Available     []byte
+	ChatbotModels []byte
+	AllowedRoles  []string
+	Enabled       bool
+	UpdatedAt     time.Time
+}
 
 type EnabledProviderRow struct {
 	BaseURL       string
@@ -23,6 +36,20 @@ func SetUserProviderEnabled(ctx context.Context, db Execer, userID string, enabl
 func SetTenantProviderEnabled(ctx context.Context, db Execer, tenantID, userID string, enabled bool) error {
 	_, err := db.ExecContext(ctx, `UPDATE tenant_ai_provider_settings SET enabled=$3, updated_by=$2, updated_at=now() WHERE tenant_id=$1`, tenantID, userID, enabled)
 	return err
+}
+
+func LoadUserProviderSettings(ctx context.Context, db Queryer, userID string) (ProviderSettingsRow, error) {
+	var row ProviderSettingsRow
+	err := db.QueryRowContext(ctx, `SELECT base_url, encrypted_api_key, default_model, available_models, chatbot_models, enabled, updated_at FROM user_ai_provider_settings WHERE user_id=$1`, userID).Scan(&row.BaseURL, &row.EncryptedKey, &row.DefaultModel, &row.Available, &row.ChatbotModels, &row.Enabled, &row.UpdatedAt)
+	return row, err
+}
+
+func LoadTenantProviderSettings(ctx context.Context, db Queryer, tenantID string) (ProviderSettingsRow, error) {
+	var row ProviderSettingsRow
+	var roles pgStringArray
+	err := db.QueryRowContext(ctx, `SELECT base_url, encrypted_api_key, default_model, available_models, chatbot_models, allowed_roles, enabled, updated_at FROM tenant_ai_provider_settings WHERE tenant_id=$1`, tenantID).Scan(&row.BaseURL, &row.EncryptedKey, &row.DefaultModel, &row.Available, &row.ChatbotModels, &roles, &row.Enabled, &row.UpdatedAt)
+	row.AllowedRoles = []string(roles)
+	return row, err
 }
 
 func LoadUserEncryptedProviderKey(ctx context.Context, db Queryer, userID string) (string, error) {
