@@ -259,8 +259,7 @@ func (a *App) updateCollaborator(w http.ResponseWriter, r *http.Request, spec re
 		writeValidationError(w, map[string]string{"role": "role must be 'editor' or 'viewer'"}, r)
 		return
 	}
-	q := fmt.Sprintf(`UPDATE %s SET role = $1 WHERE id = $2`, spec.collabTable)
-	if _, err := a.db.ExecContext(r.Context(), q, req.Role, collabID); err != nil {
+	if err := collabmodule.UpdateCollaboratorRole(r.Context(), a.db, spec.moduleSpec, collabID, req.Role); err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
 			"Could not update collaborator", r)
 		return
@@ -296,11 +295,7 @@ func (a *App) removeCollaborator(w http.ResponseWriter, r *http.Request, spec re
 
 	auth := AuthFromContext(r.Context())
 	// Determine if this is a self-leave or an admin removal
-	var collabUserID string
-	_ = a.db.QueryRowContext(r.Context(),
-		fmt.Sprintf(`SELECT user_id::text FROM %s WHERE id = $1`, spec.collabTable),
-		collabID,
-	).Scan(&collabUserID)
+	collabUserID, _ := collabmodule.LoadCollaboratorUserID(r.Context(), a.db, spec.moduleSpec, collabID)
 
 	isSelfLeave := collabUserID == auth.UserID
 	if !isSelfLeave {
@@ -312,14 +307,13 @@ func (a *App) removeCollaborator(w http.ResponseWriter, r *http.Request, spec re
 		return
 	}
 
-	q := fmt.Sprintf(`DELETE FROM %s WHERE id = $1`, spec.collabTable)
-	res, err := a.db.ExecContext(r.Context(), q, collabID)
+	removed, err := collabmodule.RemoveCollaborator(r.Context(), a.db, spec.moduleSpec, collabID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "remove_failed",
 			"Could not remove collaborator", r)
 		return
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if !removed {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Collaborator not found", r)
 		return
 	}
@@ -377,11 +371,7 @@ func (a *App) transferOwnership(w http.ResponseWriter, r *http.Request, spec res
 	}
 
 	// New owner must be in the same tenant
-	var inTenant bool
-	_ = a.db.QueryRowContext(r.Context(),
-		`SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2 AND status = 'active')`,
-		tenantID, req.NewOwnerID,
-	).Scan(&inTenant)
+	inTenant, _ := collabmodule.IsUserActiveTenantMember(r.Context(), a.db, tenantID, req.NewOwnerID)
 	if !inTenant {
 		writeValidationError(w, map[string]string{
 			"newOwnerId": "New owner is not a member of this tenant",
@@ -389,71 +379,17 @@ func (a *App) transferOwnership(w http.ResponseWriter, r *http.Request, spec res
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
+	auth := AuthFromContext(r.Context())
+	oldOwnerID, changed, err := collabmodule.TransferOwnership(r.Context(), a.db, spec.moduleSpec, collabmodule.TransferOwnershipInput{TenantID: tenantID, ParentID: parentID, NewOwnerID: req.NewOwnerID, ActorUserID: auth.UserID})
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "transfer_failed",
-			"Could not start transaction", r)
+			"Could not finalize transfer", r)
 		return
 	}
-	defer tx.Rollback()
-
-	var oldOwnerID string
-	if err := tx.QueryRowContext(r.Context(),
-		fmt.Sprintf(`SELECT owner_user_id::text FROM %s WHERE id = $1 FOR UPDATE`, spec.parentTable),
-		parentID,
-	).Scan(&oldOwnerID); err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found",
-			fmt.Sprintf("%s not found", spec.label), r)
-		return
-	}
-
-	if oldOwnerID == req.NewOwnerID {
-		// No-op transfer. Don't error — return idempotent success.
+	if !changed {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"id": parentID, "ownerId": oldOwnerID, "status": "no_change",
 		})
-		return
-	}
-
-	// Set new owner
-	if _, err := tx.ExecContext(r.Context(),
-		fmt.Sprintf(`UPDATE %s SET owner_user_id = $1, updated_at = now() WHERE id = $2`, spec.parentTable),
-		req.NewOwnerID, parentID,
-	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "transfer_failed",
-			"Could not update owner", r)
-		return
-	}
-
-	// Remove new owner's collaborator row if present (they'd have a
-	// strictly weaker role row that's now obsolete)
-	if _, err := tx.ExecContext(r.Context(),
-		fmt.Sprintf(`DELETE FROM %s WHERE %s = $1 AND user_id = $2`, spec.collabTable, spec.parentFKColumn),
-		parentID, req.NewOwnerID,
-	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "transfer_failed",
-			"Could not clean new-owner collaborator row", r)
-		return
-	}
-
-	// Demote old owner to editor (anti-self-lockout)
-	auth := AuthFromContext(r.Context())
-	if _, err := tx.ExecContext(r.Context(),
-		fmt.Sprintf(`
-			INSERT INTO %s (tenant_id, %s, user_id, role, invited_by)
-			VALUES ($1, $2, $3, 'editor', $4)
-			ON CONFLICT (%s, user_id) DO UPDATE SET role = 'editor'`,
-			spec.collabTable, spec.parentFKColumn, spec.parentFKColumn),
-		tenantID, parentID, oldOwnerID, auth.UserID,
-	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "transfer_failed",
-			"Could not demote old owner", r)
-		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "transfer_failed",
-			"Could not finalize transfer", r)
 		return
 	}
 

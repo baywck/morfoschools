@@ -42,6 +42,65 @@ type InviteCollaboratorInput struct {
 	InvitedBy string
 }
 
+type TransferOwnershipInput struct {
+	TenantID    string
+	ParentID    string
+	NewOwnerID  string
+	ActorUserID string
+}
+
+func UpdateCollaboratorRole(ctx context.Context, db Execer, spec ResourceSpec, collabID, role string) error {
+	_, err := db.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET role = $1 WHERE id = $2`, spec.CollabTable), role, collabID)
+	return err
+}
+
+func LoadCollaboratorUserID(ctx context.Context, db Queryer, spec ResourceSpec, collabID string) (string, error) {
+	var userID string
+	err := db.QueryRowContext(ctx, fmt.Sprintf(`SELECT user_id::text FROM %s WHERE id = $1`, spec.CollabTable), collabID).Scan(&userID)
+	return userID, err
+}
+
+func RemoveCollaborator(ctx context.Context, db Execer, spec ResourceSpec, collabID string) (bool, error) {
+	res, err := db.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE id = $1`, spec.CollabTable), collabID)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+func TransferOwnership(ctx context.Context, db interface {
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+}, spec ResourceSpec, input TransferOwnershipInput) (oldOwnerID string, changed bool, err error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", false, err
+	}
+	defer tx.Rollback()
+	if err := tx.QueryRowContext(ctx, fmt.Sprintf(`SELECT owner_user_id::text FROM %s WHERE id = $1 FOR UPDATE`, spec.ParentTable), input.ParentID).Scan(&oldOwnerID); err != nil {
+		return "", false, err
+	}
+	if oldOwnerID == input.NewOwnerID {
+		return oldOwnerID, false, nil
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET owner_user_id = $1, updated_at = now() WHERE id = $2`, spec.ParentTable), input.NewOwnerID, input.ParentID); err != nil {
+		return "", false, err
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM %s WHERE %s = $1 AND user_id = $2`, spec.CollabTable, spec.ParentFKColumn), input.ParentID, input.NewOwnerID); err != nil {
+		return "", false, err
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf(`
+		INSERT INTO %s (tenant_id, %s, user_id, role, invited_by)
+		VALUES ($1, $2, $3, 'editor', $4)
+		ON CONFLICT (%s, user_id) DO UPDATE SET role = 'editor'`, spec.CollabTable, spec.ParentFKColumn, spec.ParentFKColumn), input.TenantID, input.ParentID, oldOwnerID, input.ActorUserID); err != nil {
+		return "", false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", false, err
+	}
+	return oldOwnerID, true, nil
+}
+
 func IsUserActiveTenantMember(ctx context.Context, db Queryer, tenantID, userID string) (bool, error) {
 	var inTenant bool
 	err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2 AND status = 'active')`, tenantID, userID).Scan(&inTenant)
