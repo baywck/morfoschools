@@ -355,7 +355,7 @@ func (a *App) handleAICancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_pending_actions SET status = 'cancelled' WHERE id = $1 AND user_id = $2 AND status = 'pending'`, req.ProposalID, auth.UserID)
+	_ = agentruntime.CancelPendingActionForUser(r.Context(), a.db, req.ProposalID, auth.UserID)
 
 	writeJSON(w, http.StatusOK, map[string]any{"status": "cancelled"})
 }
