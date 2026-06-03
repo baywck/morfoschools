@@ -2,16 +2,13 @@ package app
 
 import (
 	"context"
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 
-	agentruntime "morfoschools/backend/internal/agents/runtime"
-	subjectsmodule "morfoschools/backend/internal/modules/subjects"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
+	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
 func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID, message string) (agentIntentResponse, bool) {
-	recent := a.agentRecentPlainContext(ctx, sessionID)
-	subject := a.inferAgentSubjectName(ctx, tenantID, orchestrator.FallbackContext(message, recent))
-	fallback, ok := orchestrator.BuildFallbackCreateExam(orchestrator.FallbackCreateExamInput{Message: message, RecentContext: recent, SubjectName: subject})
+	fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(ctx, a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: message})
 	if !ok {
 		return agentIntentResponse{}, false
 	}
@@ -22,23 +19,4 @@ func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID,
 	}
 	raw := orchestrator.MustJSONBytes(args)
 	return agentIntentResponse{Intent: fallback.Intent, Workflow: fallback.Workflow, Args: raw}, true
-}
-
-func (a *App) agentRecentPlainContext(ctx context.Context, sessionID string) string {
-	if sessionID == "" {
-		return ""
-	}
-	recent, err := agentruntime.LoadRecentPlainContext(ctx, a.db, sessionID, 6)
-	if err != nil {
-		return ""
-	}
-	return recent
-}
-
-func (a *App) inferAgentSubjectName(ctx context.Context, tenantID, lower string) string {
-	subject, err := subjectsmodule.InferSubjectName(ctx, a.db, tenantID, lower)
-	if err != nil {
-		return ""
-	}
-	return subject
 }
