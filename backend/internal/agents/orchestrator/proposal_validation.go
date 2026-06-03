@@ -33,6 +33,14 @@ func ProposalValidationUserContext(fields map[string]string) string {
 	return fmt.Sprintf("Validation errors:\n%s", FormatValidationFields(fields))
 }
 
+func MissingFieldsMessage(fields []string) string {
+	return "Saya butuh info berikut dulu sebelum membuat proposal: " + strings.Join(fields, ", ")
+}
+
+func MissingFieldsDetail(fields []string) string {
+	return fmt.Sprintf("Field yang dibutuhkan: %s", strings.Join(fields, ", "))
+}
+
 func FormatValidationFields(fields map[string]string) string {
 	keys := make([]string, 0, len(fields))
 	for key := range fields {

@@ -96,9 +96,9 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		return false
 	}
 	if len(intent.MissingFields) > 0 {
-		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, "User ingin membuat proposal tapi informasi belum lengkap", fmt.Sprintf("Field yang dibutuhkan: %s", strings.Join(intent.MissingFields, ", ")))
+		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, "User ingin membuat proposal tapi informasi belum lengkap", orchestrator.MissingFieldsDetail(intent.MissingFields))
 		if content == "" {
-			content = "Saya butuh info berikut dulu sebelum membuat proposal: " + strings.Join(intent.MissingFields, ", ")
+			content = orchestrator.MissingFieldsMessage(intent.MissingFields)
 		}
 		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0})
