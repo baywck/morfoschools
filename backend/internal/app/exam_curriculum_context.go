@@ -11,6 +11,10 @@ import (
 
 type examCurriculumContextResponse = curriculummodule.ExamCurriculumContext
 
+func agentContextExamInputFromApp(curr examCurriculumContextResponse) orchestrator.ContextExamInput {
+	return orchestrator.ContextExamInput{SubjectName: curr.SubjectName, GradeLevel: curr.GradeLevel, Phase: curr.Phase, CPStatus: curr.Status, CPSource: curr.Source}
+}
+
 func blueprintCurriculumInputFromApp(curr examCurriculumContextResponse) orchestrator.CurriculumContextInput {
 	out := orchestrator.CurriculumContextInput{Warnings: curr.Warnings}
 	if curr.Reference != nil {

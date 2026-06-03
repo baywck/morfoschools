@@ -38,7 +38,7 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 	pack.Recent = a.loadAgentRecentMessages(ctx, sessionID, 50, 8000)
 	if pack.ExamID != "" {
 		if ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, pack.ExamID); err == nil {
-			pack.Exam = agentContextExam{SubjectName: ctxResp.SubjectName, GradeLevel: ctxResp.GradeLevel, Phase: ctxResp.Phase, CPStatus: ctxResp.Status, CPSource: ctxResp.Source}
+			pack.Exam = orchestrator.ContextExamFromCurriculum(agentContextExamInputFromApp(ctxResp))
 			for _, warning := range ctxResp.Warnings {
 				pack.Notes = append(pack.Notes, "CP warning: "+warning)
 			}

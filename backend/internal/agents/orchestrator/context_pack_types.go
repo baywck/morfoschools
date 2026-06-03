@@ -25,6 +25,18 @@ type ContextPack struct {
 	Notes          []string              `json:"notes,omitempty"`
 }
 
+func ContextExamFromCurriculum(in ContextExamInput) ContextExam {
+	return ContextExam{SubjectName: in.SubjectName, GradeLevel: in.GradeLevel, Phase: in.Phase, CPStatus: in.CPStatus, CPSource: in.CPSource}
+}
+
+type ContextExamInput struct {
+	SubjectName string
+	GradeLevel  string
+	Phase       string
+	CPStatus    string
+	CPSource    string
+}
+
 type ContextExam struct {
 	SubjectName string `json:"subjectName,omitempty"`
 	GradeLevel  string `json:"gradeLevel,omitempty"`
