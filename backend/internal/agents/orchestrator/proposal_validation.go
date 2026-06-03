@@ -144,6 +144,10 @@ func intFromAny(v any) int {
 	return 0
 }
 
+func HasProposalValidationFields(fields map[string]string) bool {
+	return len(fields) > 0
+}
+
 func ProposalValidationMessageOrFallback(message string, fields map[string]string) string {
 	if message != "" {
 		return message

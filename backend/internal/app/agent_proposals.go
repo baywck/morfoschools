@@ -84,7 +84,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		writeErrorJSON(w, http.StatusGone, "expired", "This proposal has expired", r)
 		return true
 	}
-	if fields := a.pendingBlueprintCreateSlotsProposalFields(r, tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args); len(fields) > 0 {
+	if fields := a.pendingBlueprintCreateSlotsProposalFields(r, tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args); orchestrator.HasProposalValidationFields(fields) {
 		content := a.blueprintProposalValidationContent(r, tenantID, userID, fields)
 		b := orchestrator.ProposalValidationJSON(fields)
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, "validation failed", b)
