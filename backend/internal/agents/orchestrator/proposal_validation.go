@@ -15,6 +15,14 @@ func ErrorMessageUserContext(situation, detail string) string {
 	return fmt.Sprintf("Situasi: %s\nDetail: %s", situation, detail)
 }
 
+func EmptyLLMResponseError() error {
+	return fmt.Errorf("empty LLM response")
+}
+
+func EmptyIntentResponseError() error {
+	return fmt.Errorf("empty intent response")
+}
+
 func EmptyLLMMessageFallback(fallback string) string {
 	return fallback
 }

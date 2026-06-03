@@ -26,7 +26,7 @@ func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, r
 		return agentIntentResponse{}, err
 	}
 	if len(resp.Choices) == 0 {
-		return agentIntentResponse{}, fmt.Errorf("empty intent response")
+		return agentIntentResponse{}, orchestrator.EmptyIntentResponseError()
 	}
 	content := orchestrator.ExtractJSONObject(resp.Choices[0].Message.Content)
 	var out agentIntentResponse

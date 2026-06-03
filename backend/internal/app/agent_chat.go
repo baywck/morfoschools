@@ -131,7 +131,7 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 		return "", nil, 0, err
 	}
 	if len(resp.Choices) == 0 || strings.TrimSpace(resp.Choices[0].Message.Content) == "" {
-		return "", nil, resp.Usage.TotalTokens, fmt.Errorf("empty LLM response")
+		return "", nil, resp.Usage.TotalTokens, orchestrator.EmptyLLMResponseError()
 	}
 	out := strings.TrimSpace(resp.Choices[0].Message.Content)
 	content, actions := orchestrator.ExtractStructuredSuggestedActions(out)
