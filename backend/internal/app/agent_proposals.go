@@ -62,7 +62,7 @@ func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusInternalServerError, "execution_failed", "Could not execute proposal", r)
 		return
 	}
-	resultJSON, _ := json.Marshal(result)
+	resultJSON := orchestrator.ProposalResultJSON(result)
 	_ = agentruntime.MarkConfirmed(r.Context(), a.db, req.ProposalID, resultJSON)
 	writeJSON(w, http.StatusOK, map[string]any{"result": result})
 }
@@ -99,7 +99,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		writeErrorJSON(w, http.StatusInternalServerError, "execution_failed", "Could not execute proposal", r)
 		return true
 	}
-	resultJSON, _ := json.Marshal(result)
+	resultJSON := orchestrator.ProposalResultJSON(result)
 	_ = agentruntime.MarkConfirmed(r.Context(), a.db, proposal.ID, resultJSON)
 	content := orchestrator.SummarizeProposalResult(result)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)

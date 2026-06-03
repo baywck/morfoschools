@@ -31,6 +31,10 @@ func ProposalExecutionErrorJSON(err error) []byte {
 	return MustJSONBytes(map[string]any{"error": err.Error()})
 }
 
+func ProposalResultJSON(result any) []byte {
+	return MustJSONBytes(result)
+}
+
 func ProposalValidationJSON(fields map[string]string) []byte {
 	return MustJSONBytes(map[string]any{"fields": fields})
 }
