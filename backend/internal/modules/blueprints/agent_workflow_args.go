@@ -21,10 +21,14 @@ func EncodeAgentEditBlueprintSlotsArgs(args AgentEditBlueprintSlotsArgs) ([]byte
 	return json.Marshal(args)
 }
 
+func UnreadableProposalFields() map[string]string {
+	return map[string]string{"proposal": "Proposal tidak bisa dibaca"}
+}
+
 func (s AgentWorkflowService) ValidateCreateBlueprintSlotsRaw(ctx context.Context, tenantID, userID string, raw []byte) map[string]string {
 	args, err := DecodeAgentCreateBlueprintSlotsArgs(raw)
 	if err != nil {
-		return map[string]string{"proposal": "Proposal tidak bisa dibaca"}
+		return UnreadableProposalFields()
 	}
 	return s.ValidateCreateBlueprintSlots(ctx, tenantID, userID, args)
 }
