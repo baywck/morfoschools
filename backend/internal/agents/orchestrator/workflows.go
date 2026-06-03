@@ -28,6 +28,13 @@ func WorkflowFromIntent(intent, workflow string) Workflow {
 	return out
 }
 
+func DefaultCreateExamType(examType string) string {
+	if examType == "" {
+		return "quiz"
+	}
+	return examType
+}
+
 func IsExamProposalWorkflow(workflow Workflow) bool {
 	return workflow == WorkflowCreateExam || workflow == WorkflowEditExam || workflow == WorkflowCreateExamSection
 }
