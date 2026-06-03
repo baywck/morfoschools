@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
+	identitymodule "morfoschools/backend/internal/modules/identity"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
@@ -85,15 +86,7 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Find user
-	var userID, displayName, passwordHash string
-	var isPlatformAdmin bool
-	err := a.db.QueryRowContext(r.Context(),
-		`SELECT u.id, u.display_name, u.is_platform_admin, pc.password_hash
-		 FROM users u
-		 JOIN password_credentials pc ON pc.user_id = u.id
-		 WHERE u.email = $1 AND u.status = 'active'`,
-		strings.ToLower(strings.TrimSpace(req.Email)),
-	).Scan(&userID, &displayName, &isPlatformAdmin, &passwordHash)
+	loginUser, err := identitymodule.LoadLoginUser(r.Context(), a.db, strings.ToLower(strings.TrimSpace(req.Email)))
 	if err == sql.ErrNoRows {
 		writeErrorJSON(w, http.StatusUnauthorized, "invalid_credentials", "Invalid email or password", r)
 		return
@@ -104,8 +97,11 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	userID := loginUser.UserID
+	displayName := loginUser.DisplayName
+	isPlatformAdmin := loginUser.IsPlatformAdmin
 	// Verify password
-	if !verifyPassword(req.Password, passwordHash) {
+	if !verifyPassword(req.Password, loginUser.PasswordHash) {
 		writeErrorJSON(w, http.StatusUnauthorized, "invalid_credentials", "Invalid email or password", r)
 		return
 	}
@@ -113,13 +109,7 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// Resolve default tenant (first primary membership)
 	var effectiveTenantID *string
 	if !isPlatformAdmin {
-		var tid string
-		err := a.db.QueryRowContext(r.Context(),
-			`SELECT tenant_id FROM tenant_memberships
-			 WHERE user_id = $1 AND status = 'active' AND is_primary = true
-			 LIMIT 1`,
-			userID,
-		).Scan(&tid)
+		tid, err := identitymodule.LoadPrimaryTenantID(r.Context(), a.db, userID)
 		if err == nil {
 			effectiveTenantID = &tid
 		}
@@ -130,11 +120,7 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	tokenHash := hashSessionToken(token)
 	expiresAt := time.Now().Add(24 * time.Hour)
 
-	_, err = a.db.ExecContext(r.Context(),
-		`INSERT INTO sessions (user_id, token_hash, effective_tenant_id, ip_address, user_agent, expires_at)
-		 VALUES ($1, $2, $3, $4, $5, $6)`,
-		userID, tokenHash, effectiveTenantID, ip, r.UserAgent(), expiresAt,
-	)
+	err = identitymodule.CreateSession(r.Context(), a.db, userID, tokenHash, effectiveTenantID, ip, r.UserAgent(), expiresAt)
 	if err != nil {
 		a.logger.Error("create session failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "login_failed", "Login failed", r)
@@ -189,9 +175,7 @@ func (a *App) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 	tokenHash := hashSessionToken(cookie.Value)
 	if a.db != nil {
-		_, _ = a.db.ExecContext(r.Context(),
-			`DELETE FROM sessions WHERE token_hash = $1`, tokenHash,
-		)
+		_ = identitymodule.DeleteSessionByTokenHash(r.Context(), a.db, tokenHash)
 	}
 
 	// Clear cookies
@@ -233,9 +217,14 @@ func (a *App) handleMe(w http.ResponseWriter, r *http.Request) {
 			EnabledPhases             []string `json:"enabledPhases"`
 			IncludeVocationalSubjects bool     `json:"includeVocationalSubjects"`
 		}
-		var enabledPhases string
-		if err := a.db.QueryRowContext(r.Context(), `SELECT id, name, code, logo_url, school_type, array_to_string(enabled_phases, ','), include_vocational_subjects FROM tenants WHERE id = $1`, *auth.EffectiveTenantID).Scan(&tenant.ID, &tenant.Name, &tenant.Code, &tenant.LogoURL, &tenant.SchoolType, &enabledPhases, &tenant.IncludeVocationalSubjects); err == nil {
-			tenant.EnabledPhases = tenancymodule.ParseDBTextArray(enabledPhases)
+		if row, err := identitymodule.LoadTenantSummary(r.Context(), a.db, *auth.EffectiveTenantID); err == nil {
+			tenant.ID = row.ID
+			tenant.Name = row.Name
+			tenant.Code = row.Code
+			tenant.LogoURL = row.LogoURL
+			tenant.SchoolType = row.SchoolType
+			tenant.EnabledPhases = tenancymodule.ParseDBTextArray(row.EnabledPhasesCSV)
+			tenant.IncludeVocationalSubjects = row.IncludeVocationalSubjects
 			effectiveTenant = tenant
 		}
 	}
@@ -273,14 +262,7 @@ func (a *App) authMiddleware(next http.Handler) http.Handler {
 		tokenHash := hashSessionToken(cookie.Value)
 
 		var auth AuthContext
-		var effectiveTenantID sql.NullString
-		err = a.db.QueryRowContext(r.Context(),
-			`SELECT s.id, s.user_id, s.effective_tenant_id, u.email, u.display_name, u.is_platform_admin
-			 FROM sessions s
-			 JOIN users u ON u.id = s.user_id
-			 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status = 'active'`,
-			tokenHash,
-		).Scan(&auth.SessionID, &auth.UserID, &effectiveTenantID, &auth.Email, &auth.DisplayName, &auth.IsPlatformAdmin)
+		session, err := identitymodule.LoadSessionByTokenHash(r.Context(), a.db, tokenHash)
 		if err == sql.ErrNoRows {
 			writeErrorJSON(w, http.StatusUnauthorized, "session_expired", "Session expired or invalid", r)
 			return
@@ -291,8 +273,13 @@ func (a *App) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		if effectiveTenantID.Valid {
-			auth.EffectiveTenantID = &effectiveTenantID.String
+		auth.SessionID = session.SessionID
+		auth.UserID = session.UserID
+		auth.Email = session.Email
+		auth.DisplayName = session.DisplayName
+		auth.IsPlatformAdmin = session.IsPlatformAdmin
+		if session.EffectiveTenantID.Valid {
+			auth.EffectiveTenantID = &session.EffectiveTenantID.String
 		}
 
 		// Load roles and permissions
@@ -307,56 +294,7 @@ func (a *App) authMiddleware(next http.Handler) http.Handler {
 }
 
 func (a *App) loadRolesAndPermissions(ctx context.Context, userID string, tenantID *string) ([]string, []string, error) {
-	var roles []string
-	var perms []string
-
-	// Load roles
-	query := `SELECT DISTINCT r.slug FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1`
-	args := []any{userID}
-	if tenantID != nil {
-		query += ` AND (ur.tenant_id = $2 OR r.tenant_id IS NULL)`
-		args = append(args, *tenantID)
-	}
-
-	rows, err := a.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var slug string
-		if err := rows.Scan(&slug); err != nil {
-			return nil, nil, err
-		}
-		roles = append(roles, slug)
-	}
-
-	// Load permissions from roles
-	permQuery := `SELECT DISTINCT p.slug
-		FROM user_roles ur
-		JOIN role_permissions rp ON rp.role_id = ur.role_id
-		JOIN permissions p ON p.id = rp.permission_id
-		WHERE ur.user_id = $1`
-	permArgs := []any{userID}
-	if tenantID != nil {
-		permQuery += ` AND (ur.tenant_id = $2 OR (SELECT tenant_id FROM roles WHERE id = ur.role_id) IS NULL)`
-		permArgs = append(permArgs, *tenantID)
-	}
-
-	rows2, err := a.db.QueryContext(ctx, permQuery, permArgs...)
-	if err != nil {
-		return roles, nil, err
-	}
-	defer rows2.Close()
-	for rows2.Next() {
-		var slug string
-		if err := rows2.Scan(&slug); err != nil {
-			return roles, nil, err
-		}
-		perms = append(perms, slug)
-	}
-
-	return roles, perms, nil
+	return identitymodule.LoadRolesAndPermissions(ctx, a.db, userID, tenantID)
 }
 
 // --- CSRF Middleware ---
@@ -523,11 +461,7 @@ func (a *App) audit(ctx context.Context, tenantID *string, actorID, action, reso
 	if a.db == nil {
 		return
 	}
-	_, _ = a.db.ExecContext(ctx,
-		`INSERT INTO audit_events (tenant_id, actor_id, actor_type, action, resource_type, resource_id, ip_address, user_agent, request_id)
-		 VALUES ($1, $2, 'user', $3, $4, $5, $6, $7, $8)`,
-		tenantID, actorID, action, resourceType, resourceID, clientIP(r), r.UserAgent(), RequestID(ctx),
-	)
+	_ = identitymodule.InsertAuditEvent(ctx, a.db, tenantID, actorID, action, resourceType, resourceID, clientIP(r), r.UserAgent(), RequestID(ctx))
 }
 
 // --- JSON Helpers ---
