@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"strings"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	subjectsmodule "morfoschools/backend/internal/modules/subjects"
@@ -43,12 +42,5 @@ func (a *App) agentSubjectCatalog(ctx context.Context, tenantID string) string {
 	if err != nil {
 		return "[]"
 	}
-	var names []string
-	for _, name := range rows {
-		if strings.TrimSpace(name) != "" {
-			names = append(names, strings.TrimSpace(name))
-		}
-	}
-	b, _ := json.Marshal(names)
-	return string(b)
+	return orchestrator.SubjectCatalogJSON(rows)
 }

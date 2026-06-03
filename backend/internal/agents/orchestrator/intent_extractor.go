@@ -2,6 +2,21 @@ package orchestrator
 
 import "strings"
 
+func NormalizeSubjectCatalogNames(rows []string) []string {
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		name := strings.TrimSpace(row)
+		if name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func SubjectCatalogJSON(rows []string) string {
+	return MustJSON(NormalizeSubjectCatalogNames(rows))
+}
+
 type IntentExtractorPromptInput struct {
 	SubjectsJSON     string
 	ActiveEntities   map[string]string
