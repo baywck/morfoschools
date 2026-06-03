@@ -24,15 +24,10 @@ type AgentFallbackIntentArgs struct {
 }
 
 type AgentFallbackIntentResult struct {
-	Intent       string
-	Workflow     string
-	ExamType     string
-	UsesKisiKisi bool
-	GradeLevel   string
-	SubjectName  string
-	Title        string
-	Args         AgentFallbackIntentArgs
-	RawArgs      json.RawMessage
+	Intent   string
+	Workflow string
+	Args     AgentFallbackIntentArgs
+	RawArgs  json.RawMessage
 }
 
 func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentruntime.RowQueryer, subjects subjectsmodule.Queryer, input AgentFallbackIntentInput) (AgentFallbackIntentResult, bool) {
@@ -53,15 +48,5 @@ func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentrunti
 		grade := fallback.GradeLevel
 		args.GradeLevel = &grade
 	}
-	return AgentFallbackIntentResult{
-		Intent:       fallback.Intent,
-		Workflow:     fallback.Workflow,
-		ExamType:     fallback.ExamType,
-		UsesKisiKisi: fallback.UsesKisiKisi,
-		GradeLevel:   fallback.GradeLevel,
-		SubjectName:  fallback.SubjectName,
-		Title:        fallback.Title,
-		Args:         args,
-		RawArgs:      orchestrator.MustJSONBytes(args),
-	}, true
+	return AgentFallbackIntentResult{Intent: fallback.Intent, Workflow: fallback.Workflow, Args: args, RawArgs: orchestrator.MustJSONBytes(args)}, true
 }
