@@ -301,76 +301,40 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update question", r)
-		return
-	}
-	defer tx.Rollback()
-
-	// forceLink: clear any other question currently bound to the slot so
-	// the partial unique index stays satisfied when we set the new link.
-	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
-		if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, qid); err != nil {
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not relink slot", r)
-			return
+	txResult, err := examsmodule.ExecuteUpdateQuestionTransaction(r.Context(), a.db, func(tx *sql.Tx) (examsmodule.UpdateQuestionTxResult, error) {
+		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
+			if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, qid); err != nil {
+				return examsmodule.UpdateQuestionTxResult{}, err
+			}
 		}
-	}
-
-	if err := examsmodule.ExecuteQuestionUpdate(r.Context(), tx, q, args...); err != nil {
+		if err := examsmodule.ExecuteQuestionUpdate(r.Context(), tx, q, args...); err != nil {
+			return examsmodule.UpdateQuestionTxResult{}, err
+		}
+		if req.Options != nil {
+			if err := examsmodule.ReplaceQuestionOptions(r.Context(), tx, tenantID, qid, toOptionReplacements(*req.Options)); err != nil {
+				return examsmodule.UpdateQuestionTxResult{}, err
+			}
+		}
+		slotPatch := slotPayload{CPElementID: req.CPElementID, CapaianPembelajaran: req.CapaianPembelajaran, ElemenCP: req.ElemenCP, TujuanPembelajaran: req.TujuanPembelajaran, MateriPokok: req.MateriPokok, Kelas: req.Kelas, Semester: req.Semester, IndikatorSoal: req.IndikatorSoal, CognitiveLevel: req.CognitiveLevel, Difficulty: req.Difficulty}
+		if slotPayloadHasMeta(slotPatch) {
+			effectiveSlotID := examsmodule.ResolveQuestionSlotID(r.Context(), tx, tenantID, qid, req.BlueprintSlotID)
+			if effectiveSlotID != "" {
+				updated, err := a.updateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, slotPatch)
+				if err != nil {
+					return examsmodule.UpdateQuestionTxResult{}, err
+				}
+				return examsmodule.UpdateQuestionTxResult{SlotID: effectiveSlotID, SlotUpdated: updated}, nil
+			}
+		}
+		return examsmodule.UpdateQuestionTxResult{}, nil
+	})
+	if err != nil {
 		a.logger.Error("update question failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update question", r)
 		return
 	}
-
-	// Replace-on-update for options. The audit identified that the previous
-	// PATCH silently dropped the options field, so MCQ option text/correctness
-	// edits never persisted. We delete-then-insert inside the same tx so an
-	// invalid set rolls back cleanly. Validation already ran above against
-	// the post-state, so by this point the new set is known-valid.
-	if req.Options != nil {
-		if err := examsmodule.ReplaceQuestionOptions(r.Context(), tx, tenantID, qid, toOptionReplacements(*req.Options)); err != nil {
-			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not replace options", r)
-			return
-		}
-	}
-
-	// Phase 9.8: inline kisi-kisi field writeback. When the question is
-	// bound to a slot AND the patch carries pedagogical metadata, write
-	// it through to the slot row. We resolve the post-state slot id
-	// (request override or current binding) before the commit so the
-	// audit trail reflects the right target.
-	slotPatch := slotPayload{
-		CPElementID:         req.CPElementID,
-		CapaianPembelajaran: req.CapaianPembelajaran,
-		ElemenCP:            req.ElemenCP,
-		TujuanPembelajaran:  req.TujuanPembelajaran,
-		MateriPokok:         req.MateriPokok,
-		Kelas:               req.Kelas,
-		Semester:            req.Semester,
-		IndikatorSoal:       req.IndikatorSoal,
-		CognitiveLevel:      req.CognitiveLevel,
-		Difficulty:          req.Difficulty,
-	}
-	if slotPayloadHasMeta(slotPatch) {
-		effectiveSlotID := ""
-		effectiveSlotID = examsmodule.ResolveQuestionSlotID(r.Context(), tx, tenantID, qid, req.BlueprintSlotID)
-		if effectiveSlotID != "" {
-			updated, err := a.updateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, slotPatch)
-			if err != nil {
-				a.logger.Error("slot writeback failed", "error", err)
-				writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not patch slot metadata", r)
-				return
-			}
-			if updated {
-				a.audit(r.Context(), &tenantID, auth.UserID, "exam_blueprints.slot_updated", "exam_blueprint_slot", effectiveSlotID, r)
-			}
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not finalize question update", r)
-		return
+	if txResult.SlotUpdated {
+		a.audit(r.Context(), &tenantID, auth.UserID, "exam_blueprints.slot_updated", "exam_blueprint_slot", txResult.SlotID, r)
 	}
 
 	a.audit(r.Context(), &tenantID, auth.UserID, "questions.update", "exam_question", qid, r)

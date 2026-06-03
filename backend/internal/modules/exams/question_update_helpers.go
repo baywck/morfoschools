@@ -5,6 +5,27 @@ import (
 	"database/sql"
 )
 
+type UpdateQuestionTxResult struct {
+	SlotID      string
+	SlotUpdated bool
+}
+
+func ExecuteUpdateQuestionTransaction(ctx context.Context, db Beginner, fn func(*sql.Tx) (UpdateQuestionTxResult, error)) (UpdateQuestionTxResult, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return UpdateQuestionTxResult{}, err
+	}
+	defer tx.Rollback()
+	result, err := fn(tx)
+	if err != nil {
+		return UpdateQuestionTxResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return UpdateQuestionTxResult{}, err
+	}
+	return result, nil
+}
+
 type QuestionStimulusGroupState struct {
 	StimulusID sql.NullString
 	GroupID    sql.NullString
