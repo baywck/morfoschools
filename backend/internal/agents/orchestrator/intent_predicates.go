@@ -39,6 +39,18 @@ func IsExamMutationCandidate(lower string) bool {
 	return false
 }
 
+func ExamDeleteDeniedSituation() string {
+	return "User ingin menghapus ujian melalui chat"
+}
+
+func ExamDeleteDeniedFallback() string {
+	return "AI tidak memiliki izin untuk menghapus ujian. Penghapusan harus dilakukan langsung oleh user dari halaman Exams."
+}
+
+func ExamDeleteDeniedMessage() string {
+	return "Saya tidak bisa menghapus ujian lewat chat. Silakan hapus langsung dari halaman Exams."
+}
+
 func IsExamDeleteIntent(lower string) bool {
 	deleteWords := []string{"hapus", "delete", "remove", "buang"}
 	examWords := []string{"exam", "exams", "ujian", "tes", "kuis"}
