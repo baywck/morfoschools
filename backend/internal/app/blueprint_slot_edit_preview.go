@@ -2,10 +2,9 @@ package app
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 func buildBlueprintSlotAIDiff(before, after slotPayload) []blueprintSlotAIDiff {
@@ -46,13 +45,5 @@ func buildBlueprintSlotEditPreview(diff []blueprintSlotAIDiff, warnings []string
 }
 
 func (a *App) blueprintSlotEditWarnings(ctx context.Context, slotID string) []string {
-	var sort sql.NullInt64
-	err := a.db.QueryRowContext(ctx, `SELECT sort_order FROM exam_questions WHERE blueprint_slot_id=$1 LIMIT 1`, slotID).Scan(&sort)
-	if err == nil {
-		if sort.Valid {
-			return []string{fmt.Sprintf("Slot ini terhubung ke soal nomor %d. Soal perlu ditinjau ulang setelah perubahan.", sort.Int64+1)}
-		}
-		return []string{"Slot ini terhubung ke soal. Soal perlu ditinjau ulang setelah perubahan."}
-	}
-	return nil
+	return blueprintsmodule.BlueprintSlotEditWarnings(ctx, a.db, slotID)
 }
