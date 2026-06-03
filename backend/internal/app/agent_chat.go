@@ -142,7 +142,7 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 
 func (a *App) discussionSystemPrompt(ctx context.Context, tenantID string, active map[string]string) string {
 	input := orchestrator.DiscussionPromptInput{}
-	if examID := strings.TrimSpace(active["examId"]); examID != "" && a.db != nil {
+	if examID := orchestrator.ActiveExamID(active); examID != "" && a.db != nil {
 		if ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID); err == nil {
 			input = orchestrator.DiscussionPromptFromExamCurriculum(examID, examCurriculumInputFromApp(ctxResp))
 		}
