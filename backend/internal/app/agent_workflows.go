@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
@@ -52,6 +50,6 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		}
 		return orchestrator.NewEditBlueprintSlotsResult(result.ExamID, result.UpdatedSlots), nil
 	default:
-		return orchestrator.WorkflowResult{}, fmt.Errorf("unsupported agent workflow: %s", workflow)
+		return orchestrator.WorkflowResult{}, orchestrator.UnsupportedWorkflowError(workflow)
 	}
 }

@@ -1,5 +1,7 @@
 package orchestrator
 
+import "fmt"
+
 // Workflow identifies a pending AI proposal's confirmed backend action.
 type Workflow string
 
@@ -22,6 +24,10 @@ func NewEditBlueprintSlotResult(slotID, examID, status string) WorkflowResult {
 
 func NewEditBlueprintSlotsResult(examID string, updated int) WorkflowResult {
 	return WorkflowResult{Workflow: WorkflowEditBlueprintSlots, Data: map[string]any{"examId": examID, "updatedSlots": updated}}
+}
+
+func UnsupportedWorkflowError(workflow Workflow) error {
+	return fmt.Errorf("unsupported agent workflow: %s", workflow)
 }
 
 type WorkflowResult struct {
