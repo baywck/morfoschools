@@ -155,7 +155,7 @@ func (l blueprintAgentLLMAdapter) Complete(ctx context.Context, req blueprint.LL
 		return blueprint.LLMResponse{}, err
 	}
 	if len(resp.Choices) == 0 {
-		return blueprint.LLMResponse{}, errEmptyLLMResponse()
+		return blueprint.LLMResponse{}, orchestrator.EmptyLLMResponseError()
 	}
 	return blueprint.LLMResponse{Content: resp.Choices[0].Message.Content, Tokens: resp.Usage.TotalTokens}, nil
 }
@@ -175,7 +175,7 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 		return err
 	}
 	if len(resp.Choices) == 0 {
-		return errEmptyLLMResponse()
+		return orchestrator.EmptyLLMResponseError()
 	}
 	content := strings.TrimSpace(resp.Choices[0].Message.Content)
 	content = strings.TrimPrefix(content, "```json")
@@ -188,10 +188,6 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 		}
 	}
 	return json.Unmarshal([]byte(content), out)
-}
-
-func errEmptyLLMResponse() error {
-	return fmt.Errorf("empty LLM response")
 }
 
 func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
