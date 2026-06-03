@@ -225,40 +225,14 @@ func (a *App) handleArchiveUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verify user belongs to tenant
-	var exists bool
-	_ = a.db.QueryRowContext(r.Context(),
-		`SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2)`,
-		tenantID, userID,
-	).Scan(&exists)
+	exists, _ := identitymodule.UserBelongsToTenant(r.Context(), a.db, tenantID, userID)
 	if !exists {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "User not found", r)
 		return
 	}
 
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		a.logger.Error("begin tx failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "archive_failed", "Could not archive user", r)
-		return
-	}
-	defer tx.Rollback()
-
-	if err := archiveUser(r.Context(), tx, userID); err != nil {
+	if err := identitymodule.ArchiveUserWithProfiles(r.Context(), a.db, userID); err != nil {
 		a.logger.Error("archive user failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "archive_failed", "Could not archive user", r)
-		return
-	}
-	// User-level archive cascades to all profile rows so their dashboards
-	// disappear from active lists too. Profile-level archive does NOT cascade
-	// up; that direction is handled by cascadeArchiveUserIfOrphan in the
-	// per-profile handlers.
-	if err := archiveAllProfilesForUser(r.Context(), tx, userID); err != nil {
-		a.logger.Error("archive cascade profiles failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "archive_failed", "Could not archive user", r)
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		a.logger.Error("commit archive failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "archive_failed", "Could not archive user", r)
 		return
 	}
@@ -291,11 +265,7 @@ func (a *App) handleRestoreUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verify user belongs to tenant
-	var exists bool
-	_ = a.db.QueryRowContext(r.Context(),
-		`SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2)`,
-		tenantID, userID,
-	).Scan(&exists)
+	exists, _ := identitymodule.UserBelongsToTenant(r.Context(), a.db, tenantID, userID)
 	if !exists {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "User not found", r)
 		return
@@ -312,7 +282,7 @@ func (a *App) handleRestoreUser(w http.ResponseWriter, r *http.Request) {
 		override = strings.TrimSpace(*req.Email)
 	}
 
-	resolved, taken, err := restoreUser(r.Context(), a.db, userID, override)
+	resolved, taken, err := identitymodule.RestoreUser(r.Context(), a.db, userID, override)
 	if err != nil {
 		a.logger.Error("restore user failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "restore_failed", "Could not restore user", r)

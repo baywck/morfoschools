@@ -142,6 +142,21 @@ func ListUsers(ctx context.Context, db Queryer, tenantID string, filter UserList
 	return users, total, rows.Err()
 }
 
+func ArchiveUserWithProfiles(ctx context.Context, db Beginner, userID string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := ArchiveUser(ctx, tx, userID); err != nil {
+		return err
+	}
+	if err := ArchiveAllProfilesForUser(ctx, tx, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func CreateUser(ctx context.Context, db Beginner, input CreateUserInput) (string, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
