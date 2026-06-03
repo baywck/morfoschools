@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
 
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
@@ -79,10 +80,10 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 	args := agentEditBlueprintSlotArgs{SlotID: slotID, Instruction: req.Instruction, Before: before, After: merged}
 	raw, _ := json.Marshal(args)
 	preview := buildBlueprintSlotEditPreview(diff, warnings)
-	proposalID, err := a.createAgentProposal(r, tenantID, auth.UserID, "", agentWorkflowEditBlueprintSlot, raw, preview)
+	proposalID, err := a.createAgentProposal(r, tenantID, auth.UserID, "", orchestrator.WorkflowEditBlueprintSlot, raw, preview)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "proposal_failed", "Could not create proposal", r)
 		return
 	}
-	writeJSON(w, http.StatusOK, blueprintSlotAIEditResponse{ProposalID: proposalID, Workflow: agentWorkflowEditBlueprintSlot, Before: before, After: merged, Diff: diff, Warnings: warnings, Preview: preview})
+	writeJSON(w, http.StatusOK, blueprintSlotAIEditResponse{ProposalID: proposalID, Workflow: orchestrator.WorkflowEditBlueprintSlot, Before: before, After: merged, Diff: diff, Warnings: warnings, Preview: preview})
 }

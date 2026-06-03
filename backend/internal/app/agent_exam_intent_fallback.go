@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"regexp"
 	"strings"
 
@@ -38,7 +39,7 @@ func (a *App) fallbackCreateExamIntent(ctx context.Context, tenantID, sessionID,
 		return agentIntentResponse{}, false
 	}
 	raw, _ := json.Marshal(args)
-	return agentIntentResponse{Intent: string(agentWorkflowCreateExam), Workflow: string(agentWorkflowCreateExam), Args: raw}, true
+	return agentIntentResponse{Intent: string(orchestrator.WorkflowCreateExam), Workflow: string(orchestrator.WorkflowCreateExam), Args: raw}, true
 }
 
 func (a *App) agentRecentPlainContext(ctx context.Context, sessionID string) string {

@@ -5,57 +5,42 @@ import (
 	"encoding/json"
 	"fmt"
 
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
-type agentWorkflow string
-
-const (
-	agentWorkflowCreateExam           agentWorkflow = "create_exam"
-	agentWorkflowEditExam             agentWorkflow = "edit_exam"
-	agentWorkflowCreateExamSection    agentWorkflow = "create_exam_section"
-	agentWorkflowCreateBlueprintSlots agentWorkflow = "create_blueprint_slots"
-	agentWorkflowEditBlueprintSlot    agentWorkflow = "edit_blueprint_slot"
-	agentWorkflowEditBlueprintSlots   agentWorkflow = "edit_blueprint_slots"
-)
-
-type agentWorkflowResult struct {
-	Workflow agentWorkflow  `json:"workflow"`
-	Data     map[string]any `json:"data"`
-}
-
-func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string, workflow agentWorkflow, args json.RawMessage) (agentWorkflowResult, error) {
+func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string, workflow orchestrator.Workflow, args json.RawMessage) (orchestrator.WorkflowResult, error) {
 	switch workflow {
-	case agentWorkflowCreateExam:
+	case orchestrator.WorkflowCreateExam:
 		return a.executeAgentCreateExam(ctx, tenantID, userID, args)
-	case agentWorkflowEditExam:
+	case orchestrator.WorkflowEditExam:
 		return a.executeAgentEditExam(ctx, tenantID, userID, args)
-	case agentWorkflowCreateExamSection:
+	case orchestrator.WorkflowCreateExamSection:
 		return a.executeAgentCreateExamSection(ctx, tenantID, userID, args)
-	case agentWorkflowCreateBlueprintSlots:
+	case orchestrator.WorkflowCreateBlueprintSlots:
 		var createArgs agentCreateBlueprintSlotsArgs
 		if err := json.Unmarshal(args, &createArgs); err != nil {
-			return agentWorkflowResult{}, err
+			return orchestrator.WorkflowResult{}, err
 		}
 		blueprintID, created, err := a.blueprintAgentWorkflowService().ExecuteCreateBlueprintSlots(ctx, tenantID, userID, toBlueprintModuleCreateSlotsArgs(createArgs))
 		if err != nil {
-			return agentWorkflowResult{}, err
+			return orchestrator.WorkflowResult{}, err
 		}
-		return agentWorkflowResult{Workflow: agentWorkflowCreateBlueprintSlots, Data: map[string]any{"examId": createArgs.ExamID, "blueprintId": blueprintID, "createdSlots": created}}, nil
-	case agentWorkflowEditBlueprintSlot:
+		return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowCreateBlueprintSlots, Data: map[string]any{"examId": createArgs.ExamID, "blueprintId": blueprintID, "createdSlots": created}}, nil
+	case orchestrator.WorkflowEditBlueprintSlot:
 		var editArgs agentEditBlueprintSlotArgs
 		if err := json.Unmarshal(args, &editArgs); err != nil {
-			return agentWorkflowResult{}, err
+			return orchestrator.WorkflowResult{}, err
 		}
 		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlot(ctx, tenantID, userID, toBlueprintModuleEditSlotArgs(editArgs))
 		if err != nil {
-			return agentWorkflowResult{}, err
+			return orchestrator.WorkflowResult{}, err
 		}
-		return agentWorkflowResult{Workflow: agentWorkflowEditBlueprintSlot, Data: map[string]any{"slotId": result.SlotID, "examId": result.ExamID, "status": result.Status}}, nil
-	case agentWorkflowEditBlueprintSlots:
+		return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowEditBlueprintSlot, Data: map[string]any{"slotId": result.SlotID, "examId": result.ExamID, "status": result.Status}}, nil
+	case orchestrator.WorkflowEditBlueprintSlots:
 		var editArgs agentEditBlueprintSlotsArgs
 		if err := json.Unmarshal(args, &editArgs); err != nil {
-			return agentWorkflowResult{}, err
+			return orchestrator.WorkflowResult{}, err
 		}
 		items := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(editArgs.Items))
 		for _, item := range editArgs.Items {
@@ -63,10 +48,10 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		}
 		result, err := a.blueprintAgentWorkflowService().ExecuteEditBlueprintSlots(ctx, tenantID, userID, items)
 		if err != nil {
-			return agentWorkflowResult{}, err
+			return orchestrator.WorkflowResult{}, err
 		}
-		return agentWorkflowResult{Workflow: agentWorkflowEditBlueprintSlots, Data: map[string]any{"examId": result.ExamID, "updatedSlots": result.UpdatedSlots}}, nil
+		return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowEditBlueprintSlots, Data: map[string]any{"examId": result.ExamID, "updatedSlots": result.UpdatedSlots}}, nil
 	default:
-		return agentWorkflowResult{}, fmt.Errorf("unsupported agent workflow: %s", workflow)
+		return orchestrator.WorkflowResult{}, fmt.Errorf("unsupported agent workflow: %s", workflow)
 	}
 }

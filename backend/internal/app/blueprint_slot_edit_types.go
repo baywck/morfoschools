@@ -16,7 +16,7 @@ type blueprintSlotAIDiff struct {
 
 type blueprintSlotAIEditResponse struct {
 	ProposalID string                `json:"proposalId"`
-	Workflow   agentWorkflow         `json:"workflow"`
+	Workflow   orchestrator.Workflow `json:"workflow"`
 	Before     slotPayload           `json:"before"`
 	After      slotPayload           `json:"after"`
 	Diff       []blueprintSlotAIDiff `json:"diff"`

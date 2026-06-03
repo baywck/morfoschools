@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
@@ -125,11 +126,11 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	}
 	raw, _ := json.Marshal(args)
 	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
-	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(agentWorkflowCreateBlueprintSlots), Args: raw, Preview: preview})
+	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(orchestrator.WorkflowCreateBlueprintSlots), Args: raw, Preview: preview})
 	if err != nil {
 		return blueprint.ProposalRef{}, err
 	}
-	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(agentWorkflowCreateBlueprintSlots), ToolName: string(agentWorkflowCreateBlueprintSlots), Preview: preview, ConfirmationText: preview}, nil
+	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(orchestrator.WorkflowCreateBlueprintSlots), ToolName: string(orchestrator.WorkflowCreateBlueprintSlots), Preview: preview, ConfirmationText: preview}, nil
 }
 
 type blueprintAgentLLMAdapter struct {
@@ -203,12 +204,12 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 		warnings := blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, item.SlotID)
 		previews = append(previews, fmt.Sprintf("Slot %d\n%s", item.Before.Position, blueprint.RenderSlotEditPreview(item.Diff, warnings)))
 	}
-	workflow := agentWorkflowEditBlueprintSlot
+	workflow := orchestrator.WorkflowEditBlueprintSlot
 	var raw []byte
 	if len(items) == 1 {
 		raw, _ = json.Marshal(items[0])
 	} else {
-		workflow = agentWorkflowEditBlueprintSlots
+		workflow = orchestrator.WorkflowEditBlueprintSlots
 		raw, _ = json.Marshal(agentEditBlueprintSlotsArgs{Items: items})
 	}
 	preview := strings.Join(previews, "\n\n---\n\n")

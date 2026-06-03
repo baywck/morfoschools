@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 
 	examagent "morfoschools/backend/internal/agents/exam"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
@@ -24,14 +25,14 @@ func (a *App) buildAgentEditExamPreview(ctx context.Context, tenantID string, ar
 	return examagent.BuildEditPreview(ctx, a.db, tenantID, args)
 }
 
-func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string, raw json.RawMessage) (agentWorkflowResult, error) {
+func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string, raw json.RawMessage) (orchestrator.WorkflowResult, error) {
 	var args agentEditExamArgs
 	if err := json.Unmarshal(raw, &args); err != nil {
-		return agentWorkflowResult{}, err
+		return orchestrator.WorkflowResult{}, err
 	}
 	result, err := examagent.ExecuteEdit(ctx, a.db, a.db, tenantID, userID, args)
 	if err != nil {
-		return agentWorkflowResult{}, err
+		return orchestrator.WorkflowResult{}, err
 	}
-	return agentWorkflowResult{Workflow: agentWorkflowEditExam, Data: map[string]any{"examId": result.ExamID, "status": "updated", "blueprintId": result.BlueprintID}}, nil
+	return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowEditExam, Data: map[string]any{"examId": result.ExamID, "status": "updated", "blueprintId": result.BlueprintID}}, nil
 }

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
 	"strings"
 	"time"
@@ -12,13 +13,13 @@ import (
 )
 
 type agentProposalPayload struct {
-	Workflow agentWorkflow    `json:"workflow"`
-	Args     json.RawMessage  `json:"args"`
-	Preview  string           `json:"preview"`
-	Result   *json.RawMessage `json:"result,omitempty"`
+	Workflow orchestrator.Workflow `json:"workflow"`
+	Args     json.RawMessage       `json:"args"`
+	Preview  string                `json:"preview"`
+	Result   *json.RawMessage      `json:"result,omitempty"`
 }
 
-func (a *App) createAgentProposal(r *http.Request, tenantID, userID, sessionID string, workflow agentWorkflow, args json.RawMessage, preview string) (string, error) {
+func (a *App) createAgentProposal(r *http.Request, tenantID, userID, sessionID string, workflow orchestrator.Workflow, args json.RawMessage, preview string) (string, error) {
 	return agentruntime.CreateProposal(r.Context(), a.db, agentruntime.CreateProposalInput{TenantID: tenantID, UserID: userID, SessionID: sessionID, Workflow: string(workflow), Args: args, Preview: preview})
 }
 
@@ -56,7 +57,7 @@ func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusGone, "expired", "This proposal has expired", r)
 		return
 	}
-	result, err := a.executeAgentWorkflow(r.Context(), proposal.TenantID, auth.UserID, agentWorkflow(proposal.Workflow), proposal.Args)
+	result, err := a.executeAgentWorkflow(r.Context(), proposal.TenantID, auth.UserID, orchestrator.Workflow(proposal.Workflow), proposal.Args)
 	if err != nil {
 		b, _ := json.Marshal(map[string]any{"error": err.Error()})
 		_ = agentruntime.MarkFailed(r.Context(), a.db, req.ProposalID, err.Error(), b)
@@ -91,7 +92,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		writeErrorJSON(w, http.StatusGone, "expired", "This proposal has expired", r)
 		return true
 	}
-	if fields := a.validateAgentProposalBeforeConfirm(r.Context(), tenantID, userID, agentWorkflow(proposal.Workflow), proposal.Args); len(fields) > 0 {
+	if fields := a.validateAgentProposalBeforeConfirm(r.Context(), tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args); len(fields) > 0 {
 		content := a.buildAgentProposalValidationMessageWithLLM(r.Context(), tenantID, userID, fields)
 		b, _ := json.Marshal(map[string]any{"fields": fields})
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, "validation failed", b)
@@ -99,7 +100,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": false, "validation": fields})
 		return true
 	}
-	result, err := a.executeAgentWorkflow(r.Context(), tenantID, userID, agentWorkflow(proposal.Workflow), proposal.Args)
+	result, err := a.executeAgentWorkflow(r.Context(), tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args)
 	if err != nil {
 		b, _ := json.Marshal(map[string]any{"error": err.Error()})
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, err.Error(), b)
@@ -117,31 +118,31 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 // summarizeAgentProposalResult builds an honest confirmation message based on
 // the concrete counts the workflow returned, so the chat can never claim a
 // generic success when nothing was actually written.
-func summarizeAgentProposalResult(result agentWorkflowResult) string {
+func summarizeAgentProposalResult(result orchestrator.WorkflowResult) string {
 	switch result.Workflow {
-	case agentWorkflowCreateBlueprintSlots:
+	case orchestrator.WorkflowCreateBlueprintSlots:
 		n := intFromAny(result.Data["createdSlots"])
 		if n <= 0 {
 			return "⚠️ Tidak ada slot kisi-kisi yang dibuat. Proposal tidak berisi slot valid."
 		}
 		return fmt.Sprintf("✅ %d slot kisi-kisi berhasil dibuat.", n)
-	case agentWorkflowEditBlueprintSlot:
+	case orchestrator.WorkflowEditBlueprintSlot:
 		return "✅ Slot kisi-kisi berhasil diperbarui."
-	case agentWorkflowEditBlueprintSlots:
+	case orchestrator.WorkflowEditBlueprintSlots:
 		n := intFromAny(result.Data["updatedSlots"])
 		if n <= 0 {
 			return "⚠️ Tidak ada slot yang diperbarui."
 		}
 		return fmt.Sprintf("✅ %d slot kisi-kisi berhasil diperbarui.", n)
-	case agentWorkflowCreateExam:
+	case orchestrator.WorkflowCreateExam:
 		content := "✅ Exam berhasil dibuat."
 		if examID, ok := result.Data["examId"].(string); ok && examID != "" {
 			content += "\n\nExam ID: " + examID
 		}
 		return content
-	case agentWorkflowCreateExamSection:
+	case orchestrator.WorkflowCreateExamSection:
 		return "✅ Bagian/section exam berhasil dibuat."
-	case agentWorkflowEditExam:
+	case orchestrator.WorkflowEditExam:
 		return "✅ Detail exam berhasil diperbarui."
 	}
 	content := "✅ Proposal dikonfirmasi dan berhasil disimpan."

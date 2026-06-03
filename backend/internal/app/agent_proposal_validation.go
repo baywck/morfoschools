@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"sort"
 	"strings"
 )
 
-func (a *App) validateAgentProposalBeforeConfirm(ctx context.Context, tenantID, userID string, workflow agentWorkflow, raw json.RawMessage) map[string]string {
+func (a *App) validateAgentProposalBeforeConfirm(ctx context.Context, tenantID, userID string, workflow orchestrator.Workflow, raw json.RawMessage) map[string]string {
 	switch workflow {
-	case agentWorkflowCreateBlueprintSlots:
+	case orchestrator.WorkflowCreateBlueprintSlots:
 		var args agentCreateBlueprintSlotsArgs
 		if err := json.Unmarshal(raw, &args); err != nil {
 			return map[string]string{"proposal": "Proposal tidak bisa dibaca"}

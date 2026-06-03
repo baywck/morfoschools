@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 
 	examagent "morfoschools/backend/internal/agents/exam"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
@@ -24,16 +25,16 @@ func (a *App) buildAgentCreateExamPreview(args agentCreateExamArgs) string {
 	return examagent.BuildCreatePreview(args)
 }
 
-func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID string, raw json.RawMessage) (agentWorkflowResult, error) {
+func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID string, raw json.RawMessage) (orchestrator.WorkflowResult, error) {
 	var args agentCreateExamArgs
 	if err := json.Unmarshal(raw, &args); err != nil {
-		return agentWorkflowResult{}, err
+		return orchestrator.WorkflowResult{}, err
 	}
 	created, err := examagent.ExecuteCreate(ctx, a.db, a.db, tenantID, userID, args)
 	if err != nil {
-		return agentWorkflowResult{}, err
+		return orchestrator.WorkflowResult{}, err
 	}
-	return agentWorkflowResult{Workflow: agentWorkflowCreateExam, Data: map[string]any{
+	return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowCreateExam, Data: map[string]any{
 		"examId":           created.ExamID,
 		"defaultSectionId": created.DefaultSectionID,
 		"blueprintId":      created.BlueprintID,

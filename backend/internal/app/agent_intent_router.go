@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
 	"strings"
 
@@ -57,9 +58,9 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		return false
 	} else if classification.Mode != "proposal_request" {
 		return false
-	} else if agentWorkflow(classification.Workflow) == "" && isBlueprintPage {
+	} else if orchestrator.Workflow(classification.Workflow) == "" && isBlueprintPage {
 		return false
-	} else if agentWorkflow(classification.Workflow) == agentWorkflowCreateBlueprintSlots {
+	} else if orchestrator.Workflow(classification.Workflow) == orchestrator.WorkflowCreateBlueprintSlots {
 		return false
 	} else if classification.Args != nil && string(classification.Args) != "{}" {
 		intent := agentIntentResponse{Intent: classification.Workflow, Workflow: classification.Workflow, Args: classification.Args}
@@ -81,17 +82,17 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 }
 
 func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, intent agentIntentResponse) bool {
-	workflow := agentWorkflow(intent.Workflow)
-	if workflow == "" && intent.Intent == string(agentWorkflowCreateExam) {
-		workflow = agentWorkflowCreateExam
+	workflow := orchestrator.Workflow(intent.Workflow)
+	if workflow == "" && intent.Intent == string(orchestrator.WorkflowCreateExam) {
+		workflow = orchestrator.WorkflowCreateExam
 	}
-	if workflow == "" && intent.Intent == string(agentWorkflowEditExam) {
-		workflow = agentWorkflowEditExam
+	if workflow == "" && intent.Intent == string(orchestrator.WorkflowEditExam) {
+		workflow = orchestrator.WorkflowEditExam
 	}
-	if workflow == "" && intent.Intent == string(agentWorkflowCreateExamSection) {
-		workflow = agentWorkflowCreateExamSection
+	if workflow == "" && intent.Intent == string(orchestrator.WorkflowCreateExamSection) {
+		workflow = orchestrator.WorkflowCreateExamSection
 	}
-	if workflow != agentWorkflowCreateExam && workflow != agentWorkflowEditExam && workflow != agentWorkflowCreateExamSection {
+	if workflow != orchestrator.WorkflowCreateExam && workflow != orchestrator.WorkflowEditExam && workflow != orchestrator.WorkflowCreateExamSection {
 		return false
 	}
 	if len(intent.MissingFields) > 0 {
@@ -105,7 +106,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 	}
 	var cleanArgs []byte
 	var preview string
-	if workflow == agentWorkflowCreateExam {
+	if workflow == orchestrator.WorkflowCreateExam {
 		var args agentCreateExamArgs
 		if err := json.Unmarshal(intent.Args, &args); err != nil {
 			return false
@@ -119,7 +120,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		}
 		cleanArgs, _ = json.Marshal(args)
 		preview = a.buildAgentCreateExamPreview(args)
-	} else if workflow == agentWorkflowEditExam {
+	} else if workflow == orchestrator.WorkflowEditExam {
 		var args agentEditExamArgs
 		if err := json.Unmarshal(intent.Args, &args); err != nil {
 			return false
@@ -173,7 +174,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 }
 
 func genericAgentCreateExamIntent(intent agentIntentResponse) bool {
-	if intent.Intent != string(agentWorkflowCreateExam) && intent.Workflow != string(agentWorkflowCreateExam) {
+	if intent.Intent != string(orchestrator.WorkflowCreateExam) && intent.Workflow != string(orchestrator.WorkflowCreateExam) {
 		return false
 	}
 	var args agentCreateExamArgs
