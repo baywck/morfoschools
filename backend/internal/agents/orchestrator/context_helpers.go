@@ -1,6 +1,17 @@
 package orchestrator
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
+
+func MustJSON(v any) string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
+}
 
 type ChatShadow struct {
 	Route          string            `json:"route"`

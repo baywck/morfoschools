@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
@@ -89,11 +88,7 @@ func (a *App) agentContextPackJSONForTurn(ctx context.Context, tenantID, session
 }
 
 func mustJSON(v any) string {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return "{}"
-	}
-	return string(b)
+	return orchestrator.MustJSON(v)
 }
 
 func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []agentContextMessage {
