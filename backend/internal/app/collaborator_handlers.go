@@ -198,11 +198,7 @@ func (a *App) inviteCollaborator(w http.ResponseWriter, r *http.Request, spec re
 	}
 
 	// Verify the invitee belongs to the same tenant
-	var inTenant bool
-	_ = a.db.QueryRowContext(r.Context(),
-		`SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2 AND status = 'active')`,
-		tenantID, req.UserID,
-	).Scan(&inTenant)
+	inTenant, _ := collabmodule.IsUserActiveTenantMember(r.Context(), a.db, tenantID, req.UserID)
 	if !inTenant {
 		writeValidationError(w, map[string]string{
 			"userId": "User is not a member of this tenant",
@@ -211,11 +207,7 @@ func (a *App) inviteCollaborator(w http.ResponseWriter, r *http.Request, spec re
 	}
 
 	// Cannot invite the owner — they already have full access
-	var ownerID string
-	_ = a.db.QueryRowContext(r.Context(),
-		fmt.Sprintf(`SELECT owner_user_id::text FROM %s WHERE id = $1`, spec.parentTable),
-		parentID,
-	).Scan(&ownerID)
+	ownerID, _ := collabmodule.LoadOwnerID(r.Context(), a.db, spec.moduleSpec, parentID)
 	if ownerID == req.UserID {
 		writeValidationError(w, map[string]string{
 			"userId": "User is already the owner of this resource",
@@ -224,15 +216,7 @@ func (a *App) inviteCollaborator(w http.ResponseWriter, r *http.Request, spec re
 	}
 
 	auth := AuthFromContext(r.Context())
-	q := fmt.Sprintf(`
-		INSERT INTO %s (tenant_id, %s, user_id, role, invited_by)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (%s, user_id) DO UPDATE SET role = EXCLUDED.role
-		RETURNING id::text`,
-		spec.collabTable, spec.parentFKColumn, spec.parentFKColumn,
-	)
-	var id string
-	err := a.db.QueryRowContext(r.Context(), q, tenantID, parentID, req.UserID, req.Role, auth.UserID).Scan(&id)
+	id, err := collabmodule.InviteCollaborator(r.Context(), a.db, spec.moduleSpec, collabmodule.InviteCollaboratorInput{TenantID: tenantID, ParentID: parentID, UserID: req.UserID, Role: req.Role, InvitedBy: auth.UserID})
 	if err != nil {
 		a.logger.Error("invite collaborator failed", "error", err, "label", spec.label)
 		writeErrorJSON(w, http.StatusInternalServerError, "invite_failed",

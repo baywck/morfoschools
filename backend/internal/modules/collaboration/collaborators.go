@@ -34,6 +34,37 @@ type CollaboratorList struct {
 	Collaborators []CollaboratorRow
 }
 
+type InviteCollaboratorInput struct {
+	TenantID  string
+	ParentID  string
+	UserID    string
+	Role      string
+	InvitedBy string
+}
+
+func IsUserActiveTenantMember(ctx context.Context, db Queryer, tenantID, userID string) (bool, error) {
+	var inTenant bool
+	err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM tenant_memberships WHERE tenant_id = $1 AND user_id = $2 AND status = 'active')`, tenantID, userID).Scan(&inTenant)
+	return inTenant, err
+}
+
+func LoadOwnerID(ctx context.Context, db Queryer, spec ResourceSpec, parentID string) (string, error) {
+	var ownerID string
+	err := db.QueryRowContext(ctx, fmt.Sprintf(`SELECT owner_user_id::text FROM %s WHERE id = $1`, spec.ParentTable), parentID).Scan(&ownerID)
+	return ownerID, err
+}
+
+func InviteCollaborator(ctx context.Context, db Queryer, spec ResourceSpec, input InviteCollaboratorInput) (string, error) {
+	q := fmt.Sprintf(`
+		INSERT INTO %s (tenant_id, %s, user_id, role, invited_by)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (%s, user_id) DO UPDATE SET role = EXCLUDED.role
+		RETURNING id::text`, spec.CollabTable, spec.ParentFKColumn, spec.ParentFKColumn)
+	var id string
+	err := db.QueryRowContext(ctx, q, input.TenantID, input.ParentID, input.UserID, input.Role, input.InvitedBy).Scan(&id)
+	return id, err
+}
+
 func ResolveCollaboratorParent(ctx context.Context, db Queryer, spec ResourceSpec, collabID string) (parentID string, tenantID string, err error) {
 	q := fmt.Sprintf(`SELECT %s::text, tenant_id::text FROM %s WHERE id = $1`, spec.ParentFKColumn, spec.CollabTable)
 	err = db.QueryRowContext(ctx, q, collabID).Scan(&parentID, &tenantID)
