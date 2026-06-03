@@ -70,7 +70,7 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, errs, r)
 		return
 	}
-	diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInput(before), slotPayloadComparableInput(merged))
+	diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInputFromApp(before), slotPayloadComparableInputFromApp(merged))
 	if len(diff) == 0 {
 		writeValidationError(w, map[string]string{"instruction": "AI tidak menghasilkan perubahan bermakna. Coba instruksi lebih spesifik (mis. sebutkan field dan target perubahan)."}, r)
 		return

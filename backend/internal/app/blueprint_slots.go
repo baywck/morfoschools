@@ -47,7 +47,7 @@ func (a *App) registerBlueprintSlotRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/exam-blueprint-slots/{slotId}/assign-question", a.handleAssignQuestionToSlot)
 }
 
-func slotPayloadComparableInput(p slotPayload) orchestrator.SlotPayloadComparableInput {
+func slotPayloadComparableInputFromApp(p slotPayload) orchestrator.SlotPayloadComparableInput {
 	return orchestrator.SlotPayloadComparableInputFromPointers(p.CapaianPembelajaran, p.ElemenCP, p.TujuanPembelajaran, p.MateriPokok, p.CognitiveLevel, p.Difficulty, p.IndikatorSoal, p.QuestionType)
 }
 

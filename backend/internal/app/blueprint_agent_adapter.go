@@ -74,7 +74,7 @@ func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blue
 		}, req.TenantID, toDomainSlotPayload(merged)); len(errs) > 0 {
 			return nil, fmt.Errorf("invalid blueprint slot edit: %s", orchestrator.MustJSON(errs))
 		}
-		diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInput(before), slotPayloadComparableInput(merged))
+		diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInputFromApp(before), slotPayloadComparableInputFromApp(merged))
 		edits = append(edits, blueprint.SlotEdit{SlotID: slot.ID, Before: slot, After: blueprintDraftFromSlotPayload(slot.Position, merged), Diff: orchestrator.BlueprintDiffsFromSlotEditDiff(diff)})
 	}
 	return edits, nil
