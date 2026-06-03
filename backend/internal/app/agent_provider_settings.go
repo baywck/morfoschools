@@ -382,9 +382,9 @@ func (a *App) resolveSubmittedAPIKey(ctx context.Context, scope, id, submitted s
 	var encrypted string
 	var err error
 	if scope == "user" {
-		err = a.db.QueryRowContext(ctx, `SELECT encrypted_api_key FROM user_ai_provider_settings WHERE user_id=$1`, id).Scan(&encrypted)
+		encrypted, err = agentruntime.LoadUserEncryptedProviderKey(ctx, a.db, id)
 	} else {
-		err = a.db.QueryRowContext(ctx, `SELECT encrypted_api_key FROM tenant_ai_provider_settings WHERE tenant_id=$1`, id).Scan(&encrypted)
+		encrypted, err = agentruntime.LoadTenantEncryptedProviderKey(ctx, a.db, id)
 	}
 	if err == sql.ErrNoRows {
 		return "", map[string]string{"apiKey": "API Key is required"}, nil
