@@ -37,7 +37,7 @@ func (a *App) agentTurnClassifierPrompt(ctx context.Context, tenantID, sessionID
 	input := orchestrator.ClassifierPromptInput{
 		Route:            req.Shadow.Route,
 		ActiveEntities:   req.Shadow.ActiveEntities,
-		AgentContextPack: a.agentContextPackJSONForTurn(ctx, tenantID, sessionID, req.Shadow.ActiveEntities, req.Message),
+		AgentContextPack: orchestrator.MustJSON(a.buildAgentContextPack(ctx, tenantID, sessionID, req.Shadow.ActiveEntities, req.Message)),
 	}
 	if examID := strings.TrimSpace(req.Shadow.ActiveEntities["examId"]); examID != "" {
 		ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)

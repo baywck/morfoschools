@@ -69,10 +69,6 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 	return examID, strings.TrimSpace(scopeKey)
 }
 
-func (a *App) agentContextPackJSONForTurn(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage string) string {
-	return orchestrator.MustJSON(a.buildAgentContextPack(ctx, tenantID, sessionID, active, userMessage))
-}
-
 func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []agentContextMessage {
 	if sessionID == "" || a.db == nil {
 		return nil

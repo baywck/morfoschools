@@ -14,7 +14,7 @@ func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, r
 	prompt := orchestrator.BuildIntentExtractorPrompt(orchestrator.IntentExtractorPromptInput{
 		SubjectsJSON:     a.agentSubjectCatalog(ctx, tenantID),
 		ActiveEntities:   req.Shadow.ActiveEntities,
-		AgentContextPack: a.agentContextPackJSONForTurn(ctx, tenantID, sessionID, req.Shadow.ActiveEntities, req.Message),
+		AgentContextPack: orchestrator.MustJSON(a.buildAgentContextPack(ctx, tenantID, sessionID, req.Shadow.ActiveEntities, req.Message)),
 	})
 	messages := []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}
 	provider, providerErr := a.resolveAIProvider(ctx, &AuthContext{UserID: userID, Roles: roles, EffectiveTenantID: &tenantID}, tenantID)
