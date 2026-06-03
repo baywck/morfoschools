@@ -142,14 +142,7 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 }
 
 func staleBlueprintContextClaim(content string) bool {
-	lower := strings.ToLower(content)
-	return strings.Contains(lower, "existingslotcount: 0") ||
-		strings.Contains(lower, "tidak memiliki akses langsung") ||
-		strings.Contains(lower, "tidak punya akses langsung") ||
-		strings.Contains(lower, "data tidak termuat") ||
-		strings.Contains(lower, "tampilkan dulu slot") ||
-		strings.Contains(lower, "mengetikkan data slot") ||
-		strings.Contains(lower, "menyalin data slot")
+	return orchestrator.IsStaleBlueprintContextClaim(content)
 }
 
 func (a *App) discussionSystemPrompt(ctx context.Context, tenantID string, active map[string]string) string {
