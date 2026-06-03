@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"strings"
+
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 // Blueprint clone — apply a blueprint_template to an exam, creating an
@@ -49,258 +51,44 @@ func (a *App) handleCloneBlueprintToExam(w http.ResponseWriter, r *http.Request)
 		writeValidationError(w, map[string]string{"templateId": "templateId is required"}, r)
 		return
 	}
-
-	// Verify caller has read access to the source template
 	if !a.requireBlueprintAccess(w, r, req.TemplateID, ActionRead) {
 		return
 	}
 
-	// Confirm the exam is in a clone-eligible status
-	var examStatus string
-	if err := a.db.QueryRowContext(r.Context(),
-		`SELECT status FROM exams WHERE id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&examStatus); err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Exam not found", r)
-		return
-	}
-	if examStatus != "draft" {
-		writeErrorJSON(w, http.StatusConflict, "invalid_state",
-			"Cannot apply blueprint to a non-draft exam", r)
-		return
-	}
-
-	tx, err := a.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-			"Could not start transaction", r)
-		return
-	}
-	defer tx.Rollback()
-
-	// Existing blueprint?
-	var existingID string
-	_ = tx.QueryRowContext(r.Context(),
-		`SELECT id::text FROM exam_blueprints WHERE exam_id = $1`, examID,
-	).Scan(&existingID)
-	if existingID != "" {
-		if !req.Replace {
-			writeErrorJSON(w, http.StatusConflict, "blueprint_exists",
-				"Exam already has a blueprint. Pass replace=true to overwrite.", r)
-			return
-		}
-		// Replace: delete existing blueprint (slots cascade). Question
-		// FK to old slots is set to NULL by ON DELETE SET NULL on the
-		// exam_questions.blueprint_slot_id column.
-		if _, err := tx.ExecContext(r.Context(),
-			`DELETE FROM exam_blueprints WHERE id = $1`, existingID,
-		); err != nil {
-			writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-				"Could not replace existing blueprint", r)
-			return
-		}
-	}
-
-	// Snapshot the source template
-	var (
-		title, description, blueprintType, status string
-		curriculumID, subjectCode, gradeOrPhase   string
-		strictCoverage                            bool
-		version                                   int
-	)
-	err = tx.QueryRowContext(r.Context(), `
-		SELECT title, COALESCE(description, ''), curriculum_id::text,
-		       COALESCE(subject_code, ''), COALESCE(grade_or_phase, ''),
-		       blueprint_type, strict_coverage, status, version
-		  FROM blueprint_templates
-		 WHERE id = $1 AND tenant_id = $2`,
-		req.TemplateID, tenantID,
-	).Scan(&title, &description, &curriculumID, &subjectCode, &gradeOrPhase,
-		&blueprintType, &strictCoverage, &status, &version)
-	if err != nil {
-		writeErrorJSON(w, http.StatusNotFound, "not_found", "Template not found", r)
-		return
-	}
-
-	// Insert exam blueprint
-	var newBlueprintID string
-	err = tx.QueryRowContext(r.Context(), `
-		INSERT INTO exam_blueprints (
-		    tenant_id, exam_id, source_template_id, source_template_version,
-		    created_via, title, description, curriculum_id,
-		    subject_code, grade_or_phase, blueprint_type,
-		    strict_coverage, status
-		) VALUES ($1, $2, $3, $4, 'template_clone', $5, NULLIF($6, ''),
-		          $7, NULLIF($8, ''), NULLIF($9, ''), $10, $11, 'draft')
-		RETURNING id::text`,
-		tenantID, examID, req.TemplateID, version,
-		title, description, curriculumID,
-		subjectCode, gradeOrPhase, blueprintType, strictCoverage,
-	).Scan(&newBlueprintID)
-	if err != nil {
-		a.logger.Error("clone blueprint header failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-			"Could not create exam blueprint", r)
-		return
-	}
-
-	// Snapshot slots. INSERT ... SELECT preserves all Merdeka fields
-	// and stimulus_id (live FK to library, not copied content). Legacy
-	// compatibility columns remain copied as dormant fallbacks, but new
-	// product flow reads CP/Elemen CP/TP/Materi Pokok/Indikator Soal.
-	if _, err := tx.ExecContext(r.Context(), `
-		INSERT INTO exam_blueprint_slots (
-		    exam_blueprint_id, position,
-		    competency_id, competency_code, competency_description,
-		    materi, indikator, cognitive_level, difficulty,
-		    question_type, points, stimulus_id,
-		    cp_element_id, capaian_pembelajaran, elemen_cp,
-		    tujuan_pembelajaran, materi_pokok, kelas,
-		    semester, indikator_soal
-		)
-		SELECT $1, position,
-		       competency_id, competency_code, competency_description,
-		       materi, indikator, cognitive_level, difficulty,
-		       question_type, points, stimulus_id,
-		       cp_element_id, capaian_pembelajaran, elemen_cp,
-		       tujuan_pembelajaran, materi_pokok, kelas,
-		       semester, indikator_soal
-		  FROM blueprint_template_slots
-		 WHERE template_id = $2
-		 ORDER BY position`,
-		newBlueprintID, req.TemplateID,
-	); err != nil {
-		a.logger.Error("clone blueprint slots failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-			"Could not snapshot slots", r)
-		return
-	}
-
-	// Refresh totals on the new exam blueprint
-	if _, err := tx.ExecContext(r.Context(), `
-		UPDATE exam_blueprints SET
-		    total_slots  = (SELECT COUNT(*) FROM exam_blueprint_slots WHERE exam_blueprint_id = $1),
-		    total_points = (SELECT COALESCE(SUM(points), 0) FROM exam_blueprint_slots WHERE exam_blueprint_id = $1)
-		 WHERE id = $1`, newBlueprintID,
-	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-			"Could not finalize blueprint totals", r)
-		return
-	}
-
-	// Auto-create one empty question per slot (Phase 9.9 UX). Each
-	// question carries the slot's pedagogical metadata via the
-	// blueprint_slot_id FK; question_type and points are copied from
-	// the slot at create time so the canvas can render an editable row
-	// pre-filled with type/points without round-tripping. Slot's
-	// kisi-kisi metadata (CP/Elemen CP/TP/Materi Pokok/Indikator Soal/etc.) lives on the slot
-	// row and is read through the FK — no need to denormalize.
-	//
-	// Place all auto-created questions in the exam's first section
-	// (section_id is NOT NULL since migration 000018). Sort order
-	// follows slot.position so the canvas displays them in template
-	// order. Skipped silently when the exam already has questions —
-	// avoids duplicating during a replace=true reapply.
-	var firstSectionID string
-	if err := tx.QueryRowContext(r.Context(),
-		`SELECT id::text FROM exam_sections
-		  WHERE exam_id = $1 AND tenant_id = $2
-		  ORDER BY sort_order ASC, created_at ASC LIMIT 1`,
-		examID, tenantID,
-	).Scan(&firstSectionID); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-			"Could not resolve default section for auto-created questions", r)
-		return
-	}
-
-	var existingQuestionCount int
-	_ = tx.QueryRowContext(r.Context(),
-		`SELECT COUNT(*) FROM exam_questions WHERE exam_id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	).Scan(&existingQuestionCount)
-	if existingQuestionCount == 0 {
-		auth := AuthFromContext(r.Context())
-		// One round-trip: insert N questions from the slot rows. The
-		// SELECT pulls slot id + question_type + points and the INSERT
-		// fills the rest with sensible defaults (empty content, sort
-		// order = position so canvas renders in template order, scoring
-		// mode = correct_all default).
-		if _, err := tx.ExecContext(r.Context(), `
-			INSERT INTO exam_questions (
-			    tenant_id, exam_id, section_id, blueprint_slot_id,
-			    question_type, content, points, sort_order, scoring_mode,
-			    content_hash, created_by
-			)
-			SELECT $1, $2, $3::uuid, s.id,
-			       s.question_type, '', s.points, s.position, 'correct_all',
-			       NULL, $4
-			  FROM exam_blueprint_slots s
-			 WHERE s.exam_blueprint_id = $5
-			 ORDER BY s.position`,
-			tenantID, examID, firstSectionID, auth.UserID, newBlueprintID,
-		); err != nil {
-			a.logger.Error("auto-create questions for slots failed", "error", err)
-			writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-				"Could not auto-create questions for cloned slots", r)
-			return
-		}
-	}
-
-	// Coverage (filled vs total) is computed at READ time by
-	// /api/v1/exams/{id}/slots-with-questions — there is no
-	// exam_blueprints.filled_slots column. The auto-created shells
-	// above already establish the slot → question links, so the
-	// coverage badge will read 100% on the next refresh.
-
-	// Auto-set the exam's kisi-kisi toggle (ADR-0012). Applying a
-	// blueprint always flips uses_kisi_kisi=true so the canvas switches
-	// to slot-first rendering. AKM detection now reads from
-	// blueprint.blueprint_type at the consumer site; there is no
-	// exam-level AKM column.
-	if _, err := tx.ExecContext(r.Context(),
-		`UPDATE exams SET uses_kisi_kisi = true, updated_at = now()
-		  WHERE id = $1 AND tenant_id = $2`,
-		examID, tenantID,
-	); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-			"Could not enable kisi-kisi on exam", r)
-		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed",
-			"Could not commit clone", r)
-		return
-	}
-
 	auth := AuthFromContext(r.Context())
-	a.audit(r.Context(), &tenantID, auth.UserID,
-		"exam_blueprints.cloned", "exam_blueprint", newBlueprintID, r)
+	result, err := blueprintsmodule.CloneTemplateToExam(r.Context(), a.db, blueprintsmodule.CloneBlueprintInput{TenantID: tenantID, ExamID: examID, TemplateID: req.TemplateID, Replace: req.Replace, UserID: auth.UserID})
+	if err != nil {
+		msg := err.Error()
+		if strings.Contains(msg, "exam_not_found") {
+			writeErrorJSON(w, http.StatusNotFound, "not_found", "Exam not found", r)
+			return
+		}
+		if strings.Contains(msg, "exam_not_draft") {
+			writeErrorJSON(w, http.StatusConflict, "invalid_state", "Cannot apply blueprint to a non-draft exam", r)
+			return
+		}
+		if strings.Contains(msg, "blueprint_exists") {
+			writeErrorJSON(w, http.StatusConflict, "blueprint_exists", "Exam already has a blueprint. Pass replace=true to overwrite.", r)
+			return
+		}
+		if strings.Contains(msg, "template_not_found") {
+			writeErrorJSON(w, http.StatusNotFound, "not_found", "Template not found", r)
+			return
+		}
+		a.logger.Error("clone blueprint failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed", "Could not apply blueprint", r)
+		return
+	}
+
+	a.audit(r.Context(), &tenantID, auth.UserID, "exam_blueprints.cloned", "exam_blueprint", result.BlueprintID, r)
 	writeJSON(w, http.StatusCreated, map[string]any{
-		"id":                    newBlueprintID,
-		"sourceTemplateId":      req.TemplateID,
-		"sourceTemplateVersion": version,
-		"createdVia":            "template_clone",
+		"id":         result.BlueprintID,
+		"status":     "cloned",
+		"examId":     examID,
+		"templateId": req.TemplateID,
+		"replaced":   result.Replaced,
 	})
 }
-
-// handleExportExamBlueprintToTemplate (Phase 9.10) — reverse of
-// handleCloneBlueprintToExam: takes the exam's current
-// exam_blueprint_slots snapshot and materializes a NEW
-// blueprint_templates row + blueprint_template_slots in 'draft'
-// status, owned by the caller. Useful when teachers iterate on a
-// kisi-kisi inside a sandbox exam and want to lift the result back to
-// the library for reuse.
-//
-//	POST /api/v1/exams/{id}/blueprint/export
-//	Body: { "title": string, "description"?: string,
-//	        "subjectCode"?: string, "gradeOrPhase"?: string }
-//
-// The new template inherits curriculum / blueprint_type /
-// strict_coverage from the source exam blueprint; everything else can
-// be overridden in the request body. Slot snapshot mirrors the
-// existing ones field-by-field. Stimulus FKs are preserved (the new
-// template references the same library entries).
 func (a *App) handleExportExamBlueprintToTemplate(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "blueprints:write") {
 		return
