@@ -84,8 +84,8 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		writeErrorJSON(w, http.StatusGone, "expired", "This proposal has expired", r)
 		return true
 	}
-	if fields := a.validatePendingBlueprintCreateSlotsProposalFields(r, tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args); len(fields) > 0 {
-		content := a.blueprintProposalValidationMessageFromFields(r, tenantID, userID, fields)
+	if fields := a.pendingBlueprintCreateSlotsProposalFields(r, tenantID, userID, orchestrator.Workflow(proposal.Workflow), proposal.Args); len(fields) > 0 {
+		content := a.blueprintProposalValidationContent(r, tenantID, userID, fields)
 		b := orchestrator.ProposalValidationJSON(fields)
 		_ = agentruntime.MarkFailed(r.Context(), a.db, proposal.ID, "validation failed", b)
 		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
@@ -107,7 +107,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 	return true
 }
 
-func (a *App) validatePendingBlueprintCreateSlotsProposalFields(r *http.Request, tenantID, userID string, workflow orchestrator.Workflow, raw json.RawMessage) map[string]string {
+func (a *App) pendingBlueprintCreateSlotsProposalFields(r *http.Request, tenantID, userID string, workflow orchestrator.Workflow, raw json.RawMessage) map[string]string {
 	if !orchestrator.ShouldValidateCreateBlueprintSlotsProposal(workflow) {
 		return nil
 	}
@@ -118,7 +118,7 @@ func (a *App) validatePendingBlueprintCreateSlotsProposalFields(r *http.Request,
 	return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlots(r.Context(), tenantID, userID, toBlueprintModuleCreateSlotsArgs(args))
 }
 
-func (a *App) blueprintProposalValidationMessageFromFields(r *http.Request, tenantID, userID string, fields map[string]string) string {
+func (a *App) blueprintProposalValidationContent(r *http.Request, tenantID, userID string, fields map[string]string) string {
 	msg := a.askLLMForMessage(r.Context(), tenantID, userID, orchestrator.ProposalValidationPrompt(), orchestrator.ProposalValidationUserContext(fields))
 	return orchestrator.ProposalValidationMessageOrFallback(msg, fields)
 }
