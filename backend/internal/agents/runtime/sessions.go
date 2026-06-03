@@ -91,3 +91,9 @@ func DeleteSessionForUser(ctx context.Context, db Execer, sessionID, userID stri
 	rows, _ := res.RowsAffected()
 	return rows > 0, nil
 }
+
+func LoadSessionScopeKey(ctx context.Context, db Queryer, sessionID string) (string, error) {
+	var scopeKey string
+	err := db.QueryRowContext(ctx, `SELECT scope_key FROM ai_sessions WHERE id=$1`, sessionID).Scan(&scopeKey)
+	return scopeKey, err
+}

@@ -113,8 +113,8 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 	if a.db == nil || strings.TrimSpace(sessionID) == "" {
 		return "", ""
 	}
-	var scopeKey string
-	if err := a.db.QueryRowContext(ctx, `SELECT scope_key FROM ai_sessions WHERE id=$1`, sessionID).Scan(&scopeKey); err != nil {
+	scopeKey, err := agentruntime.LoadSessionScopeKey(ctx, a.db, sessionID)
+	if err != nil {
 		return "", ""
 	}
 	scopeKey = strings.TrimSpace(scopeKey)
