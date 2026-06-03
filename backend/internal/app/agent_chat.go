@@ -71,7 +71,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SessionID = sessionID
-	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "user", req.Message, 0)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleUser(), req.Message, orchestrator.ZeroTokenUsage())
 	if a.tryConfirmLatestAgentProposalFromChat(w, r, tenantID, auth.UserID, sessionID, req.Message) {
 		_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
 		return
@@ -94,7 +94,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	// ongoing conversation, so expire it. This prevents a later "simpan"
 	// from silently confirming an unrelated proposal.
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
-	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
+	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
 	_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"message":          map[string]string{"role": "assistant", "content": content},

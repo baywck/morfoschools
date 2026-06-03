@@ -156,6 +156,10 @@ func ChatMessageRoleAssistant() string {
 	return "assistant"
 }
 
+func ChatMessageRoleUser() string {
+	return "user"
+}
+
 func ZeroTokenUsage() int {
 	return 0
 }
