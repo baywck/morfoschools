@@ -46,7 +46,7 @@ func TestStaleBlueprintContextClaimDetected(t *testing.T) {
 		"data tidak termuat dalam konteks",
 		"tampilkan dulu slot 16-20",
 	} {
-		if !staleBlueprintContextClaim(content) {
+		if !orchestrator.IsStaleBlueprintContextClaim(content) {
 			t.Fatalf("expected stale claim to be detected: %q", content)
 		}
 	}

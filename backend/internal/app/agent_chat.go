@@ -113,7 +113,7 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 		{Role: "system", Content: "AgentContextPack JSON (gunakan sebagai memori kerja dan konteks nyata; jangan abaikan draft/keputusan sebelumnya): " + orchestrator.MustJSON(pack)},
 	}
 	for _, m := range pack.Recent {
-		if len(pack.Blueprint.Slots) > 0 && m.Role == "assistant" && staleBlueprintContextClaim(m.Content) {
+		if len(pack.Blueprint.Slots) > 0 && m.Role == "assistant" && orchestrator.IsStaleBlueprintContextClaim(m.Content) {
 			continue
 		}
 		messages = append(messages, llmMessage{Role: m.Role, Content: m.Content})
@@ -139,10 +139,6 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 		actions = orchestrator.ExtractSuggestedActions(content)
 	}
 	return content, actions, resp.Usage.TotalTokens, nil
-}
-
-func staleBlueprintContextClaim(content string) bool {
-	return orchestrator.IsStaleBlueprintContextClaim(content)
 }
 
 func (a *App) discussionSystemPrompt(ctx context.Context, tenantID string, active map[string]string) string {
