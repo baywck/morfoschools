@@ -101,17 +101,10 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 	}
 	resultJSON, _ := json.Marshal(result)
 	_ = agentruntime.MarkConfirmed(r.Context(), a.db, proposal.ID, resultJSON)
-	content := summarizeAgentProposalResult(result)
+	content := orchestrator.SummarizeProposalResult(result)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
 	writeJSON(w, http.StatusOK, map[string]any{"message": map[string]string{"role": "assistant", "content": content}, "sessionId": sessionID, "tokens": 0, "mutated": true, "result": result})
 	return true
-}
-
-// summarizeAgentProposalResult builds an honest confirmation message based on
-// the concrete counts the workflow returned, so the chat can never claim a
-// generic success when nothing was actually written.
-func summarizeAgentProposalResult(result orchestrator.WorkflowResult) string {
-	return orchestrator.SummarizeProposalResult(result)
 }
 
 func (a *App) handleAgentCancel(w http.ResponseWriter, r *http.Request) {
