@@ -63,6 +63,14 @@ type ContextMessage struct {
 	Content string `json:"content"`
 }
 
+func ReverseContextMessages(messages []ContextMessage) []ContextMessage {
+	out := make([]ContextMessage, 0, len(messages))
+	for i := len(messages) - 1; i >= 0; i-- {
+		out = append(out, messages[i])
+	}
+	return out
+}
+
 type ContextSlotSource struct {
 	Position            int
 	ElemenCP            string

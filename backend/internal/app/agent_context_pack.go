@@ -105,11 +105,7 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 			Content: textutil.TruncateForPrompt(message.Content, maxChars),
 		})
 	}
-	out := make([]agentContextMessage, 0, len(reversed))
-	for i := len(reversed) - 1; i >= 0; i-- {
-		out = append(out, reversed[i])
-	}
-	return out
+	return orchestrator.ReverseContextMessages(reversed)
 }
 
 func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []agentContextSlotSummary {
