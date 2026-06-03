@@ -183,7 +183,7 @@ func (a *App) handleListAISessions(w http.ResponseWriter, r *http.Request) {
 	// Optional ?scope=exam:<uuid>|blueprint:<uuid>|global filter so the
 	// chat panel can list only sessions relevant to the page the user
 	// is on. Empty scope = all of this user's sessions.
-	scope := strings.TrimSpace(r.URL.Query().Get("scope"))
+	scope := orchestrator.ScopeQueryValue(r.URL.Query().Get("scope"))
 
 	sessions, err := agentruntime.ListSessions(r.Context(), a.db, auth.UserID, scope)
 	if err != nil {

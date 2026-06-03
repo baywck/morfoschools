@@ -44,6 +44,10 @@ func HasSessionStore(sessionID string, hasDB bool) bool {
 	return hasDB && strings.TrimSpace(sessionID) != ""
 }
 
+func ScopeQueryValue(raw string) string {
+	return strings.TrimSpace(raw)
+}
+
 func ActiveExamID(active map[string]string) string {
 	if active == nil {
 		return ""
