@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
@@ -24,13 +25,9 @@ func (a *App) auditAgentBlueprintSlots(ctx context.Context, tenantID, examID str
 	loaded := blueprintsmodule.AuditAgentBlueprintSlots(ctx, a.db, tenantID, examID, validElements)
 	audit.TotalSlots = loaded.TotalSlots
 	for _, issue := range loaded.TopIssues {
-		audit.TopIssues = append(audit.TopIssues, agentContextBlueprintIssue{
-			Severity:  issue.Severity,
-			Code:      issue.Code,
-			Field:     issue.Field,
-			Positions: issue.Positions,
-			Message:   issue.Message,
-		})
+		audit.TopIssues = append(audit.TopIssues, orchestrator.ContextBlueprintIssueFromSource(orchestrator.BlueprintAuditIssueSource{
+			Severity: issue.Severity, Code: issue.Code, Field: issue.Field, Positions: issue.Positions, Message: issue.Message,
+		}))
 	}
 	return audit
 }

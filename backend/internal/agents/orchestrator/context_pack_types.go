@@ -46,6 +46,18 @@ type ContextBlueprintIssue struct {
 	Message   string `json:"message"`
 }
 
+type BlueprintAuditIssueSource struct {
+	Severity  string
+	Code      string
+	Field     string
+	Positions []int
+	Message   string
+}
+
+func ContextBlueprintIssueFromSource(issue BlueprintAuditIssueSource) ContextBlueprintIssue {
+	return ContextBlueprintIssue{Severity: issue.Severity, Code: issue.Code, Field: issue.Field, Positions: issue.Positions, Message: issue.Message}
+}
+
 type ContextSlotSummary struct {
 	Position            int    `json:"position"`
 	ElemenCP            string `json:"elemenCp,omitempty"`
