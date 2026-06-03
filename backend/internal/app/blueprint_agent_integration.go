@@ -1,16 +1,15 @@
 package app
 
 import (
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
-	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
 func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.Request, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) bool {
-	examID := strings.TrimSpace(req.Shadow.ActiveEntities["examId"])
+	examID := orchestrator.ActiveExamID(req.Shadow.ActiveEntities)
 	bpReq := blueprint.Request{
 		TenantID:  tenantID,
 		UserID:    userID,
