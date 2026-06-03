@@ -22,6 +22,10 @@ func EncodeAgentEditBlueprintSlotsArgs(args AgentEditBlueprintSlotsArgs) ([]byte
 	return json.Marshal(args)
 }
 
+func ExamWriteAccessRequiredError() error {
+	return fmt.Errorf("exam write access required")
+}
+
 func SlotNotFoundError() error {
 	return fmt.Errorf("slot not found")
 }

@@ -87,7 +87,7 @@ func (s AgentWorkflowService) PrepareEditBlueprintSlotCommand(ctx context.Contex
 		return AgentEditBlueprintSlotCommand{}, SlotNotFoundError()
 	}
 	if s.CanWriteExam != nil && !s.CanWriteExam(ctx, tenantID, userID, parent.ExamID) {
-		return AgentEditBlueprintSlotCommand{}, fmt.Errorf("exam write access required")
+		return AgentEditBlueprintSlotCommand{}, ExamWriteAccessRequiredError()
 	}
 	if s.ValidateSlot != nil {
 		if fields := s.ValidateSlot(ctx, tenantID, args.After); len(fields) > 0 {
