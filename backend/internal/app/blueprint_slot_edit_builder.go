@@ -110,16 +110,7 @@ func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider resolve
 	if len(resp.Choices) == 0 {
 		return "", orchestrator.EmptySlotEditResponseError()
 	}
-	content := strings.TrimSpace(resp.Choices[0].Message.Content)
-	content = strings.TrimPrefix(content, "```json")
-	content = strings.TrimPrefix(content, "```")
-	content = strings.TrimSuffix(content, "```")
-	content = strings.TrimSpace(content)
-	if start := strings.Index(content, "{"); start >= 0 {
-		if end := strings.LastIndex(content, "}"); end > start {
-			content = content[start : end+1]
-		}
-	}
+	content := orchestrator.ExtractSlotEditJSONContent(resp.Choices[0].Message.Content)
 	if content == "" {
 		return "", orchestrator.EmptySlotEditContentError()
 	}
