@@ -110,7 +110,7 @@ func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider resolve
 		return "", err
 	}
 	if len(resp.Choices) == 0 {
-		return "", fmt.Errorf("empty slot edit response")
+		return "", orchestrator.EmptySlotEditResponseError()
 	}
 	content := strings.TrimSpace(resp.Choices[0].Message.Content)
 	content = strings.TrimPrefix(content, "```json")
