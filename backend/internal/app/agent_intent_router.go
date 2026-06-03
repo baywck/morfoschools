@@ -139,7 +139,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 			writeValidationError(w, fields, r)
 			return true
 		}
-		cleanArgs, _ = json.Marshal(args)
+		cleanArgs, _ = examagent.EncodeCreateSectionArgs(args)
 		preview = a.buildAgentCreateExamSectionPreview(r.Context(), tenantID, args)
 	}
 	proposalID, err := a.createAgentProposal(r, tenantID, userID, sessionID, workflow, cleanArgs, preview)

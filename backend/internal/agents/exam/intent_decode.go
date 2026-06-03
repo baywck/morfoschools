@@ -10,6 +10,10 @@ func EncodeEditArgs(args EditArgs) ([]byte, error) {
 	return json.Marshal(args)
 }
 
+func EncodeCreateSectionArgs(args CreateSectionArgs) ([]byte, error) {
+	return json.Marshal(args)
+}
+
 func DecodeCreateArgs(raw []byte) (CreateArgs, error) {
 	var args CreateArgs
 	err := json.Unmarshal(raw, &args)
