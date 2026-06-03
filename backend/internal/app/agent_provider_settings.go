@@ -15,16 +15,14 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
-type aiModelInfo struct {
-	ID string `json:"id"`
-}
+type aiModelInfo = orchestrator.ModelInfo
 
 type aiProviderSettingsResponse struct {
 	Scope           string        `json:"scope"`
@@ -351,17 +349,7 @@ func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenan
 }
 
 func validateAIProviderRequest(req aiProviderSettingsRequest, tenant bool) map[string]string {
-	fields := map[string]string{}
-	if strings.TrimSpace(req.BaseURL) == "" {
-		fields["baseUrl"] = "AI Base URL is required"
-	}
-	if strings.TrimSpace(req.APIKey) == "" {
-		fields["apiKey"] = "API Key is required"
-	}
-	if strings.TrimSpace(req.BaseURL) != "" && !(strings.HasPrefix(req.BaseURL, "http://") || strings.HasPrefix(req.BaseURL, "https://")) {
-		fields["baseUrl"] = "Base URL must start with http:// or https://"
-	}
-	return fields
+	return orchestrator.ValidateProviderRequest(req.BaseURL, req.APIKey)
 }
 
 func (a *App) resolveSubmittedAPIKey(ctx context.Context, scope, id, submitted string) (string, map[string]string, error) {
@@ -590,66 +578,23 @@ func doLLMRequest(httpReq *http.Request) (*llmResponse, error) {
 }
 
 func parseAIModels(raw []byte) []aiModelInfo {
-	var models []aiModelInfo
-	_ = json.Unmarshal(raw, &models)
-	if models == nil {
-		return []aiModelInfo{}
-	}
-	return models
+	return orchestrator.ParseModels(raw)
 }
 
 func chooseDefaultModel(selected string, models []aiModelInfo) string {
-	selected = strings.TrimSpace(selected)
-	if selected != "" {
-		for _, m := range models {
-			if m.ID == selected {
-				return selected
-			}
-		}
-	}
-	if len(models) > 0 {
-		return models[0].ID
-	}
-	return selected
+	return orchestrator.ChooseDefaultModel(selected, models)
 }
 
 func filterModelIDs(ids []string, models []aiModelInfo) []aiModelInfo {
-	allowed := map[string]bool{}
-	for _, m := range models {
-		allowed[m.ID] = true
-	}
-	out := []aiModelInfo{}
-	seen := map[string]bool{}
-	for _, id := range ids {
-		id = strings.TrimSpace(id)
-		if id != "" && allowed[id] && !seen[id] {
-			out = append(out, aiModelInfo{ID: id})
-			seen[id] = true
-		}
-	}
-	return out
+	return orchestrator.FilterModelIDs(ids, models)
 }
 
 func sanitizeRoleSlugs(in []string) []string {
-	out := []string{}
-	seen := map[string]bool{}
-	for _, role := range in {
-		role = strings.TrimSpace(role)
-		if role != "" && !seen[role] {
-			out = append(out, role)
-			seen[role] = true
-		}
-	}
-	return out
+	return orchestrator.SanitizeRoleSlugs(in)
 }
 
 func rolesIntersect(allowed, current []string) bool {
-	for _, role := range current {
-		if slices.Contains(allowed, role) {
-			return true
-		}
-	}
-	return false
+	return orchestrator.RolesIntersect(allowed, current)
 }
 
 func (a *App) encryptAIKey(plain string) (string, error) {
