@@ -26,7 +26,7 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
-		return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowCreateBlueprintSlots, Data: map[string]any{"examId": createArgs.ExamID, "blueprintId": blueprintID, "createdSlots": created}}, nil
+		return orchestrator.NewCreateBlueprintSlotsResult(createArgs.ExamID, blueprintID, created), nil
 	case orchestrator.WorkflowEditBlueprintSlot:
 		var editArgs agentEditBlueprintSlotArgs
 		if err := json.Unmarshal(args, &editArgs); err != nil {
@@ -36,7 +36,7 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
-		return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowEditBlueprintSlot, Data: map[string]any{"slotId": result.SlotID, "examId": result.ExamID, "status": result.Status}}, nil
+		return orchestrator.NewEditBlueprintSlotResult(result.SlotID, result.ExamID, result.Status), nil
 	case orchestrator.WorkflowEditBlueprintSlots:
 		var editArgs agentEditBlueprintSlotsArgs
 		if err := json.Unmarshal(args, &editArgs); err != nil {
@@ -50,7 +50,7 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 		if err != nil {
 			return orchestrator.WorkflowResult{}, err
 		}
-		return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowEditBlueprintSlots, Data: map[string]any{"examId": result.ExamID, "updatedSlots": result.UpdatedSlots}}, nil
+		return orchestrator.NewEditBlueprintSlotsResult(result.ExamID, result.UpdatedSlots), nil
 	default:
 		return orchestrator.WorkflowResult{}, fmt.Errorf("unsupported agent workflow: %s", workflow)
 	}
