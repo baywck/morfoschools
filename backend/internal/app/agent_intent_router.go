@@ -32,7 +32,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	}
 	isBlueprintPage := orchestrator.IsBlueprintPage(req.Shadow.Route, req.Shadow.ActiveEntities)
 	if isBlueprintPage && orchestrator.ContainsDeleteWord(lower) {
-		content := "Saya tidak bisa menghapus slot kisi-kisi lewat chat. Untuk duplikasi, hapus slot langsung dari UI atau minta saya membuat proposal edit agar slot duplikat diganti menjadi konten baru."
+		content := orchestrator.BlueprintSlotDeleteDeniedMessage()
 		_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
 		writeJSON(w, http.StatusOK, orchestrator.AssistantChatResponse(content, sessionID))
 		return true

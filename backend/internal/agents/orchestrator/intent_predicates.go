@@ -51,6 +51,10 @@ func ExamDeleteDeniedMessage() string {
 	return "Saya tidak bisa menghapus ujian lewat chat. Silakan hapus langsung dari halaman Exams."
 }
 
+func BlueprintSlotDeleteDeniedMessage() string {
+	return "Saya tidak bisa menghapus slot kisi-kisi lewat chat. Untuk duplikasi, hapus slot langsung dari UI atau minta saya membuat proposal edit agar slot duplikat diganti menjadi konten baru."
+}
+
 func IsExamDeleteIntent(lower string) bool {
 	deleteWords := []string{"hapus", "delete", "remove", "buang"}
 	examWords := []string{"exam", "exams", "ujian", "tes", "kuis"}
