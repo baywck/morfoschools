@@ -10,20 +10,20 @@ import (
 )
 
 type AgentCreateBlueprintSlotsArgs struct {
-	ExamID      string
-	Topic       string
-	Slots       []questions.BlueprintSlotDraft
-	Warnings    []string
-	CPStatus    string
-	CPSource    string
-	Confirmable bool
+	ExamID      string                         `json:"examId"`
+	Topic       string                         `json:"topic,omitempty"`
+	Slots       []questions.BlueprintSlotDraft `json:"slots"`
+	Warnings    []string                       `json:"warnings,omitempty"`
+	CPStatus    string                         `json:"cpStatus,omitempty"`
+	CPSource    string                         `json:"cpSource,omitempty"`
+	Confirmable bool                           `json:"confirmable"`
 }
 
 type AgentEditBlueprintSlotArgs struct {
-	SlotID      string
-	Instruction string
-	Before      blueprintdomain.SlotPayload
-	After       blueprintdomain.SlotPayload
+	SlotID      string                      `json:"slotId"`
+	Instruction string                      `json:"instruction,omitempty"`
+	Before      blueprintdomain.SlotPayload `json:"before"`
+	After       blueprintdomain.SlotPayload `json:"after"`
 }
 
 type AgentWorkflowService struct {
