@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"net/http"
 	"strings"
@@ -56,34 +55,12 @@ func deriveScopeKey(active map[string]string) string {
 }
 
 func (a *App) resolveOrCreateSession(ctx context.Context, suppliedID, tenantID, userID, scopeKey string) (string, error) {
-	if scopeKey == "" {
-		scopeKey = "global"
-	}
-	if suppliedID != "" {
-		var id string
-		err := a.db.QueryRowContext(ctx,
-			`SELECT id FROM ai_sessions WHERE id=$1 AND user_id=$2 AND scope_key=$3`,
-			suppliedID, userID, scopeKey,
-		).Scan(&id)
-		if err == nil && id != "" {
-			return id, nil
-		}
-	}
 	// If the client does not supply a session id, always start a fresh
 	// conversation. Do not resurrect the most recent scoped session here:
 	// after the user clears chat history, frontend intentionally removes
 	// its local session id, and reusing an older scoped session makes old
 	// messages appear again after reload.
-	var id string
-	title := "Chat"
-	if strings.HasPrefix(scopeKey, "exam:") {
-		title = "Exam chat"
-	}
-	err := a.db.QueryRowContext(ctx,
-		`INSERT INTO ai_sessions (tenant_id, user_id, title, scope_key) VALUES (NULLIF($1,'')::uuid, $2, $3, $4) RETURNING id`,
-		tenantID, userID, title, scopeKey,
-	).Scan(&id)
-	return id, err
+	return agentruntime.ResolveOrCreateSession(ctx, a.db, suppliedID, tenantID, userID, scopeKey)
 }
 
 func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
@@ -119,14 +96,14 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	req.SessionID = sessionID
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "user", req.Message, 0)
 	if a.tryConfirmLatestAgentProposalFromChat(w, r, tenantID, auth.UserID, sessionID, req.Message) {
-		_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
+		_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
 		return
 	}
 	if a.tryHandleBlueprintAgentDiscussion(w, r, tenantID, auth.UserID, auth.Roles, sessionID, req) {
 		return
 	}
 	if a.tryCreateAgentProposalFromIntent(w, r, tenantID, auth.UserID, sessionID, req) {
-		_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
+		_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
 		return
 	}
 	content, suggestedActions, totalTokens, err := a.callDiscussionLLM(r.Context(), sessionID, tenantID, auth.UserID, auth.Roles, req.Shadow.ActiveEntities, req.Message)
@@ -141,7 +118,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	// from silently confirming an unrelated proposal.
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, "assistant", content, 0)
-	_, _ = a.db.ExecContext(r.Context(), `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
+	_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"message":          map[string]string{"role": "assistant", "content": content},
 		"sessionId":        sessionID,
@@ -343,48 +320,10 @@ func (a *App) handleListAISessions(w http.ResponseWriter, r *http.Request) {
 	// is on. Empty scope = all of this user's sessions.
 	scope := strings.TrimSpace(r.URL.Query().Get("scope"))
 
-	var (
-		rows *sql.Rows
-		err  error
-	)
-	if scope != "" {
-		rows, err = a.db.QueryContext(r.Context(),
-			`SELECT id, COALESCE(title, ''), COALESCE(summary, ''), message_count, last_active_at, COALESCE(scope_key,'')
-			   FROM ai_sessions
-			  WHERE user_id = $1 AND scope_key = $2
-			  ORDER BY last_active_at DESC LIMIT 20`,
-			auth.UserID, scope,
-		)
-	} else {
-		rows, err = a.db.QueryContext(r.Context(),
-			`SELECT id, COALESCE(title, ''), COALESCE(summary, ''), message_count, last_active_at, COALESCE(scope_key,'')
-			   FROM ai_sessions WHERE user_id = $1 ORDER BY last_active_at DESC LIMIT 20`,
-			auth.UserID,
-		)
-	}
+	sessions, err := agentruntime.ListSessions(r.Context(), a.db, auth.UserID, scope)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load sessions", r)
 		return
-	}
-	defer rows.Close()
-
-	type SessionRow struct {
-		ID           string `json:"id"`
-		Title        string `json:"title"`
-		Summary      string `json:"summary"`
-		MessageCount int    `json:"messageCount"`
-		LastActiveAt string `json:"lastActiveAt"`
-		ScopeKey     string `json:"scopeKey"`
-	}
-	var sessions []SessionRow
-	for rows.Next() {
-		var s SessionRow
-		if err := rows.Scan(&s.ID, &s.Title, &s.Summary, &s.MessageCount, &s.LastActiveAt, &s.ScopeKey); err == nil {
-			sessions = append(sessions, s)
-		}
-	}
-	if sessions == nil {
-		sessions = []SessionRow{}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"data": sessions})
@@ -435,10 +374,8 @@ func (a *App) handleGetAISessionMessages(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Verify session belongs to user
-	var ownerID string
-	err := a.db.QueryRowContext(r.Context(), `SELECT user_id FROM ai_sessions WHERE id = $1`, sessionID).Scan(&ownerID)
-	if err != nil || ownerID != auth.UserID {
+	belongs, err := agentruntime.SessionBelongsToUser(r.Context(), a.db, sessionID, auth.UserID)
+	if err != nil || !belongs {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Session not found", r)
 		return
 	}
@@ -478,16 +415,12 @@ func (a *App) handleDeleteAISession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := a.db.ExecContext(r.Context(),
-		`DELETE FROM ai_sessions WHERE id = $1 AND user_id = $2`,
-		sessionID, auth.UserID,
-	)
+	deleted, err := agentruntime.DeleteSessionForUser(r.Context(), a.db, sessionID, auth.UserID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed", "Could not delete session", r)
 		return
 	}
-	rows, _ := res.RowsAffected()
-	if rows == 0 {
+	if !deleted {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Session not found", r)
 		return
 	}
