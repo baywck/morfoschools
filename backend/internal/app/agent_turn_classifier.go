@@ -55,7 +55,3 @@ func (a *App) agentTurnClassifierPrompt(ctx context.Context, tenantID, sessionID
 	}
 	return orchestrator.BuildTurnClassifierPrompt(input)
 }
-
-func extractJSONObject(content string) string {
-	return orchestrator.ExtractJSONObject(content)
-}
