@@ -260,7 +260,7 @@ func blueprintSlotsFromApp(slots []agentContextSlotSummary) []blueprint.SlotSumm
 }
 
 func slotPayloadSummary(slotID string, position int, payload slotPayload) blueprint.SlotSummary {
-	return blueprint.SlotSummary{ID: slotID, Position: position, ElemenCP: strPtrValue(payload.ElemenCP), CapaianPembelajaran: strPtrValue(payload.CapaianPembelajaran), TujuanPembelajaran: strPtrValue(payload.TujuanPembelajaran), MateriPokok: strPtrValue(payload.MateriPokok), CognitiveLevel: strPtrValue(payload.CognitiveLevel), Difficulty: strPtrValue(payload.Difficulty), IndikatorSoal: strPtrValue(payload.IndikatorSoal), QuestionType: strPtrValue(payload.QuestionType)}
+	return blueprint.SlotSummary{ID: slotID, Position: position, ElemenCP: orchestrator.StringPtrValue(payload.ElemenCP), CapaianPembelajaran: orchestrator.StringPtrValue(payload.CapaianPembelajaran), TujuanPembelajaran: orchestrator.StringPtrValue(payload.TujuanPembelajaran), MateriPokok: orchestrator.StringPtrValue(payload.MateriPokok), CognitiveLevel: orchestrator.StringPtrValue(payload.CognitiveLevel), Difficulty: orchestrator.StringPtrValue(payload.Difficulty), IndikatorSoal: orchestrator.StringPtrValue(payload.IndikatorSoal), QuestionType: orchestrator.StringPtrValue(payload.QuestionType)}
 }
 
 func slotPayloadFromSummary(slot blueprint.SlotSummary) slotPayload {
@@ -272,7 +272,7 @@ func blueprintDraftFromSlotPayload(position int, payload slotPayload) blueprint.
 	if payload.Points != nil {
 		points = *payload.Points
 	}
-	return blueprint.SlotDraft{Position: position, CapaianPembelajaran: strPtrValue(payload.CapaianPembelajaran), ElemenCP: strPtrValue(payload.ElemenCP), TujuanPembelajaran: strPtrValue(payload.TujuanPembelajaran), MateriPokok: strPtrValue(payload.MateriPokok), CognitiveLevel: strPtrValue(payload.CognitiveLevel), IndikatorSoal: strPtrValue(payload.IndikatorSoal), QuestionType: strPtrValue(payload.QuestionType), Points: points}
+	return blueprint.SlotDraft{Position: position, CapaianPembelajaran: orchestrator.StringPtrValue(payload.CapaianPembelajaran), ElemenCP: orchestrator.StringPtrValue(payload.ElemenCP), TujuanPembelajaran: orchestrator.StringPtrValue(payload.TujuanPembelajaran), MateriPokok: orchestrator.StringPtrValue(payload.MateriPokok), CognitiveLevel: orchestrator.StringPtrValue(payload.CognitiveLevel), IndikatorSoal: orchestrator.StringPtrValue(payload.IndikatorSoal), QuestionType: orchestrator.StringPtrValue(payload.QuestionType), Points: points}
 }
 
 func blueprintDiffsFromApp(diff []blueprintSlotAIDiff) []blueprint.SlotEditDiff {

@@ -5,6 +5,13 @@ import (
 	"strings"
 )
 
+func StringPtrValue(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
 func ExamIDFromScopeKey(scopeKey string) (string, bool) {
 	scopeKey = strings.TrimSpace(scopeKey)
 	if !strings.HasPrefix(scopeKey, "exam:") {

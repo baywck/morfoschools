@@ -2,6 +2,7 @@ package app
 
 import (
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 )
 
 func buildBlueprintSlotAIDiff(before, after slotPayload) []blueprintSlotAIDiff {
@@ -15,22 +16,15 @@ func buildBlueprintSlotAIDiff(before, after slotPayload) []blueprintSlotAIDiff {
 
 func slotPayloadComparable(p slotPayload) blueprint.SlotEditComparable {
 	return blueprint.SlotEditComparable{
-		CapaianPembelajaran: strPtrValue(p.CapaianPembelajaran),
-		ElemenCP:            strPtrValue(p.ElemenCP),
-		TujuanPembelajaran:  strPtrValue(p.TujuanPembelajaran),
-		MateriPokok:         strPtrValue(p.MateriPokok),
-		CognitiveLevel:      strPtrValue(p.CognitiveLevel),
-		Difficulty:          strPtrValue(p.Difficulty),
-		IndikatorSoal:       strPtrValue(p.IndikatorSoal),
-		QuestionType:        strPtrValue(p.QuestionType),
+		CapaianPembelajaran: orchestrator.StringPtrValue(p.CapaianPembelajaran),
+		ElemenCP:            orchestrator.StringPtrValue(p.ElemenCP),
+		TujuanPembelajaran:  orchestrator.StringPtrValue(p.TujuanPembelajaran),
+		MateriPokok:         orchestrator.StringPtrValue(p.MateriPokok),
+		CognitiveLevel:      orchestrator.StringPtrValue(p.CognitiveLevel),
+		Difficulty:          orchestrator.StringPtrValue(p.Difficulty),
+		IndikatorSoal:       orchestrator.StringPtrValue(p.IndikatorSoal),
+		QuestionType:        orchestrator.StringPtrValue(p.QuestionType),
 	}
-}
-
-func strPtrValue(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 func buildBlueprintSlotEditPreview(diff []blueprintSlotAIDiff, warnings []string) string {
