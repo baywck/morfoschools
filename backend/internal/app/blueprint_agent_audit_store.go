@@ -10,13 +10,13 @@ import (
 
 func (a *App) auditAgentBlueprintSlots(ctx context.Context, tenantID, examID string) orchestrator.ContextBlueprintAudit {
 	audit := orchestrator.ContextBlueprintAudit{Source: "db", TopIssues: []orchestrator.ContextBlueprintIssue{}}
-	if a.db == nil || strings.TrimSpace(examID) == "" {
+	if !orchestrator.HasExamContextStore(examID, a.db != nil) {
 		return audit
 	}
 	validElements := map[string]bool{}
 	if ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID); err == nil {
 		for _, el := range ctxResp.Elements {
-			name := strings.TrimSpace(strings.ToLower(el.Name))
+			name := orchestrator.NormalizeLookupKey(el.Name)
 			if name != "" {
 				validElements[name] = true
 			}

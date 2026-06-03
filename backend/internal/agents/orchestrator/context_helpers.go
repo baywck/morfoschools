@@ -36,6 +36,10 @@ func ScopeKeyOrGlobal(scopeKey string) string {
 	return trimmed
 }
 
+func NormalizeLookupKey(value string) string {
+	return strings.TrimSpace(strings.ToLower(value))
+}
+
 func HasExamContextStore(examID string, hasDB bool) bool {
 	return hasDB && strings.TrimSpace(examID) != ""
 }
