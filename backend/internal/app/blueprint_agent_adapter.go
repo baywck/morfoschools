@@ -107,7 +107,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	args := agentCreateBlueprintSlotsArgs{
 		ExamID:      req.ExamID,
 		Topic:       "Draft kisi-kisi yang sudah disetujui",
-		Slots:       appDraftsFromBlueprintSlots(plan.Slots),
+		Slots:       orchestrator.BlueprintSlotDraftsFromAgentSlots(plan.Slots),
 		Confirmable: true,
 	}
 	if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {

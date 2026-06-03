@@ -48,6 +48,24 @@ func SaveSessionMemory(ctx context.Context, db agentruntime.Execer, tenantID, se
 	_ = agentruntime.SaveSessionMemoryJSON(ctx, db, tenantID, sessionID, scopeKey, raw)
 }
 
+func BlueprintSlotDraftsFromAgentSlots(slots []blueprint.SlotDraft) []questionsdomain.BlueprintSlotDraft {
+	out := make([]questionsdomain.BlueprintSlotDraft, 0, len(slots))
+	for _, slot := range slots {
+		out = append(out, questionsdomain.BlueprintSlotDraft{
+			Position:            slot.Position,
+			CapaianPembelajaran: slot.CapaianPembelajaran,
+			ElemenCP:            slot.ElemenCP,
+			TujuanPembelajaran:  slot.TujuanPembelajaran,
+			MateriPokok:         slot.MateriPokok,
+			CognitiveLevel:      slot.CognitiveLevel,
+			IndikatorSoal:       slot.IndikatorSoal,
+			QuestionType:        slot.QuestionType,
+			Points:              int(slot.Points),
+		})
+	}
+	return out
+}
+
 func BlueprintDraftMemoFromEntry(entry blueprint.DraftEntry, slots []questionsdomain.BlueprintSlotDraft) BlueprintDraftMemo {
 	createdAt := ""
 	if !entry.CreatedAt.IsZero() {
