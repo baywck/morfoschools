@@ -15,6 +15,10 @@ func ErrorMessageUserContext(situation, detail string) string {
 	return fmt.Sprintf("Situasi: %s\nDetail: %s", situation, detail)
 }
 
+func EmptyLLMMessageFallback(fallback string) string {
+	return fallback
+}
+
 func ErrorMessageFallback(situation string) string {
 	return fmt.Sprintf("Terjadi masalah: %s. Silakan coba lagi.", situation)
 }

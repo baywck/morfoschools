@@ -34,7 +34,7 @@ func (a *App) askLLMForMessage(ctx context.Context, tenantID, userID, prompt, us
 func (a *App) askLLMForErrorMessage(ctx context.Context, tenantID, userID, situation, detail string) string {
 	msg := a.askLLMForMessage(ctx, tenantID, userID, orchestrator.ErrorMessagePrompt(), orchestrator.ErrorMessageUserContext(situation, detail))
 	if msg == "" {
-		return orchestrator.ErrorMessageFallback(situation)
+		return orchestrator.EmptyLLMMessageFallback(orchestrator.ErrorMessageFallback(situation))
 	}
 	return msg
 }
