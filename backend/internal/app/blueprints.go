@@ -129,27 +129,7 @@ func (a *App) handleGetBlueprintTemplate(w http.ResponseWriter, r *http.Request)
 	}
 	tenantID := a.RequireEffectiveTenant(w, r)
 
-	var t blueprintTemplateRow
-	err := a.db.QueryRowContext(r.Context(), `
-		SELECT t.id::text, t.owner_user_id::text, COALESCE(u.display_name, ''),
-		       t.title, t.description,
-		       t.curriculum_id::text, c.code, c.competency_label,
-		       t.subject_code, t.grade_or_phase,
-		       t.blueprint_type, t.total_slots, t.total_points, t.strict_coverage,
-		       t.status, t.version,
-		       t.created_at::text, t.updated_at::text
-		  FROM blueprint_templates t
-		  JOIN curricula c ON c.id = t.curriculum_id
-		  LEFT JOIN users u ON u.id = t.owner_user_id
-		 WHERE t.id = $1 AND t.tenant_id = $2`,
-		id, tenantID,
-	).Scan(&t.ID, &t.OwnerUserID, &t.OwnerName,
-		&t.Title, &t.Description,
-		&t.CurriculumID, &t.CurriculumCode, &t.CurriculumLabel,
-		&t.SubjectCode, &t.GradeOrPhase,
-		&t.BlueprintType, &t.TotalSlots, &t.TotalPoints, &t.StrictCoverage,
-		&t.Status, &t.Version,
-		&t.CreatedAt, &t.UpdatedAt)
+	t, err := blueprintsmodule.LoadBlueprintTemplate(r.Context(), a.db, tenantID, id)
 	if err != nil {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Blueprint template not found", r)
 		return

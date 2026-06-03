@@ -84,6 +84,29 @@ func ListBlueprintTemplates(ctx context.Context, db Querier, tenantID string, fi
 	return out, nil
 }
 
+func LoadBlueprintTemplate(ctx context.Context, db Queryer, tenantID, templateID string) (TemplateRow, error) {
+	var t TemplateRow
+	err := db.QueryRowContext(ctx, `
+		SELECT t.id::text, t.owner_user_id::text, COALESCE(u.display_name, ''),
+		       t.title, t.description,
+		       t.curriculum_id::text, c.code, c.competency_label,
+		       t.subject_code, t.grade_or_phase,
+		       t.blueprint_type, t.total_slots, t.total_points, t.strict_coverage,
+		       t.status, t.version,
+		       t.created_at::text, t.updated_at::text
+		  FROM blueprint_templates t
+		  JOIN curricula c ON c.id = t.curriculum_id
+		  LEFT JOIN users u ON u.id = t.owner_user_id
+		 WHERE t.id = $1 AND t.tenant_id = $2`, templateID, tenantID).Scan(&t.ID, &t.OwnerUserID, &t.OwnerName,
+		&t.Title, &t.Description,
+		&t.CurriculumID, &t.CurriculumCode, &t.CurriculumLabel,
+		&t.SubjectCode, &t.GradeOrPhase,
+		&t.BlueprintType, &t.TotalSlots, &t.TotalPoints, &t.StrictCoverage,
+		&t.Status, &t.Version,
+		&t.CreatedAt, &t.UpdatedAt)
+	return t, err
+}
+
 func buildTemplateListWhere(tenantID string, filter TemplateListFilter) (string, []any, int) {
 	whereParts := []string{"t.tenant_id = $1"}
 	args := []any{tenantID}
