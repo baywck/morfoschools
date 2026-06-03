@@ -22,9 +22,14 @@ func IntentResponseFromRaw(intent, workflow string, args []byte) IntentResponse 
 }
 
 type IntentResponse struct {
-	Intent   string
-	Workflow string
-	Args     []byte
+	Intent        string
+	Workflow      string
+	Args          []byte
+	MissingFields []string
+}
+
+func IntentResponseHasMissingFields(intent IntentResponse) bool {
+	return len(intent.MissingFields) > 0
 }
 
 func IntentFromClassification(workflow string, args []byte) IntentResponse {

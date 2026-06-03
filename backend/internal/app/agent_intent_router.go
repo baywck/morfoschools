@@ -85,7 +85,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 }
 
 func agentIntentResponseFromOrchestrator(intent orchestrator.IntentResponse) agentIntentResponse {
-	return agentIntentResponse{Intent: intent.Intent, Workflow: intent.Workflow, Args: intent.Args}
+	return agentIntentResponse{Intent: intent.Intent, Workflow: intent.Workflow, Args: intent.Args, MissingFields: intent.MissingFields}
 }
 
 func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, intent agentIntentResponse) bool {
@@ -93,7 +93,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 	if !orchestrator.IsExamProposalWorkflow(workflow) {
 		return false
 	}
-	if len(intent.MissingFields) > 0 {
+	if orchestrator.IntentResponseHasMissingFields(orchestrator.IntentResponse{MissingFields: intent.MissingFields}) {
 		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, orchestrator.MissingFieldsSituation(), orchestrator.MissingFieldsDetail(intent.MissingFields))
 		if content == "" {
 			content = orchestrator.MissingFieldsMessage(intent.MissingFields)
