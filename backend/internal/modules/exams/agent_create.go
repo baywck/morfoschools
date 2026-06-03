@@ -25,6 +25,29 @@ type AgentCreateExamCommand struct {
 type AgentCreateExamResult struct {
 	ExamID           string
 	DefaultSectionID string
+	BlueprintID      string
+}
+
+func ExecuteAgentCreateExam(ctx context.Context, db Transactioner, cmd AgentCreateExamCommand, ensureBlueprint func(context.Context, DBTX, string, string, string) (string, error)) (AgentCreateExamResult, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return AgentCreateExamResult{}, err
+	}
+	defer tx.Rollback()
+	created, err := CreateExamWithDefaultSection(ctx, tx, cmd)
+	if err != nil {
+		return AgentCreateExamResult{}, err
+	}
+	if cmd.UsesKisiKisi && ensureBlueprint != nil {
+		created.BlueprintID, err = ensureBlueprint(ctx, tx, cmd.TenantID, created.ExamID, strings.TrimSpace(cmd.Title))
+		if err != nil {
+			return AgentCreateExamResult{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return AgentCreateExamResult{}, err
+	}
+	return created, nil
 }
 
 func ResolveSubjectIDByName(ctx context.Context, db Queryer, tenantID, subjectName string) (string, error) {

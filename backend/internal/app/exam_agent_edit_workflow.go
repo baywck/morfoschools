@@ -146,12 +146,7 @@ func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string,
 	if args.UsesKisiKisi != nil && *args.UsesKisiKisi != currentUsesKisiKisi && currentStatus != "draft" {
 		return agentWorkflowResult{}, fmt.Errorf("kisi-kisi toggle can only change while exam is draft")
 	}
-	tx, err := a.db.BeginTx(ctx, nil)
-	if err != nil {
-		return agentWorkflowResult{}, err
-	}
-	defer tx.Rollback()
-	if err := examsmodule.UpdateExamFromAgentCommand(ctx, tx, examsmodule.AgentEditExamCommand{
+	result, err := examsmodule.ExecuteAgentEditExam(ctx, a.db, examsmodule.AgentEditExamCommand{
 		ExamID:                args.ExamID,
 		TenantID:              tenantID,
 		Title:                 args.Title,
@@ -166,18 +161,10 @@ func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string,
 		ShuffleOptions:        args.ShuffleOptions,
 		ShowResultImmediately: args.ShowResultImmediately,
 		UsesKisiKisi:          args.UsesKisiKisi,
-	}); err != nil {
+	}, blueprintsmodule.EnsureExamBlueprintWithTitle)
+	if err != nil {
 		return agentWorkflowResult{}, err
 	}
-	blueprintID := ""
-	if args.UsesKisiKisi != nil && *args.UsesKisiKisi {
-		blueprintID, err = blueprintsmodule.EnsureExamBlueprintWithTitle(ctx, tx, tenantID, args.ExamID, "Kisi-Kisi")
-		if err != nil {
-			return agentWorkflowResult{}, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return agentWorkflowResult{}, err
-	}
+	blueprintID := result.BlueprintID
 	return agentWorkflowResult{Workflow: agentWorkflowEditExam, Data: map[string]any{"examId": args.ExamID, "status": "updated", "blueprintId": blueprintID}}, nil
 }

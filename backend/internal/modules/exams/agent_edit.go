@@ -30,6 +30,32 @@ type AgentEditExamState struct {
 	OwnerID      string
 }
 
+type AgentEditExamResult struct {
+	BlueprintID string
+}
+
+func ExecuteAgentEditExam(ctx context.Context, db Transactioner, cmd AgentEditExamCommand, ensureBlueprint func(context.Context, DBTX, string, string, string) (string, error)) (AgentEditExamResult, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return AgentEditExamResult{}, err
+	}
+	defer tx.Rollback()
+	if err := UpdateExamFromAgentCommand(ctx, tx, cmd); err != nil {
+		return AgentEditExamResult{}, err
+	}
+	var result AgentEditExamResult
+	if cmd.UsesKisiKisi != nil && *cmd.UsesKisiKisi && ensureBlueprint != nil {
+		result.BlueprintID, err = ensureBlueprint(ctx, tx, cmd.TenantID, cmd.ExamID, "Kisi-Kisi")
+		if err != nil {
+			return AgentEditExamResult{}, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return AgentEditExamResult{}, err
+	}
+	return result, nil
+}
+
 func ExamExists(ctx context.Context, db Queryer, tenantID, examID string) bool {
 	var exists bool
 	_ = db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM exams WHERE id=$1 AND tenant_id=$2)`, examID, tenantID).Scan(&exists)

@@ -116,12 +116,7 @@ func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID strin
 	if args.PassingScore != nil {
 		passingScore = *args.PassingScore
 	}
-	tx, err := a.db.BeginTx(ctx, nil)
-	if err != nil {
-		return agentWorkflowResult{}, err
-	}
-	defer tx.Rollback()
-	created, err := examsmodule.CreateExamWithDefaultSection(ctx, tx, examsmodule.AgentCreateExamCommand{
+	created, err := examsmodule.ExecuteAgentCreateExam(ctx, a.db, examsmodule.AgentCreateExamCommand{
 		TenantID:              tenantID,
 		UserID:                userID,
 		Title:                 args.Title,
@@ -136,22 +131,13 @@ func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID strin
 		ShuffleOptions:        args.ShuffleOptions,
 		ShowResultImmediately: args.ShowResultImmediately,
 		UsesKisiKisi:          args.UsesKisiKisi,
-	})
+	}, blueprintsmodule.EnsureExamBlueprintWithTitle)
 	if err != nil {
 		return agentWorkflowResult{}, err
 	}
 	examID := created.ExamID
 	sectionID := created.DefaultSectionID
-	blueprintID := ""
-	if args.UsesKisiKisi {
-		blueprintID, err = blueprintsmodule.EnsureExamBlueprintWithTitle(ctx, tx, tenantID, examID, strings.TrimSpace(args.Title))
-		if err != nil {
-			return agentWorkflowResult{}, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return agentWorkflowResult{}, err
-	}
+	blueprintID := created.BlueprintID
 	return agentWorkflowResult{Workflow: agentWorkflowCreateExam, Data: map[string]any{
 		"examId":           examID,
 		"defaultSectionId": sectionID,
