@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	examagent "morfoschools/backend/internal/agents/exam"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
@@ -105,8 +106,8 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 	var cleanArgs []byte
 	var preview string
 	if workflow == orchestrator.WorkflowCreateExam {
-		var args agentCreateExamArgs
-		if err := json.Unmarshal(intent.Args, &args); err != nil {
+		args, err := examagent.DecodeCreateArgs(intent.Args)
+		if err != nil {
 			return false
 		}
 		args.ExamType = orchestrator.NormalizeCreateExamType(args.ExamType)
@@ -117,8 +118,8 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		cleanArgs, _ = json.Marshal(args)
 		preview = a.buildAgentCreateExamPreview(args)
 	} else if workflow == orchestrator.WorkflowEditExam {
-		var args agentEditExamArgs
-		if err := json.Unmarshal(intent.Args, &args); err != nil {
+		args, err := examagent.DecodeEditArgs(intent.Args)
+		if err != nil {
 			return false
 		}
 		args.ExamID = orchestrator.NormalizeWorkflowEntityID(args.ExamID, orchestrator.ActiveExamEntityID(req.Shadow.ActiveEntities))
@@ -129,8 +130,8 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 		cleanArgs, _ = json.Marshal(args)
 		preview = a.buildAgentEditExamPreview(r.Context(), tenantID, args)
 	} else {
-		var args agentCreateExamSectionArgs
-		if err := json.Unmarshal(intent.Args, &args); err != nil {
+		args, err := examagent.DecodeCreateSectionArgs(intent.Args)
+		if err != nil {
 			return false
 		}
 		args.ExamID = orchestrator.NormalizeWorkflowEntityID(args.ExamID, orchestrator.ActiveExamEntityID(req.Shadow.ActiveEntities))
