@@ -197,7 +197,7 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 		before := slotPayloadFromSummary(item.Before)
 		after := slotPayloadFromDraft(item.After)
 		items = append(items, agentEditBlueprintSlotArgs{SlotID: item.SlotID, Instruction: req.Message, Before: before, After: after})
-		warnings := s.app.blueprintSlotEditWarnings(ctx, item.SlotID)
+		warnings := blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, item.SlotID)
 		previews = append(previews, fmt.Sprintf("Slot %d\n%s", item.Before.Position, blueprint.RenderSlotEditPreview(item.Diff, warnings)))
 	}
 	workflow := agentWorkflowEditBlueprintSlot

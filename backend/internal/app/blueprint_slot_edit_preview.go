@@ -1,10 +1,7 @@
 package app
 
 import (
-	"context"
-
 	blueprint "morfoschools/backend/internal/agents/blueprint"
-	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 func buildBlueprintSlotAIDiff(before, after slotPayload) []blueprintSlotAIDiff {
@@ -42,8 +39,4 @@ func buildBlueprintSlotEditPreview(diff []blueprintSlotAIDiff, warnings []string
 		items = append(items, blueprint.SlotEditDiff{Field: item.Field, Label: item.Label, Before: item.Before, After: item.After})
 	}
 	return blueprint.RenderSlotEditPreview(items, warnings)
-}
-
-func (a *App) blueprintSlotEditWarnings(ctx context.Context, slotID string) []string {
-	return blueprintsmodule.BlueprintSlotEditWarnings(ctx, a.db, slotID)
 }

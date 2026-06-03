@@ -3,6 +3,8 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"strings"
 
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
@@ -70,7 +72,7 @@ func (a *App) handleAIEditExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, map[string]string{"instruction": "AI tidak menghasilkan perubahan bermakna. Coba instruksi lebih spesifik (mis. sebutkan field dan target perubahan)."}, r)
 		return
 	}
-	warnings := a.blueprintSlotEditWarnings(r.Context(), slotID)
+	warnings := blueprintsmodule.BlueprintSlotEditWarnings(r.Context(), a.db, slotID)
 	args := agentEditBlueprintSlotArgs{SlotID: slotID, Instruction: req.Instruction, Before: before, After: merged}
 	raw, _ := json.Marshal(args)
 	preview := buildBlueprintSlotEditPreview(diff, warnings)
