@@ -106,14 +106,14 @@ func (a *App) callDiscussionLLM(ctx context.Context, sessionID, tenantID, userID
 		{Role: "system", Content: "AgentContextPack JSON (gunakan sebagai memori kerja dan konteks nyata; jangan abaikan draft/keputusan sebelumnya): " + orchestrator.MustJSON(pack)},
 	}
 	for _, m := range pack.Recent {
-		if len(pack.Blueprint.Slots) > 0 && m.Role == "assistant" && orchestrator.IsStaleBlueprintContextClaim(m.Content) {
+		if len(pack.Blueprint.Slots) > 0 && m.Role == orchestrator.ChatMessageRoleAssistant() && orchestrator.IsStaleBlueprintContextClaim(m.Content) {
 			continue
 		}
 		messages = append(messages, llmMessage{Role: m.Role, Content: m.Content})
 	}
 	messages = append(messages, llmMessage{Role: "system", Content: "Current AgentContextPack JSON di atas adalah sumber kebenaran terbaru dan mengalahkan recentMessages. Jika recentMessages berisi klaim lama seperti existingSlotCount=0, tidak punya akses langsung, data tidak termuat, atau meminta user menyalin slot, abaikan sebagai stale/invalid. Untuk slot kisi-kisi aktif, gunakan current AgentContextPack.blueprint.slots. Jika AgentContextPack.blueprintAudit.source='db', audit wajib berdasarkan blueprintAudit.topIssues karena itu hasil validasi DB deterministik; jangan mengklaim field valid/terisi jika audit DB menyatakan kosong/invalid."})
-	if len(pack.Recent) == 0 || pack.Recent[len(pack.Recent)-1].Role != "user" || !orchestrator.SameTrimmedMessage(pack.Recent[len(pack.Recent)-1].Content, userMessage) {
-		messages = append(messages, llmMessage{Role: "user", Content: userMessage})
+	if len(pack.Recent) == 0 || pack.Recent[len(pack.Recent)-1].Role != orchestrator.ChatMessageRoleUser() || !orchestrator.SameTrimmedMessage(pack.Recent[len(pack.Recent)-1].Content, userMessage) {
+		messages = append(messages, llmMessage{Role: orchestrator.ChatMessageRoleUser(), Content: userMessage})
 	}
 	provider, err := a.resolveAIProvider(ctx, &AuthContext{UserID: userID, Roles: roles, EffectiveTenantID: &tenantID}, tenantID)
 	if err != nil {
