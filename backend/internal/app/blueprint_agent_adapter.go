@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
+	agentruntime "morfoschools/backend/internal/agents/runtime"
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"morfoschools/backend/internal/platform/textutil"
@@ -121,15 +122,8 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	}
 	raw, _ := json.Marshal(args)
 	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
-	var proposalID string
-	var nullableSession any = nil
-	if req.SessionID != "" {
-		nullableSession = req.SessionID
-	}
-	if err := s.app.db.QueryRowContext(ctx, `
-		INSERT INTO agent_proposals (tenant_id, user_id, session_id, workflow, args, preview, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, now() + interval '30 minutes')
-		RETURNING id::text`, req.TenantID, req.UserID, nullableSession, string(agentWorkflowCreateBlueprintSlots), raw, preview).Scan(&proposalID); err != nil {
+	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(agentWorkflowCreateBlueprintSlots), Args: raw, Preview: preview})
+	if err != nil {
 		return blueprint.ProposalRef{}, err
 	}
 	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(agentWorkflowCreateBlueprintSlots), ToolName: string(agentWorkflowCreateBlueprintSlots), Preview: preview, ConfirmationText: preview}, nil
@@ -215,15 +209,8 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 		raw, _ = json.Marshal(agentEditBlueprintSlotsArgs{Items: items})
 	}
 	preview := strings.Join(previews, "\n\n---\n\n")
-	var proposalID string
-	var nullableSession any = nil
-	if req.SessionID != "" {
-		nullableSession = req.SessionID
-	}
-	if err := s.app.db.QueryRowContext(ctx, `
-		INSERT INTO agent_proposals (tenant_id, user_id, session_id, workflow, args, preview, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, now() + interval '30 minutes')
-		RETURNING id::text`, req.TenantID, req.UserID, nullableSession, string(workflow), raw, preview).Scan(&proposalID); err != nil {
+	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(workflow), Args: raw, Preview: preview})
+	if err != nil {
 		return blueprint.ProposalRef{}, err
 	}
 	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(workflow), ToolName: string(workflow), Preview: preview, ConfirmationText: preview}, nil
