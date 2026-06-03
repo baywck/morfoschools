@@ -27,6 +27,10 @@ func UnwiredBlueprintProposalWorkflowError(workflow any) error {
 	return fmt.Errorf("blueprint proposal workflow %q is not wired yet", workflow)
 }
 
+func ShouldValidateCreateBlueprintSlotsProposal(workflow Workflow) bool {
+	return workflow == WorkflowCreateBlueprintSlots
+}
+
 func UnreadableProposalFields() map[string]string {
 	return map[string]string{"proposal": "Proposal tidak bisa dibaca"}
 }

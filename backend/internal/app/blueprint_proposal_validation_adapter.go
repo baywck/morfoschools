@@ -8,7 +8,7 @@ import (
 )
 
 func (a *App) validatePendingBlueprintCreateSlotsProposal(ctx context.Context, tenantID, userID string, workflow orchestrator.Workflow, raw json.RawMessage) map[string]string {
-	if workflow != orchestrator.WorkflowCreateBlueprintSlots {
+	if !orchestrator.ShouldValidateCreateBlueprintSlotsProposal(workflow) {
 		return nil
 	}
 	var args agentCreateBlueprintSlotsArgs
