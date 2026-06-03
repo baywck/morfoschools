@@ -19,7 +19,7 @@ type agentIntentResponse struct {
 }
 
 func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest) bool {
-	lower := strings.ToLower(req.Message)
+	lower := orchestrator.LowerMessage(req.Message)
 
 	if orchestrator.IsExamDeleteIntent(lower) {
 		content := a.askLLMForErrorMessage(r.Context(), tenantID, userID, "User ingin menghapus ujian melalui chat", "AI tidak memiliki izin untuk menghapus ujian. Penghapusan harus dilakukan langsung oleh user dari halaman Exams.")

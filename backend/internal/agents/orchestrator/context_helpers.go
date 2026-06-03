@@ -44,6 +44,10 @@ func HasSessionStore(sessionID string, hasDB bool) bool {
 	return hasDB && strings.TrimSpace(sessionID) != ""
 }
 
+func LowerMessage(message string) string {
+	return strings.ToLower(message)
+}
+
 func ScopeQueryValue(raw string) string {
 	return strings.TrimSpace(raw)
 }
