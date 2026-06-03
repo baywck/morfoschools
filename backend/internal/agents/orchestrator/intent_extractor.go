@@ -13,6 +13,14 @@ func NormalizeSubjectCatalogNames(rows []string) []string {
 	return out
 }
 
+func EmptyJSONArgsNeeded(args []byte) bool {
+	return len(args) == 0 || string(args) == "null"
+}
+
+func EmptyJSONArgs() []byte {
+	return []byte(`{}`)
+}
+
 func EmptySubjectCatalogJSON() string {
 	return "[]"
 }

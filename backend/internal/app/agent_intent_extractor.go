@@ -28,11 +28,11 @@ func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, r
 	}
 	content := orchestrator.ExtractJSONObject(resp.Choices[0].Message.Content)
 	var out agentIntentResponse
-	if err := json.Unmarshal([]byte(content), &out); err != nil {
+	if err := orchestrator.DecodeJSONBytes([]byte(content), &out); err != nil {
 		return agentIntentResponse{}, err
 	}
-	if len(out.Args) == 0 || string(out.Args) == "null" {
-		out.Args = json.RawMessage(`{}`)
+	if orchestrator.EmptyJSONArgsNeeded(out.Args) {
+		out.Args = orchestrator.EmptyJSONArgs()
 	}
 	return out, nil
 }
