@@ -87,6 +87,15 @@ func ClassifyShortReply(msg string) string {
 	return ""
 }
 
+func IsProposalConfirmationMessage(message string) bool {
+	lower := strings.ToLower(strings.TrimSpace(message))
+	confirmWords := map[string]bool{"ya": true, "iya": true, "ok": true, "oke": true, "simpan": true, "confirm": true, "konfirmasi": true, "lanjut": true, "save": true}
+	if confirmWords[lower] {
+		return true
+	}
+	return (strings.Contains(lower, "buat") || strings.Contains(lower, "bikin") || strings.Contains(lower, "create")) && (strings.Contains(lower, "ujiannya") || strings.Contains(lower, "examnya") || strings.Contains(lower, "ujianya") || strings.Contains(lower, "exam"))
+}
+
 func IsNaturalApprovalReply(normalized string) bool {
 	phrases := []string{
 		"tidak ada yang perlu dirubah", "tidak ada yang perlu diubah", "nggak ada yang perlu diubah", "ga ada yang perlu diubah",

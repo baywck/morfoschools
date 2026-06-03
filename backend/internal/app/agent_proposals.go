@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"strings"
 	"time"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
@@ -69,13 +68,7 @@ func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID, message string) bool {
-	lower := strings.ToLower(strings.TrimSpace(message))
-	confirmWords := map[string]bool{"ya": true, "iya": true, "ok": true, "oke": true, "simpan": true, "confirm": true, "konfirmasi": true, "lanjut": true, "save": true}
-	matched := confirmWords[lower]
-	if !matched && (strings.Contains(lower, "buat") || strings.Contains(lower, "bikin") || strings.Contains(lower, "create")) && (strings.Contains(lower, "ujiannya") || strings.Contains(lower, "examnya") || strings.Contains(lower, "ujianya") || strings.Contains(lower, "exam")) {
-		matched = true
-	}
-	if !matched {
+	if !orchestrator.IsProposalConfirmationMessage(message) {
 		return false
 	}
 	proposal, err := agentruntime.LoadLatestPendingProposal(r.Context(), a.db, tenantID, userID, sessionID)
