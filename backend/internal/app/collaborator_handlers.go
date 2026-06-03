@@ -2,11 +2,11 @@ package app
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+
+	collabmodule "morfoschools/backend/internal/modules/collaboration"
 )
 
 // HTTP handlers for collaborator management. One generic implementation
@@ -66,6 +66,7 @@ type resourceSpec struct {
 	parentFKColumn        string // exam_id, course_id, template_id
 	auditPrefix           string // "exams", "courses", "blueprint_templates"
 	requireAccess         func(w http.ResponseWriter, r *http.Request, parentID string, action AccessAction) bool
+	moduleSpec            collabmodule.ResourceSpec
 	resolveAccessByCollab func(ctx context.Context, collabID string) (parentID string, tenantID string, err error)
 }
 
@@ -77,13 +78,9 @@ func (a *App) examSpec() resourceSpec {
 		parentFKColumn: "exam_id",
 		auditPrefix:    "exams",
 		requireAccess:  a.requireExamAccess,
+		moduleSpec:     collabmodule.ResourceSpec{ParentTable: "exams", CollabTable: "exam_collaborators", ParentFKColumn: "exam_id"},
 		resolveAccessByCollab: func(ctx context.Context, collabID string) (string, string, error) {
-			var pid, tid string
-			err := a.db.QueryRowContext(ctx,
-				`SELECT exam_id::text, tenant_id::text FROM exam_collaborators WHERE id = $1`,
-				collabID,
-			).Scan(&pid, &tid)
-			return pid, tid, err
+			return collabmodule.ResolveCollaboratorParent(ctx, a.db, collabmodule.ResourceSpec{ParentTable: "exams", CollabTable: "exam_collaborators", ParentFKColumn: "exam_id"}, collabID)
 		},
 	}
 }
@@ -96,13 +93,9 @@ func (a *App) courseSpec() resourceSpec {
 		parentFKColumn: "course_id",
 		auditPrefix:    "courses",
 		requireAccess:  a.requireCourseAccess,
+		moduleSpec:     collabmodule.ResourceSpec{ParentTable: "courses", CollabTable: "course_collaborators", ParentFKColumn: "course_id"},
 		resolveAccessByCollab: func(ctx context.Context, collabID string) (string, string, error) {
-			var pid, tid string
-			err := a.db.QueryRowContext(ctx,
-				`SELECT course_id::text, tenant_id::text FROM course_collaborators WHERE id = $1`,
-				collabID,
-			).Scan(&pid, &tid)
-			return pid, tid, err
+			return collabmodule.ResolveCollaboratorParent(ctx, a.db, collabmodule.ResourceSpec{ParentTable: "courses", CollabTable: "course_collaborators", ParentFKColumn: "course_id"}, collabID)
 		},
 	}
 }
@@ -115,28 +108,16 @@ func (a *App) blueprintSpec() resourceSpec {
 		parentFKColumn: "template_id",
 		auditPrefix:    "blueprint_templates",
 		requireAccess:  a.requireBlueprintAccess,
+		moduleSpec:     collabmodule.ResourceSpec{ParentTable: "blueprint_templates", CollabTable: "blueprint_template_collaborators", ParentFKColumn: "template_id"},
 		resolveAccessByCollab: func(ctx context.Context, collabID string) (string, string, error) {
-			var pid, tid string
-			err := a.db.QueryRowContext(ctx,
-				`SELECT template_id::text, tenant_id::text FROM blueprint_template_collaborators WHERE id = $1`,
-				collabID,
-			).Scan(&pid, &tid)
-			return pid, tid, err
+			return collabmodule.ResolveCollaboratorParent(ctx, a.db, collabmodule.ResourceSpec{ParentTable: "blueprint_templates", CollabTable: "blueprint_template_collaborators", ParentFKColumn: "template_id"}, collabID)
 		},
 	}
 }
 
 // --- Generic implementations ---
 
-type collabRow struct {
-	ID          string `json:"id"`
-	UserID      string `json:"userId"`
-	DisplayName string `json:"displayName"`
-	Email       string `json:"email"`
-	Role        string `json:"role"`
-	InvitedBy   string `json:"invitedBy,omitempty"`
-	InvitedAt   string `json:"invitedAt"`
-}
+type collabRow = collabmodule.CollaboratorRow
 
 func (a *App) listCollaborators(w http.ResponseWriter, r *http.Request, spec resourceSpec) {
 	parentID := r.PathValue("id")
@@ -148,69 +129,25 @@ func (a *App) listCollaborators(w http.ResponseWriter, r *http.Request, spec res
 		return
 	}
 
-	// Fetch owner snapshot first so the UI can render the dedicated
-	// "Owner" row distinct from collaborators. parentTable always has
-	// owner_user_id (Phase 9.5 ownership model). Best-effort — a NULL
-	// owner_user_id is rare but should not fail the list.
-	type ownerRow struct {
-		ID, UserID, DisplayName, Email string
-	}
-	var (
-		owner       *ownerRow
-		ownerNullID sql.NullString
-		ownerName   sql.NullString
-		ownerEmail  sql.NullString
-	)
-	ownerQuery := fmt.Sprintf(`
-		SELECT u.id::text, u.display_name, u.email
-		  FROM %s p
-		  JOIN users u ON u.id = p.owner_user_id
-		 WHERE p.id = $1`, spec.parentTable)
-	if err := a.db.QueryRowContext(r.Context(), ownerQuery, parentID).
-		Scan(&ownerNullID, &ownerName, &ownerEmail); err == nil {
-		owner = &ownerRow{
-			ID:          ownerNullID.String,
-			UserID:      ownerNullID.String,
-			DisplayName: ownerName.String,
-			Email:       ownerEmail.String,
-		}
-	}
-
-	q := fmt.Sprintf(`
-		SELECT c.id::text, c.user_id::text, u.display_name, u.email, c.role,
-		       COALESCE(c.invited_by::text, ''), c.invited_at::text
-		  FROM %s c
-		  JOIN users u ON u.id = c.user_id
-		 WHERE c.%s = $1
-		 ORDER BY c.invited_at ASC`,
-		spec.collabTable, spec.parentFKColumn,
-	)
-	rows, err := a.db.QueryContext(r.Context(), q, parentID)
+	list, err := collabmodule.ListCollaborators(r.Context(), a.db, spec.moduleSpec, parentID)
 	if err != nil {
 		a.logger.Error("list collaborators failed", "error", err, "label", spec.label)
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
 			"Could not load collaborators", r)
 		return
 	}
-	defer rows.Close()
-	collabs := make([]collabRow, 0)
-	for rows.Next() {
-		var c collabRow
-		if err := rows.Scan(&c.ID, &c.UserID, &c.DisplayName, &c.Email, &c.Role, &c.InvitedBy, &c.InvitedAt); err == nil {
-			collabs = append(collabs, c)
-		}
-	}
+	collabs := list.Collaborators
 
 	// Frontend ShareDialog reads { owner, collaborators } directly. We
 	// also keep `data` (legacy) so older callers keep working until
 	// they migrate.
 	var ownerJSON any
-	if owner != nil {
+	if list.Owner != nil {
 		ownerJSON = map[string]any{
-			"id":          owner.ID,
-			"userId":      owner.UserID,
-			"displayName": owner.DisplayName,
-			"email":       owner.Email,
+			"id":          list.Owner.ID,
+			"userId":      list.Owner.UserID,
+			"displayName": list.Owner.DisplayName,
+			"email":       list.Owner.Email,
 			"role":        "owner",
 		}
 	}
@@ -594,8 +531,3 @@ func (a *App) handleRemoveBlueprintCollaborator(w http.ResponseWriter, r *http.R
 func (a *App) handleTransferBlueprintOwnership(w http.ResponseWriter, r *http.Request) {
 	a.transferOwnership(w, r, a.blueprintSpec())
 }
-
-// silence unused import when the file is evaluated under different build
-// tags; keeps lints quiet without forcing a blank import elsewhere.
-var _ = errors.Is
-var _ = sql.ErrNoRows
