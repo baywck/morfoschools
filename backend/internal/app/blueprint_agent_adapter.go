@@ -185,7 +185,11 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 		moduleItems = append(moduleItems, toBlueprintModuleEditSlotArgs(item))
 	}
 	preview := blueprint.BuildEditProposalPreview(previews)
-	return blueprint.EditSlotsProposal(ctx, blueprint.EditSlotsProposalInput[blueprintsmodule.AgentEditBlueprintSlotArgs]{Request: req, Plan: plan, Items: moduleItems, Preview: preview}, blueprint.EditSlotsProposalDeps[blueprintsmodule.AgentEditBlueprintSlotArgs]{
+	return blueprint.EditSlotsProposal(ctx, blueprint.EditSlotsProposalInput[blueprintsmodule.AgentEditBlueprintSlotArgs]{Request: req, Plan: plan, Items: moduleItems, Preview: preview}, s.editSlotsProposalDeps())
+}
+
+func (s blueprintAgentStoreAdapter) editSlotsProposalDeps() blueprint.EditSlotsProposalDeps[blueprintsmodule.AgentEditBlueprintSlotArgs] {
+	return blueprint.EditSlotsProposalDeps[blueprintsmodule.AgentEditBlueprintSlotArgs]{
 		Workflow: func(items []blueprintsmodule.AgentEditBlueprintSlotArgs) string {
 			workflow, _ := blueprintsmodule.EncodeAgentEditBlueprintSlotProposal(items)
 			return workflow
@@ -194,10 +198,8 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 			_, raw := blueprintsmodule.EncodeAgentEditBlueprintSlotProposal(items)
 			return raw, nil
 		},
-		Persist: func(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
-			return agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
-		},
-	})
+		Persist: s.persistBlueprintProposal,
+	}
 }
 
 func (s blueprintAgentStoreAdapter) persistBlueprintProposal(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
