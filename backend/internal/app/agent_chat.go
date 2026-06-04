@@ -7,6 +7,7 @@ import (
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	"morfoschools/backend/internal/platform/ai"
+	"morfoschools/backend/internal/platform/sqldb"
 )
 
 func (a *App) registerAIChatRoutes(mux *http.ServeMux) {
@@ -35,7 +36,7 @@ func (a *App) resolveOrCreateSession(ctx context.Context, suppliedID, tenantID, 
 	// after the user clears chat history, frontend intentionally removes
 	// its local session id, and reusing an older scoped session makes old
 	// messages appear again after reload.
-	return agentruntime.ResolveOrCreateSession(ctx, a.db, suppliedID, tenantID, userID, scopeKey)
+	return agentruntime.ResolveOrCreateSession(ctx, sqldb.New(a.db), suppliedID, tenantID, userID, scopeKey)
 }
 
 func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +165,7 @@ func (a *App) handleListAISessions(w http.ResponseWriter, r *http.Request) {
 	// is on. Empty scope = all of this user's sessions.
 	scope := orchestrator.ScopeQueryValue(r.URL.Query().Get("scope"))
 
-	sessions, err := agentruntime.ListSessions(r.Context(), a.db, auth.UserID, scope)
+	sessions, err := agentruntime.ListSessions(r.Context(), sqldb.New(a.db), auth.UserID, scope)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load sessions", r)
 		return
@@ -211,13 +212,13 @@ func (a *App) handleGetAISessionMessages(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	belongs, err := agentruntime.SessionBelongsToUser(r.Context(), a.db, sessionID, auth.UserID)
+	belongs, err := agentruntime.SessionBelongsToUser(r.Context(), sqldb.New(a.db), sessionID, auth.UserID)
 	if err != nil || !belongs {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Session not found", r)
 		return
 	}
 
-	messages, err := agentruntime.LoadSessionMessages(r.Context(), a.db, sessionID)
+	messages, err := agentruntime.LoadSessionMessages(r.Context(), sqldb.New(a.db), sessionID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load messages", r)
 		return
