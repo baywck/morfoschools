@@ -227,7 +227,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	} else if req.Content != nil || req.ScoringMode != nil || req.QuestionType != nil {
 		// No new options supplied. Validate against existing options so a
 		// content/scoringMode/questionType patch alone cannot break invariants.
-		existingOptions := a.loadOptions(r, qid)
+		existingOptions := examsmodule.NewHandler(a.examModuleDeps()).LoadOptions(r, qid)
 		if errs := examsmodule.ValidateQuestionPayload(effectiveType, effectiveContent, effectiveScoringMode, existingOptions); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
