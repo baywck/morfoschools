@@ -93,24 +93,39 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	}
 	topic, confirmable, slots := blueprint.NewCreateSlotsProposalArgs(req.ExamID, plan.Slots, orchestrator.BlueprintSlotDraftsFromAgentSlots)
 	args := agentCreateBlueprintSlotsArgs{ExamID: req.ExamID, Topic: topic, Slots: slots, Confirmable: confirmable}
-	if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
-		args.Slots = blueprint.RepairLegacySlotDrafts(args.Slots, orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(curr)))
-		args = blueprint.ApplyCreateSlotsCurriculum(args, curr.Status, curr.Source, curr.Warnings, func(args agentCreateBlueprintSlotsArgs, status, source string, warnings []string) agentCreateBlueprintSlotsArgs {
-			args.CPStatus = status
-			args.CPSource = source
-			args.Warnings = append(args.Warnings, warnings...)
-			return args
-		})
-	}
 	service := s.app.blueprintAgentWorkflowService()
-	moduleArgs := service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args))
-	args = fromBlueprintModuleCreateSlotsArgs(moduleArgs)
-	if fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, moduleArgs); len(fields) > 0 {
-		return blueprint.ProposalRef{}, orchestrator.InvalidBlueprintProposalError(orchestrator.MustJSON(fields))
-	}
-	raw, _ := blueprintsmodule.EncodeAgentCreateBlueprintSlotsArgs(moduleArgs)
-	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, moduleArgs)
-	return s.persistBlueprintProposalRef(ctx, blueprint.PersistProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(orchestrator.WorkflowCreateBlueprintSlots), Args: raw, Preview: preview})
+	return blueprint.CreateSlotsProposal(ctx, blueprint.CreateSlotsProposalInput[agentCreateBlueprintSlotsArgs]{Request: req, Plan: plan, InitialArgs: args}, blueprint.CreateSlotsProposalDeps[agentCreateBlueprintSlotsArgs]{
+		Workflow: string(orchestrator.WorkflowCreateBlueprintSlots),
+		ApplyCurriculum: func(ctx context.Context, args agentCreateBlueprintSlotsArgs) (agentCreateBlueprintSlotsArgs, error) {
+			if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
+				args.Slots = blueprint.RepairLegacySlotDrafts(args.Slots, orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(curr)))
+				args = blueprint.ApplyCreateSlotsCurriculum(args, curr.Status, curr.Source, curr.Warnings, func(args agentCreateBlueprintSlotsArgs, status, source string, warnings []string) agentCreateBlueprintSlotsArgs {
+					args.CPStatus = status
+					args.CPSource = source
+					args.Warnings = append(args.Warnings, warnings...)
+					return args
+				})
+			}
+			return args, nil
+		},
+		Prepare: func(ctx context.Context, args agentCreateBlueprintSlotsArgs) (agentCreateBlueprintSlotsArgs, map[string]string, error) {
+			moduleArgs := service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args))
+			fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, moduleArgs)
+			return fromBlueprintModuleCreateSlotsArgs(moduleArgs), fields, nil
+		},
+		Encode: func(args agentCreateBlueprintSlotsArgs) ([]byte, error) {
+			return blueprintsmodule.EncodeAgentCreateBlueprintSlotsArgs(toBlueprintModuleCreateSlotsArgs(args))
+		},
+		Preview: func(ctx context.Context, args agentCreateBlueprintSlotsArgs) string {
+			return service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
+		},
+		Persist: func(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
+			return agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
+		},
+		InvalidFields: func(fields map[string]string) error {
+			return orchestrator.InvalidBlueprintProposalError(orchestrator.MustJSON(fields))
+		},
+	})
 }
 
 type blueprintAgentLLMAdapter struct {
