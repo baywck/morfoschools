@@ -13,3 +13,7 @@ func EnsureDraftLedgerVersion(ledger DraftLedger) DraftLedger {
 	}
 	return ledger
 }
+
+func AppendDraftEntryWithDefaultLimit(ledger DraftLedger, entry DraftEntry) DraftLedger {
+	return AppendDraftEntry(ledger, entry, 12)
+}

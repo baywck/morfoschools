@@ -76,7 +76,7 @@ func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry bl
 	}
 	scopeKey := blueprint.DraftLedgerScopeKey(entry.ExamID)
 	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey)
-	mem.BlueprintDraftLedger = blueprint.AppendDraftEntry(mem.BlueprintDraftLedger, entry, 12)
+	mem.BlueprintDraftLedger = blueprint.AppendDraftEntryWithDefaultLimit(mem.BlueprintDraftLedger, entry)
 	orchestrator.SaveSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey, mem)
 	return nil
 }
