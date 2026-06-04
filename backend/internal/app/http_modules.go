@@ -2062,13 +2062,6 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 
 // From exams_access_helpers.go
 
-func toExamsAuth(auth *AuthContext) examsmodule.AuthContext {
-	if auth == nil {
-		return examsmodule.AuthContext{}
-	}
-	return examsmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}
-}
-
 func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "exams:write") {
 		return
@@ -2083,7 +2076,11 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	qid := r.PathValue("questionId")
 
 	auth := AuthFromContext(r.Context())
-	examID, ok := examsmodule.NewHandler(a.examModuleDeps()).RequireQuestionWriteAccess(w, r, tenantID, toExamsAuth(auth), qid)
+	moduleAuth := examsmodule.AuthContext{}
+	if auth != nil {
+		moduleAuth = examsmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}
+	}
+	examID, ok := examsmodule.NewHandler(a.examModuleDeps()).RequireQuestionWriteAccess(w, r, tenantID, moduleAuth, qid)
 	if !ok {
 		return
 	}
