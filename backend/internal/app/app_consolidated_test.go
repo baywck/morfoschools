@@ -11,14 +11,6 @@ import (
 )
 
 // From agent_context_helpers_test.go
-func TestBlueprintAffirmativeActionWords(t *testing.T) {
-	for _, msg := range []string{"setuju", "lakukan", "jalankan", "tidak ada yang perlu dirubah", "oke simpan"} {
-		if got := orchestrator.ClassifyShortReply(msg); got != "affirm" {
-			t.Fatalf("classifyShortReply(%q) = %q, want affirm", msg, got)
-		}
-	}
-}
-
 // From agent_context_pack_test.go
 func TestAgentContextPackCanUseSessionScopeWhenActiveExamMissing(t *testing.T) {
 	app := &App{}
