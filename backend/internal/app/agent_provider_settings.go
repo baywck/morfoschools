@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"net/http"
 	"os"
@@ -220,25 +219,11 @@ func (a *App) aiSettingsTenantID(r *http.Request) string {
 }
 
 func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProviderSettingsResponse, error) {
-	settings, err := agentruntime.LoadUserProviderSettings(ctx, a.db, userID)
-	if err == sql.ErrNoRows {
-		return agentruntime.EmptyUserProviderSettingsResponse(), nil
-	}
-	if err != nil {
-		return aiProviderSettingsResponse{}, err
-	}
-	return agentruntime.UserProviderSettingsResponse(settings), nil
+	return agentruntime.LoadUserAISettings(ctx, a.db, userID)
 }
 
 func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProviderSettingsResponse, error) {
-	settings, err := agentruntime.LoadTenantProviderSettings(ctx, a.db, tenantID)
-	if err == sql.ErrNoRows {
-		return agentruntime.EmptyTenantProviderSettingsResponse(), nil
-	}
-	if err != nil {
-		return aiProviderSettingsResponse{}, err
-	}
-	return agentruntime.TenantProviderSettingsResponse(settings), nil
+	return agentruntime.LoadTenantAISettings(ctx, a.db, tenantID)
 }
 
 func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
