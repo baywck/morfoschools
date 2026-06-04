@@ -782,6 +782,12 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		IsAdminOverrideRole: func(auth examsmodule.AuthContext) bool {
 			return collabdomain.IsAdminOverrideRole(false, auth.Roles)
 		},
+		IsTenantAdmin: func(auth examsmodule.AuthContext) bool {
+			return collabdomain.IsTenantAdmin(auth.Roles)
+		},
+		ExamAccessBatch: func(r *http.Request, tenantID string, auth examsmodule.AuthContext, examIDs []string) map[string]examsmodule.ResourceAccess {
+			return a.examAccessBatch(r.Context(), tenantID, &AuthContext{UserID: auth.UserID, Roles: auth.Roles}, examIDs)
+		},
 		AuthFromContext: func(r *http.Request) examsmodule.AuthContext {
 			auth := AuthFromContext(r.Context())
 			if auth == nil {
