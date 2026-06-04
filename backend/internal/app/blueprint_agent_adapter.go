@@ -130,7 +130,8 @@ func (l blueprintAgentLLMAdapter) Complete(ctx context.Context, req blueprint.LL
 		return blueprint.LLMResponse{}, err
 	}
 	messages := blueprint.LLMMessages(req)
-	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.35, 12000, nil)
+	temperature, maxTokens, extra := blueprint.TextCompletionOptions()
+	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, temperature, maxTokens, extra)
 	if err != nil {
 		return blueprint.LLMResponse{}, err
 	}
@@ -147,7 +148,8 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 		return err
 	}
 	messages := blueprint.LLMMessages(req)
-	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.25, 12000, map[string]any{"type": "json_object"})
+	temperature, maxTokens, extra := blueprint.JSONCompletionOptions()
+	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, temperature, maxTokens, extra)
 	if err != nil {
 		return err
 	}
