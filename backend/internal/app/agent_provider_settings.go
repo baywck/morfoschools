@@ -346,12 +346,12 @@ func (a *App) resolveSubmittedAPIKey(ctx context.Context, scope, id, submitted s
 
 func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID string) (resolvedAIProvider, error) {
 	if auth != nil && auth.UserID != "" {
-		if provider, ok := a.resolveUserAIProvider(ctx, auth.UserID); ok {
+		if provider, ok := agentruntime.ResolveUserAIProvider(ctx, a.db, auth.UserID, a.decryptAIKey); ok {
 			return provider, nil
 		}
 	}
 	if tenantID != "" && auth != nil {
-		if provider, ok := a.resolveTenantAIProvider(ctx, tenantID, auth.Roles); ok {
+		if provider, ok := agentruntime.ResolveTenantAIProvider(ctx, a.db, tenantID, auth.Roles, a.decryptAIKey); ok {
 			return provider, nil
 		}
 	}
@@ -364,42 +364,7 @@ func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID
 	if baseURL == "" || apiKey == "" {
 		return resolvedAIProvider{}, fmt.Errorf("AI_BASE_URL/AI_API_KEY is not configured")
 	}
-	return resolvedAIProvider{Scope: "environment", BaseURL: baseURL, APIKey: apiKey, DefaultModel: model, Models: []orchestrator.ModelInfo{{ID: model}}}, nil
-}
-
-func (a *App) resolveUserAIProvider(ctx context.Context, userID string) (resolvedAIProvider, bool) {
-	provider, err := agentruntime.LoadEnabledUserProvider(ctx, a.db, userID)
-	if err != nil {
-		return resolvedAIProvider{}, false
-	}
-	apiKey, err := a.decryptAIKey(provider.EncryptedKey)
-	if err != nil {
-		return resolvedAIProvider{}, false
-	}
-	models := ai.ParseModels(provider.ChatbotModels)
-	if len(models) == 0 {
-		models = ai.ParseModels(provider.Available)
-	}
-	return resolvedAIProvider{Scope: "user", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
-}
-
-func (a *App) resolveTenantAIProvider(ctx context.Context, tenantID string, userRoles []string) (resolvedAIProvider, bool) {
-	provider, err := agentruntime.LoadEnabledTenantProvider(ctx, a.db, tenantID)
-	if err != nil {
-		return resolvedAIProvider{}, false
-	}
-	if len(provider.AllowedRoles) > 0 && !orchestrator.RolesIntersect(provider.AllowedRoles, userRoles) {
-		return resolvedAIProvider{}, false
-	}
-	apiKey, err := a.decryptAIKey(provider.EncryptedKey)
-	if err != nil {
-		return resolvedAIProvider{}, false
-	}
-	models := ai.ParseModels(provider.ChatbotModels)
-	if len(models) == 0 {
-		models = ai.ParseModels(provider.Available)
-	}
-	return resolvedAIProvider{Scope: "tenant", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
+	return resolvedAIProvider{Scope: "environment", BaseURL: baseURL, APIKey: apiKey, DefaultModel: model, Models: []ai.ModelInfo{{ID: model}}}, nil
 }
 
 func (a *App) callLLMWithProvider(ctx context.Context, provider resolvedAIProvider, messages []llmMessage) (*llmResponse, error) {
