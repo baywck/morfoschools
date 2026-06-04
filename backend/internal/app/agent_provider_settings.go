@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -198,7 +197,7 @@ func (a *App) handleListAIModels(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, err := a.resolveAIProvider(r.Context(), auth, tenantID)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"scope": "environment", "defaultModel": "MORFOSCHOOLS", "models": []ai.ModelInfo{{ID: "MORFOSCHOOLS"}}})
+		writeJSON(w, http.StatusOK, ai.DefaultEnvironmentProviderModels())
 		return
 	}
 	models := provider.Models
@@ -249,16 +248,7 @@ func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID
 			return provider, nil
 		}
 	}
-	baseURL := strings.TrimRight(os.Getenv("AI_BASE_URL"), "/")
-	apiKey := os.Getenv("AI_API_KEY")
-	model := os.Getenv("AI_MODEL")
-	if model == "" {
-		model = "MORFOSCHOOLS"
-	}
-	if baseURL == "" || apiKey == "" {
-		return resolvedAIProvider{}, fmt.Errorf("AI_BASE_URL/AI_API_KEY is not configured")
-	}
-	return resolvedAIProvider{Scope: "environment", BaseURL: baseURL, APIKey: apiKey, DefaultModel: model, Models: []ai.ModelInfo{{ID: model}}}, nil
+	return ai.ResolveEnvironmentProvider()
 }
 
 func (a *App) callLLMWithProvider(ctx context.Context, provider resolvedAIProvider, messages []llmMessage) (*llmResponse, error) {
