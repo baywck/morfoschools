@@ -16,6 +16,7 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 	identitymodule "morfoschools/backend/internal/modules/identity"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
+	"morfoschools/backend/internal/platform/storage"
 )
 
 // From exams_access_helpers.go
@@ -29,7 +30,13 @@ func toExamsAuth(auth *AuthContext) examsmodule.AuthContext {
 
 // From logo_storage.go
 func (a *App) uploadTenantLogo(ctx context.Context, key, contentType string, body io.Reader) (string, error) {
-	return a.uploadTenantLogoToR2(ctx, key, contentType, body)
+	return storage.UploadTenantLogoToR2(ctx, storage.R2Config{
+		Endpoint:  a.cfg.R2Endpoint,
+		AccessKey: a.cfg.R2AccessKey,
+		SecretKey: a.cfg.R2SecretKey,
+		Bucket:    a.cfg.R2Bucket,
+		PublicURL: a.cfg.R2PublicURL,
+	}, key, contentType, body)
 }
 
 // From blueprint_slots_create_types.go

@@ -1,4 +1,4 @@
-package app
+package storage
 
 import (
 	"context"
@@ -15,18 +15,26 @@ import (
 	domainsubjects "morfoschools/backend/internal/domain/subjects"
 )
 
-func (a *App) uploadTenantLogoToR2(ctx context.Context, key, contentType string, body io.Reader) (string, error) {
-	if a.cfg.R2Endpoint == "" || a.cfg.R2AccessKey == "" || a.cfg.R2SecretKey == "" || a.cfg.R2Bucket == "" {
+type R2Config struct {
+	Endpoint  string
+	AccessKey string
+	SecretKey string
+	Bucket    string
+	PublicURL string
+}
+
+func UploadTenantLogoToR2(ctx context.Context, cfg R2Config, key, contentType string, body io.Reader) (string, error) {
+	if cfg.Endpoint == "" || cfg.AccessKey == "" || cfg.SecretKey == "" || cfg.Bucket == "" {
 		return "", fmt.Errorf("R2 storage is not configured")
 	}
 	client := s3.New(s3.Options{
 		Region:       "auto",
-		BaseEndpoint: aws.String(a.cfg.R2Endpoint),
-		Credentials:  credentials.NewStaticCredentialsProvider(a.cfg.R2AccessKey, a.cfg.R2SecretKey, ""),
+		BaseEndpoint: aws.String(cfg.Endpoint),
+		Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, ""),
 		UsePathStyle: true,
 	})
 	_, err := client.PutObject(ctx, &s3.PutObjectInput{
-		Bucket:       aws.String(a.cfg.R2Bucket),
+		Bucket:       aws.String(cfg.Bucket),
 		Key:          aws.String(key),
 		Body:         body,
 		ContentType:  aws.String(contentType),
@@ -35,14 +43,14 @@ func (a *App) uploadTenantLogoToR2(ctx context.Context, key, contentType string,
 	if err != nil {
 		return "", err
 	}
-	publicBase := strings.TrimRight(a.cfg.R2PublicURL, "/")
+	publicBase := strings.TrimRight(cfg.PublicURL, "/")
 	if publicBase == "" {
-		publicBase = strings.TrimRight(a.cfg.R2Endpoint, "/") + "/" + a.cfg.R2Bucket
+		publicBase = strings.TrimRight(cfg.Endpoint, "/") + "/" + cfg.Bucket
 	}
 	return publicBase + "/" + key, nil
 }
 
-func tenantLogoObjectKey(tenantName, filename, contentType string) string {
+func TenantLogoObjectKey(tenantName, filename, contentType string) string {
 	ext := strings.ToLower(filepath.Ext(filename))
 	if ext == "" {
 		if exts, _ := mime.ExtensionsByType(contentType); len(exts) > 0 {
@@ -61,7 +69,7 @@ func tenantLogoObjectKey(tenantName, filename, contentType string) string {
 	return "morfoschools/tenants/logo/" + slug + ext
 }
 
-func allowedLogoContentType(contentType string) bool {
+func AllowedLogoContentType(contentType string) bool {
 	switch strings.ToLower(strings.TrimSpace(contentType)) {
 	case "image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml":
 		return true

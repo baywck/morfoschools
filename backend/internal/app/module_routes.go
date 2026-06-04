@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"io"
 	"net/http"
 
 	academicmodule "morfoschools/backend/internal/modules/academic"
@@ -10,6 +12,7 @@ import (
 	programmodule "morfoschools/backend/internal/modules/programs"
 	subjectsmodule "morfoschools/backend/internal/modules/subjects"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
+	"morfoschools/backend/internal/platform/storage"
 )
 
 // From academic_years_routes.go
@@ -360,7 +363,7 @@ func (a *App) registerTenantRoutes(mux *http.ServeMux) {
 		UploadTenantLogo: func(ctx context.Context, key, contentType string, body io.Reader) (string, error) {
 			return a.uploadTenantLogo(ctx, key, contentType, body)
 		},
-		TenantLogoObjectKey:    tenantLogoObjectKey,
-		AllowedLogoContentType: allowedLogoContentType,
+		TenantLogoObjectKey:    storage.TenantLogoObjectKey,
+		AllowedLogoContentType: storage.AllowedLogoContentType,
 	}).RegisterTenantRoutes(mux)
 }
