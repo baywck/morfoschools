@@ -2379,15 +2379,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 
 // From blueprint_slots_create_types.go
 
-type agentCreateBlueprintSlotsArgs struct {
-	ExamID      string                               `json:"examId"`
-	Topic       string                               `json:"topic,omitempty"`
-	Slots       []questionsdomain.BlueprintSlotDraft `json:"slots"`
-	Warnings    []string                             `json:"warnings,omitempty"`
-	CPStatus    string                               `json:"cpStatus,omitempty"`
-	CPSource    string                               `json:"cpSource,omitempty"`
-	Confirmable bool                                 `json:"confirmable"`
-}
+type agentCreateBlueprintSlotsArgs = blueprintsmodule.AgentCreateBlueprintSlotsArgs
 
 // From blueprint_slot_edit_types.go
 

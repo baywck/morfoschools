@@ -1214,30 +1214,6 @@ func (a *App) blueprintAgentWorkflowService() blueprintsmodule.AgentWorkflowServ
 	}
 }
 
-func toBlueprintModuleCreateSlotsArgs(args agentCreateBlueprintSlotsArgs) blueprintsmodule.AgentCreateBlueprintSlotsArgs {
-	return blueprintsmodule.AgentCreateBlueprintSlotsArgs{
-		ExamID:      args.ExamID,
-		Topic:       args.Topic,
-		Slots:       args.Slots,
-		Warnings:    args.Warnings,
-		CPStatus:    args.CPStatus,
-		CPSource:    args.CPSource,
-		Confirmable: args.Confirmable,
-	}
-}
-
-func fromBlueprintModuleCreateSlotsArgs(args blueprintsmodule.AgentCreateBlueprintSlotsArgs) agentCreateBlueprintSlotsArgs {
-	return agentCreateBlueprintSlotsArgs{
-		ExamID:      args.ExamID,
-		Topic:       args.Topic,
-		Slots:       args.Slots,
-		Warnings:    args.Warnings,
-		CPStatus:    args.CPStatus,
-		CPSource:    args.CPSource,
-		Confirmable: args.Confirmable,
-	}
-}
-
 func toBlueprintModuleEditSlotArgs(args agentEditBlueprintSlotArgs) blueprintsmodule.AgentEditBlueprintSlotArgs {
 	return blueprintsmodule.AgentEditBlueprintSlotArgs{
 		SlotID:      args.SlotID,
@@ -1347,15 +1323,15 @@ func (s blueprintAgentStoreAdapter) createSlotsProposalDeps(req blueprint.Reques
 			return args, nil
 		},
 		Prepare: func(ctx context.Context, args agentCreateBlueprintSlotsArgs) (agentCreateBlueprintSlotsArgs, map[string]string, error) {
-			moduleArgs := service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args))
-			fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, moduleArgs)
-			return fromBlueprintModuleCreateSlotsArgs(moduleArgs), fields, nil
+			args = service.AppendCreateBlueprintSlotQualityWarnings(args)
+			fields := service.ValidateCreateBlueprintSlots(ctx, req.TenantID, req.UserID, args)
+			return args, fields, nil
 		},
 		Encode: func(args agentCreateBlueprintSlotsArgs) ([]byte, error) {
-			return blueprintsmodule.EncodeAgentCreateBlueprintSlotsArgs(toBlueprintModuleCreateSlotsArgs(args))
+			return blueprintsmodule.EncodeAgentCreateBlueprintSlotsArgs(args)
 		},
 		Preview: func(ctx context.Context, args agentCreateBlueprintSlotsArgs) string {
-			return service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
+			return service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, args)
 		},
 		Persist: s.persistBlueprintProposal,
 		InvalidFields: func(fields map[string]string) error {
