@@ -59,7 +59,7 @@ func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	resultJSON := orchestrator.ProposalResultJSON(result)
 	_ = agentruntime.MarkConfirmed(r.Context(), a.db, req.ProposalID, resultJSON)
-	writeJSON(w, http.StatusOK, map[string]any{"result": result})
+	writeJSON(w, http.StatusOK, orchestrator.ProposalConfirmResult(result))
 }
 
 func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID, message string) bool {
@@ -131,5 +131,5 @@ func (a *App) handleAgentCancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = agentruntime.CancelPendingForUser(r.Context(), a.db, req.ProposalID, auth.UserID)
-	writeJSON(w, http.StatusOK, map[string]any{"status": "cancelled"})
+	writeJSON(w, http.StatusOK, orchestrator.ProposalCancelResult())
 }
