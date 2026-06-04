@@ -50,8 +50,7 @@ func (s blueprintAgentStoreAdapter) LoadSlotsByPosition(ctx context.Context, ten
 }
 
 func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blueprint.Request, slots []blueprint.SlotSummary) ([]blueprint.SlotEdit, error) {
-	edits := make([]blueprint.SlotEdit, 0, len(slots))
-	for _, slot := range slots {
+	return blueprint.SlotEditsFromSlots(slots, func(slot blueprint.SlotSummary) (blueprint.SlotEdit, error) {
 		before := slotPayloadFromSummary(slot)
 		after, handled := s.app.buildDeterministicBlueprintSlotRepair(ctx, req.TenantID, req.ExamID, req.Message, before)
 		var err error
@@ -59,19 +58,18 @@ func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blue
 			after, err = s.app.generateBlueprintSlotEditDraft(ctx, req.TenantID, req.UserID, slot.ID, req.Message, before)
 		}
 		if err != nil {
-			return nil, err
+			return blueprint.SlotEdit{}, err
 		}
 		merged := fromDomainSlotPayload(blueprintdomain.MergeSlotPayload(toDomainSlotPayload(before), toDomainSlotPayload(after)))
 		merged = s.app.repairBlueprintSlotEditPayload(ctx, req.TenantID, req.ExamID, merged)
 		if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(ctx, s.app.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
 			return tenancymodule.LoadTenantEducationProfile(ctx, s.app.db, tenantID)
 		}, req.TenantID, toDomainSlotPayload(merged)); len(errs) > 0 {
-			return nil, orchestrator.InvalidBlueprintSlotEditError(orchestrator.MustJSON(errs))
+			return blueprint.SlotEdit{}, orchestrator.InvalidBlueprintSlotEditError(orchestrator.MustJSON(errs))
 		}
 		diff := orchestrator.BuildSlotEditDiff(slotPayloadComparableInputFromApp(before), slotPayloadComparableInputFromApp(merged))
-		edits = append(edits, blueprint.SlotEdit{SlotID: slot.ID, Before: slot, After: blueprintDraftFromSlotPayload(slot.Position, merged), Diff: orchestrator.BlueprintDiffsFromSlotEditDiff(diff)})
-	}
-	return edits, nil
+		return blueprint.NewSlotEdit(slot.ID, slot, blueprintDraftFromSlotPayload(slot.Position, merged), orchestrator.BlueprintDiffsFromSlotEditDiff(diff)), nil
+	})
 }
 
 func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry blueprint.DraftEntry) error {
