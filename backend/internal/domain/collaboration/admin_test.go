@@ -2,6 +2,42 @@ package collaboration
 
 import "testing"
 
+func TestResourceAccessAllows(t *testing.T) {
+	admin := RoleAccess(RoleAdmin)
+	for _, action := range []AccessAction{ActionRead, ActionWrite, ActionManage, ActionDelete} {
+		if !admin.Allows(action) {
+			t.Fatalf("expected admin to allow %s", action)
+		}
+	}
+
+	viewer := RoleAccess(RoleViewer)
+	if !viewer.Allows(ActionRead) {
+		t.Fatal("expected viewer to allow read")
+	}
+	if viewer.Allows(ActionWrite) || viewer.Allows(ActionManage) || viewer.Allows(ActionDelete) {
+		t.Fatal("expected viewer to deny write/manage/delete")
+	}
+
+	if RoleAccess(RoleNone).Allows(ActionRead) {
+		t.Fatal("expected none role to deny read")
+	}
+}
+
+func TestIsTenantAdmin(t *testing.T) {
+	if !IsTenantAdmin([]string{"teacher", "academic_admin"}) {
+		t.Fatal("expected academic_admin to be tenant admin")
+	}
+	if !IsTenantAdmin([]string{"school_admin"}) {
+		t.Fatal("expected school_admin to be tenant admin")
+	}
+	if !IsTenantAdmin([]string{"master_admin"}) {
+		t.Fatal("expected master_admin to be tenant admin")
+	}
+	if IsTenantAdmin([]string{"teacher", "student"}) {
+		t.Fatal("expected teacher/student roles not to be tenant admin")
+	}
+}
+
 func TestIsAdminOverrideRole(t *testing.T) {
 	cases := []struct {
 		name            string
