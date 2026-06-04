@@ -62,6 +62,87 @@ func (a *App) handleRestoreExam(w http.ResponseWriter, r *http.Request) {
 	examsmodule.NewHandler(a.examModuleDeps()).HandleRestoreExam(w, r)
 }
 
+func (a *App) registerExamQuestionRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/exams/{id}/questions", a.handleListQuestions)
+	mux.HandleFunc("POST /api/v1/exams/{id}/questions", a.handleCreateQuestion)
+	mux.HandleFunc("POST /api/v1/exams/{id}/questions/from-slot", a.handleCreateQuestionFromSlot)
+	mux.HandleFunc("GET /api/v1/questions/{questionId}", a.handleGetQuestion)
+	mux.HandleFunc("PATCH /api/v1/questions/{questionId}", a.handleUpdateQuestion)
+	mux.HandleFunc("DELETE /api/v1/questions/{questionId}", a.handleDeleteQuestion)
+	mux.HandleFunc("POST /api/v1/questions/{questionId}/options", a.handleCreateOption)
+	mux.HandleFunc("PATCH /api/v1/options/{optionId}", a.handleUpdateOption)
+	mux.HandleFunc("DELETE /api/v1/options/{optionId}", a.handleDeleteOption)
+}
+
+// --- Types ---
+
+type questionOption = examsmodule.QuestionOption
+
+// --- List ---
+
+// From questions_read_handlers.go
+func (a *App) handleListQuestions(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleListQuestions(w, r)
+}
+
+func (a *App) handleGetQuestion(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleGetQuestion(w, r)
+}
+
+// From questions_delete_handler.go
+func (a *App) handleDeleteQuestion(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleDeleteQuestion(w, r)
+}
+
+// --- Options CRUD ---
+
+// From question_options_handlers.go
+func (a *App) handleCreateOption(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleCreateOption(w, r)
+}
+
+func (a *App) handleUpdateOption(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleUpdateOption(w, r)
+}
+
+func (a *App) handleDeleteOption(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleDeleteOption(w, r)
+}
+
+// From questions_create_from_slot_handler.go
+func (a *App) handleCreateQuestionFromSlot(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleCreateQuestionFromSlot(w, r)
+}
+
+// From question_moves.go
+func (a *App) registerQuestionMoveRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/exams/{id}/questions/move", a.handleMoveQuestion)
+	mux.HandleFunc("GET /api/v1/exams/{id}/groups", a.handleListExamGroups)
+	mux.HandleFunc("POST /api/v1/exams/{id}/groups", a.handleCreateQuestionGroup)
+	mux.HandleFunc("PATCH /api/v1/groups/{groupId}", a.handleUpdateQuestionGroup)
+	mux.HandleFunc("DELETE /api/v1/groups/{groupId}", a.handleDeleteQuestionGroup)
+}
+
+func (a *App) handleListExamGroups(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleListExamGroups(w, r)
+}
+
+func (a *App) handleMoveQuestion(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleMoveQuestion(w, r)
+}
+
+func (a *App) handleCreateQuestionGroup(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleCreateQuestionGroup(w, r)
+}
+
+func (a *App) handleUpdateQuestionGroup(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleUpdateQuestionGroup(w, r)
+}
+
+func (a *App) handleDeleteQuestionGroup(w http.ResponseWriter, r *http.Request) {
+	examsmodule.NewHandler(a.examModuleDeps()).HandleDeleteQuestionGroup(w, r)
+}
+
 func (a *App) examModuleDeps() examsmodule.Deps {
 	return examsmodule.Deps{
 		DB:                     a.db,
