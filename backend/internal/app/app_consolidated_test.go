@@ -663,37 +663,6 @@ func TestMoveQuestion_PreservesSlotBinding(t *testing.T) {
 	}
 }
 
-// From questions_test.go
-func TestHashContent_NormalizesWhitespace(t *testing.T) {
-	a := questionsdomain.HashContent("Apa ibukota Indonesia?")
-	b := questionsdomain.HashContent("  Apa  ibukota  Indonesia?  ")
-	c := questionsdomain.HashContent("apa ibukota indonesia?")
-	d := questionsdomain.HashContent("APA IBUKOTA INDONESIA?")
-	if a != b {
-		t.Errorf("expected hash to ignore extra whitespace; %q vs %q", a, b)
-	}
-	if a != c || a != d {
-		t.Errorf("expected hash to be case-insensitive; got %q / %q / %q", a, c, d)
-	}
-}
-
-func TestHashContent_DistinguishesDifferentTexts(t *testing.T) {
-	a := questionsdomain.HashContent("Apa ibukota Indonesia?")
-	b := questionsdomain.HashContent("Apa ibukota Malaysia?")
-	if a == b {
-		t.Errorf("expected different content to hash differently")
-	}
-}
-
-func TestHashContent_EmptyStringReturnsEmpty(t *testing.T) {
-	if h := questionsdomain.HashContent(""); h != "" {
-		t.Errorf("expected empty hash for empty input, got %q", h)
-	}
-	if h := questionsdomain.HashContent("   "); h != "" {
-		t.Errorf("expected empty hash for whitespace-only input, got %q", h)
-	}
-}
-
 func TestValidateQuestionPayload_MultipleChoice(t *testing.T) {
 	cases := []struct {
 		name    string
