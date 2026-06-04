@@ -13,6 +13,13 @@ import (
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
+func ptrToString(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
 func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "exams:write") {
 		return

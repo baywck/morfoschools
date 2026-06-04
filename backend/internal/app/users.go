@@ -2,7 +2,6 @@ package app
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 
 	identitymodule "morfoschools/backend/internal/modules/identity"
@@ -306,17 +305,6 @@ func (a *App) handleRestoreUser(w http.ResponseWriter, r *http.Request) {
 }
 
 // --- Helpers ---
-
-func itoa(n int) string {
-	return strconv.Itoa(n)
-}
-
-func ptrToString(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
 
 func (a *App) registerRoleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/roles", a.handleListRoles)
