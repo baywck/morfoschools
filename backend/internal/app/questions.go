@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
 	examsmodule "morfoschools/backend/internal/modules/exams"
@@ -45,76 +44,7 @@ func (a *App) registerExamQuestionRoutes(mux *http.ServeMux) {
 
 // --- Types ---
 
-type questionOption struct {
-	ID           string   `json:"id"`
-	Content      string   `json:"content"`
-	IsCorrect    bool     `json:"isCorrect"`
-	SortOrder    int      `json:"sortOrder"`
-	PointsWeight *float64 `json:"pointsWeight,omitempty"`
-}
-
-type questionStimulusRef struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-}
-
-type questionGroupRef struct {
-	ID            string  `json:"id"`
-	StimulusTitle *string `json:"stimulusTitle,omitempty"`
-}
-
-type questionRow struct {
-	ID              string               `json:"id"`
-	ExamID          string               `json:"examId"`
-	SectionID       *string              `json:"sectionId"`
-	GroupID         *string              `json:"groupId,omitempty"`
-	QuestionType    string               `json:"questionType"`
-	Content         string               `json:"content"`
-	Explanation     *string              `json:"explanation"`
-	CorrectAnswer   *string              `json:"correctAnswer,omitempty"`
-	Rubric          json.RawMessage      `json:"rubric,omitempty"`
-	Points          float64              `json:"points"`
-	SortOrder       int                  `json:"sortOrder"`
-	ScoringMode     string               `json:"scoringMode"`
-	WrongPenaltyPct *float64             `json:"wrongPenaltyPct,omitempty"`
-	ShuffleOpts     *bool                `json:"shuffleOptionsOverride,omitempty"`
-	CorrectCount    int                  `json:"correctCount"`
-	BlueprintSlotID *string              `json:"blueprintSlotId,omitempty"`
-	StimulusID      *string              `json:"stimulusId,omitempty"`
-	Slot            *questionSlotRef     `json:"slot,omitempty"`
-	Stimulus        *questionStimulusRef `json:"stimulus,omitempty"`
-	Group           *questionGroupRef    `json:"group,omitempty"`
-	Options         []questionOption     `json:"options,omitempty"`
-	CreatedAt       string               `json:"createdAt"`
-}
-
-// questionSlotRef is the embedded slot summary returned alongside a
-// question whose blueprint_slot_id is set. Lets the frontend render the
-// slot-first canvas without an N+1 lookup per question.
-type questionSlotRef struct {
-	ID                    string  `json:"id"`
-	Position              int     `json:"position"`
-	CompetencyCode        *string `json:"competencyCode,omitempty"`
-	CompetencyDescription *string `json:"competencyDescription,omitempty"`
-	Materi                *string `json:"materi,omitempty"`
-	Indikator             *string `json:"indikator,omitempty"`
-	CPElementID           *string `json:"cpElementId,omitempty"`
-	CapaianPembelajaran   *string `json:"capaianPembelajaran,omitempty"`
-	ElemenCP              *string `json:"elemenCp,omitempty"`
-	TujuanPembelajaran    *string `json:"tujuanPembelajaran,omitempty"`
-	MateriPokok           *string `json:"materiPokok,omitempty"`
-	Kelas                 *string `json:"kelas,omitempty"`
-	Semester              *string `json:"semester,omitempty"`
-	IndikatorSoal         *string `json:"indikatorSoal,omitempty"`
-	CognitiveLevel        *string `json:"cognitiveLevel,omitempty"`
-	Difficulty            *string `json:"difficulty,omitempty"`
-	QuestionType          *string `json:"questionType,omitempty"`
-	Points                float64 `json:"points"`
-	// Set when the parent blueprint was cloned from a template. The
-	// frontend uses this signal to lock metadata edits on the slot
-	// (template-locked vs auto-blueprint).
-	FromTemplate bool `json:"fromTemplate"`
-}
+type questionOption = examsmodule.QuestionOption
 
 // --- List ---
 
