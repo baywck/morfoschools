@@ -13,6 +13,15 @@ import (
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
+// From exams_access_helpers.go
+
+func toExamsAuth(auth *AuthContext) examsmodule.AuthContext {
+	if auth == nil {
+		return examsmodule.AuthContext{}
+	}
+	return examsmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}
+}
+
 func hashContentValue(content *string) string {
 	if content == nil {
 		return ""

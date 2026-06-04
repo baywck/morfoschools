@@ -9,19 +9,9 @@ import (
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
-	examsmodule "morfoschools/backend/internal/modules/exams"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 	"morfoschools/backend/internal/platform/ai"
 )
-
-// From exams_access_helpers.go
-
-func toExamsAuth(auth *AuthContext) examsmodule.AuthContext {
-	if auth == nil {
-		return examsmodule.AuthContext{}
-	}
-	return examsmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}
-}
 
 // From blueprint_agent_audit_store.go
 func (a *App) auditAgentBlueprintSlots(ctx context.Context, tenantID, examID string) orchestrator.ContextBlueprintAudit {
