@@ -167,17 +167,12 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 		return blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, slotID)
 	})
 	items, previews := blueprint.SplitEditProposalArgs(editItems)
-	workflow := orchestrator.Workflow(blueprint.EditProposalWorkflow(len(items), string(orchestrator.WorkflowEditBlueprintSlot), string(orchestrator.WorkflowEditBlueprintSlots)))
-	var raw []byte
-	if len(items) == 1 {
-		raw, _ = blueprintsmodule.EncodeAgentEditBlueprintSlotArgs(toBlueprintModuleEditSlotArgs(items[0]))
-	} else {
-		moduleItems := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(items))
-		for _, item := range items {
-			moduleItems = append(moduleItems, toBlueprintModuleEditSlotArgs(item))
-		}
-		raw, _ = blueprintsmodule.EncodeAgentEditBlueprintSlotsArgs(blueprintsmodule.AgentEditBlueprintSlotsArgs{Items: moduleItems})
+	moduleItems := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(items))
+	for _, item := range items {
+		moduleItems = append(moduleItems, toBlueprintModuleEditSlotArgs(item))
 	}
+	workflowName, raw := blueprintsmodule.EncodeAgentEditBlueprintSlotProposal(moduleItems)
+	workflow := orchestrator.Workflow(workflowName)
 	preview := blueprint.BuildEditProposalPreview(previews)
 	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(req.TenantID, req.UserID, req.SessionID, string(workflow), raw, preview))
 	if err != nil {
