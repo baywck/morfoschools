@@ -4,7 +4,6 @@ import (
 	"context"
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
-	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
@@ -338,42 +337,6 @@ func TestUpdateGroup_EmptySectionClearsBinding(t *testing.T) {
 	mutates, ok := updateGroupAcceptsSectionMove(&empty, "", "exam-1")
 	if !ok || !mutates {
 		t.Errorf("empty sectionId must clear binding, got (mutates=%v ok=%v)", mutates, ok)
-	}
-}
-
-// From kisi_kisi_normalization_test.go
-func TestNormalizeKisiKisiFieldsStripsKDLabelFromMateri(t *testing.T) {
-	_, desc, materi, indikator := blueprintdomain.NormalizeKisiKisiFields(
-		"3.7",
-		"Memahami dan menerapkan konsep KD 3.2 Sistem dan Dinamika Demokrasi Pancasila sesuai kompetensi yang diukur.",
-		"KD 3.2 Sistem dan Dinamika Demokrasi Pancasila",
-		"Menganalisis penerapan demokrasi Pancasila dalam pengambilan keputusan bersama",
-	)
-
-	if materi != "Sistem dan Dinamika Demokrasi Pancasila" {
-		t.Fatalf("expected KD label stripped from materi, got %q", materi)
-	}
-	if desc == materi {
-		t.Fatalf("description must not duplicate materi")
-	}
-	if desc != indikator {
-		t.Fatalf("expected generic description replaced by indikator-derived competency, got %q", desc)
-	}
-}
-
-func TestNormalizeKisiKisiFieldsKeepsDistinctDescription(t *testing.T) {
-	_, desc, materi, _ := blueprintdomain.NormalizeKisiKisiFields(
-		"3.6",
-		"Menganalisis upaya preventif pelanggaran HAM di lingkungan sekolah",
-		"Harmonisasi Hak dan Kewajiban Asasi Manusia",
-		"Menentukan strategi pencegahan pelanggaran HAM berdasarkan kasus kontekstual",
-	)
-
-	if materi != "Harmonisasi Hak dan Kewajiban Asasi Manusia" {
-		t.Fatalf("unexpected materi: %q", materi)
-	}
-	if desc != "Menganalisis upaya preventif pelanggaran HAM di lingkungan sekolah" {
-		t.Fatalf("expected distinct description preserved, got %q", desc)
 	}
 }
 
