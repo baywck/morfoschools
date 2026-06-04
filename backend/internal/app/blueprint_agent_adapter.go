@@ -160,14 +160,16 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 }
 
 func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
-	items := make([]agentEditBlueprintSlotArgs, 0, len(plan.Items))
-	previews := make([]string, 0, len(plan.Items))
-	for _, item := range plan.Items {
-		before := slotPayloadFromSummary(item.Before)
-		after := slotPayloadFromDraft(item.After)
-		items = append(items, agentEditBlueprintSlotArgs{SlotID: item.SlotID, Instruction: req.Message, Before: before, After: after})
-		warnings := blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, item.SlotID)
-		previews = append(previews, fmt.Sprintf("Slot %d\n%s", item.Before.Position, blueprint.RenderSlotEditPreview(item.Diff, warnings)))
+	editItems := blueprint.BuildEditProposalItems(plan.Items, req.Message, func(item blueprint.SlotEdit, instruction string) agentEditBlueprintSlotArgs {
+		return agentEditBlueprintSlotArgs{SlotID: item.SlotID, Instruction: instruction, Before: slotPayloadFromSummary(item.Before), After: slotPayloadFromDraft(item.After)}
+	}, func(slotID string) []string {
+		return blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, slotID)
+	})
+	items := make([]agentEditBlueprintSlotArgs, 0, len(editItems))
+	previews := make([]string, 0, len(editItems))
+	for _, item := range editItems {
+		items = append(items, item.Args)
+		previews = append(previews, item.Preview)
 	}
 	workflow := orchestrator.Workflow(blueprint.EditProposalWorkflow(len(items), string(orchestrator.WorkflowEditBlueprintSlot), string(orchestrator.WorkflowEditBlueprintSlots)))
 	var raw []byte
