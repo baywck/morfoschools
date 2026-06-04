@@ -31,8 +31,7 @@ func (s blueprintAgentStoreAdapter) LoadContext(ctx context.Context, req bluepri
 }
 
 func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID, examID string) (blueprint.AuditFacts, error) {
-	facts := s.app.auditAgentBlueprintSlots(ctx, tenantID, examID)
-	return blueprint.AuditFacts{Source: facts.Source, TotalSlots: facts.TotalSlots, TopIssues: orchestrator.BlueprintIssuesFromContext(facts.TopIssues)}, nil
+	return orchestrator.BlueprintAuditFactsFromContext(s.app.auditAgentBlueprintSlots(ctx, tenantID, examID)), nil
 }
 
 func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
