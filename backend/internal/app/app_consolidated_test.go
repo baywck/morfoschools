@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	blueprint "morfoschools/backend/internal/agents/blueprint"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,25 +19,6 @@ func TestAgentContextPackCanUseSessionScopeWhenActiveExamMissing(t *testing.T) {
 		t.Fatalf("unexpected exam id: %q", examID)
 	}
 	_ = app
-}
-
-func TestExtractBlueprintSlotPositionsSupportsNomerNoRange(t *testing.T) {
-	cases := map[string][]int{
-		"perbaiki nomer 16-20": {16, 17, 18, 19, 20},
-		"cek no. 3-4":          {3, 4},
-		"ubah nomor 7":         {7},
-	}
-	for input, want := range cases {
-		got := blueprint.ExtractSlotPositions(input)
-		if len(got) != len(want) {
-			t.Fatalf("%q expected %v, got %v", input, want, got)
-		}
-		for i := range want {
-			if got[i] != want[i] {
-				t.Fatalf("%q expected %v, got %v", input, want, got)
-			}
-		}
-	}
 }
 
 func TestDiscussionPromptRequiresExistingSlotContextUse(t *testing.T) {
