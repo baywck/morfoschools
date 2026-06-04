@@ -1628,26 +1628,6 @@ const (
 	RoleNone            = collabdomain.RoleNone
 )
 
-// isTenantAdmin returns true when the auth context belongs to one of
-// the tenant-wide admin roles. These actors override the collaborator
-// model on every resource within their tenant. master_admin works
-// across tenants; school_admin and academic_admin within their tenant.
-func isTenantAdmin(auth *AuthContext) bool {
-	if auth == nil {
-		return false
-	}
-	return collabdomain.IsTenantAdmin(auth.Roles)
-}
-
-// ResourceAccess describes the highest-priority role the caller has on
-// a given resource, plus a boolean per action it implies. Returned by
-// the resolver functions and consumed by the require* helpers.
-// roleAccess maps a role to its action set. Centralized here so the
-// access matrix stays in one place.
-func roleAccess(role collabdomain.Role) collabdomain.ResourceAccess {
-	return collabdomain.RoleAccess(role)
-}
-
 // resolveExamAccess computes the highest-priority role the caller has
 // on the given exam. Order: tenant admin > owner > editor > viewer >
 // subject institutional fallback > none.
@@ -1790,8 +1770,8 @@ func (a *App) examAccessBatch(
 	if len(examIDs) == 0 || auth == nil || auth.UserID == "" {
 		return out
 	}
-	if isTenantAdmin(auth) {
-		admin := roleAccess(RoleAdmin)
+	if auth != nil && collabdomain.IsTenantAdmin(auth.Roles) {
+		admin := collabdomain.RoleAccess(RoleAdmin)
 		for _, id := range examIDs {
 			out[id] = admin
 		}
@@ -3371,7 +3351,7 @@ func (a *App) canAccessBlueprintReadBatch(
 	if len(templateIDs) == 0 || auth == nil || auth.UserID == "" {
 		return out
 	}
-	if isTenantAdmin(auth) {
+	if auth != nil && collabdomain.IsTenantAdmin(auth.Roles) {
 		for _, id := range templateIDs {
 			out[id] = true
 		}
