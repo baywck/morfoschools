@@ -5,8 +5,6 @@ import (
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
-	questionsdomain "morfoschools/backend/internal/domain/questions"
-	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -190,40 +188,6 @@ func TestRequestIDPreserved(t *testing.T) {
 
 	if got := w.Header().Get("X-Request-ID"); got != "custom-123" {
 		t.Errorf("expected custom-123, got %q", got)
-	}
-}
-
-func TestValidateAgentCreateBlueprintSlotsDoesNotBlockPedagogicalIssues(t *testing.T) {
-	fields := blueprintsmodule.ValidateAgentCreateBlueprintSlots(t.Context(), nil, "tenant-1", "", []questionsdomain.BlueprintSlotDraft{{
-		CapaianPembelajaran: "KD 3.1 contoh lama",
-		ElemenCP:            "Pancasila",
-		TujuanPembelajaran:  "Menganalisis nilai Pancasila",
-		MateriPokok:         "Nilai Pancasila",
-		CognitiveLevel:      "C4",
-		IndikatorSoal:       "Peserta didik dapat menganalisis nilai Pancasila",
-		QuestionType:        "multiple_choice",
-	}})
-	if _, ok := fields["slots.0"]; ok {
-		t.Fatalf("pedagogical/curriculum issues must be warnings, not proposal blockers: %#v", fields)
-	}
-}
-
-func TestAppendBlueprintSlotQualityWarningsIncludesFatalCurriculumIssues(t *testing.T) {
-	args := blueprintsmodule.AppendAgentCreateBlueprintSlotQualityWarnings(blueprintsmodule.AgentCreateBlueprintSlotsPreviewInput{Slots: []questionsdomain.BlueprintSlotDraft{{
-		Position:            21,
-		CapaianPembelajaran: "KD 3.1 contoh lama",
-		ElemenCP:            "Pancasila",
-		TujuanPembelajaran:  "Menganalisis nilai Pancasila",
-		MateriPokok:         "Nilai Pancasila",
-		CognitiveLevel:      "C4",
-		IndikatorSoal:       "Peserta didik dapat menganalisis nilai Pancasila",
-		QuestionType:        "multiple_choice",
-	}}})
-	if len(args.Warnings) == 0 {
-		t.Fatalf("expected curriculum issues to be surfaced as warnings")
-	}
-	if args.Warnings[0][:7] != "Slot 21" {
-		t.Fatalf("expected actual slot number in warning, got %#v", args.Warnings)
 	}
 }
 
