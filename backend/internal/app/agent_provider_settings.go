@@ -3,13 +3,8 @@ package app
 import (
 	"bytes"
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"crypto/sha256"
 	"database/sql"
 	"database/sql/driver"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,6 +15,7 @@ import (
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
+	"morfoschools/backend/internal/platform/secretbox"
 )
 
 type aiProviderSettingsResponse struct {
@@ -572,46 +568,11 @@ func doLLMRequest(httpReq *http.Request) (*llmResponse, error) {
 }
 
 func (a *App) encryptAIKey(plain string) (string, error) {
-	key := a.aiEncryptionKey()
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, gcm.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return "", err
-	}
-	ciphertext := gcm.Seal(nil, nonce, []byte(plain), nil)
-	return base64.StdEncoding.EncodeToString(append(nonce, ciphertext...)), nil
+	return secretbox.Encrypt(plain, a.aiEncryptionKey())
 }
 
 func (a *App) decryptAIKey(encoded string) (string, error) {
-	key := a.aiEncryptionKey()
-	raw, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		return "", err
-	}
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	if len(raw) < gcm.NonceSize() {
-		return "", fmt.Errorf("invalid encrypted key")
-	}
-	nonce, ciphertext := raw[:gcm.NonceSize()], raw[gcm.NonceSize():]
-	plain, err := gcm.Open(nil, nonce, ciphertext, nil)
-	if err != nil {
-		return "", err
-	}
-	return string(plain), nil
+	return secretbox.Decrypt(encoded, a.aiEncryptionKey())
 }
 
 func (a *App) aiEncryptionKey() [32]byte {
@@ -622,7 +583,7 @@ func (a *App) aiEncryptionKey() [32]byte {
 	if seed == "" {
 		seed = "morfoschools-development-ai-settings-key"
 	}
-	return sha256.Sum256([]byte(seed))
+	return secretbox.KeyFromSeed(seed)
 }
 
 // lightweight pq text[] support without importing lib/pq.
