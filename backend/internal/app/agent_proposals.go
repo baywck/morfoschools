@@ -41,11 +41,11 @@ func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load proposal", r)
 		return
 	}
-	if proposal.Status != "pending" {
+	if !orchestrator.ProposalIsPending(proposal.Status) {
 		writeErrorJSON(w, http.StatusConflict, "already_processed", "This proposal has already been processed", r)
 		return
 	}
-	if time.Now().After(proposal.ExpiresAt) {
+	if orchestrator.ProposalExpired(time.Now(), proposal.ExpiresAt) {
 		_ = agentruntime.MarkExpired(r.Context(), a.db, req.ProposalID)
 		writeErrorJSON(w, http.StatusGone, "expired", "This proposal has expired", r)
 		return
@@ -74,7 +74,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load pending proposal", r)
 		return true
 	}
-	if time.Now().After(proposal.ExpiresAt) {
+	if orchestrator.ProposalExpired(time.Now(), proposal.ExpiresAt) {
 		_ = agentruntime.MarkExpired(r.Context(), a.db, proposal.ID)
 		writeErrorJSON(w, http.StatusGone, "expired", "This proposal has expired", r)
 		return true
