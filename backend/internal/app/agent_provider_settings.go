@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
@@ -16,17 +15,7 @@ import (
 	"morfoschools/backend/internal/platform/secretbox"
 )
 
-type aiProviderSettingsResponse struct {
-	Scope           string                   `json:"scope"`
-	BaseURL         string                   `json:"baseUrl"`
-	HasAPIKey       bool                     `json:"hasApiKey"`
-	DefaultModel    string                   `json:"defaultModel"`
-	AvailableModels []orchestrator.ModelInfo `json:"availableModels"`
-	ChatbotModels   []orchestrator.ModelInfo `json:"chatbotModels"`
-	AllowedRoles    []string                 `json:"allowedRoles,omitempty"`
-	Enabled         bool                     `json:"enabled"`
-	UpdatedAt       string                   `json:"updatedAt,omitempty"`
-}
+type aiProviderSettingsResponse = agentruntime.ProviderSettingsResponse
 
 type aiProviderSettingsRequest struct {
 	BaseURL       string   `json:"baseUrl"`
@@ -244,27 +233,27 @@ func (a *App) aiSettingsTenantID(r *http.Request) string {
 func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProviderSettingsResponse, error) {
 	settings, err := agentruntime.LoadUserProviderSettings(ctx, a.db, userID)
 	if err == sql.ErrNoRows {
-		return aiProviderSettingsResponse{Scope: "user", Enabled: false, AvailableModels: []orchestrator.ModelInfo{}, ChatbotModels: []orchestrator.ModelInfo{}}, nil
+		return agentruntime.EmptyUserProviderSettingsResponse(), nil
 	}
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
 	}
-	return aiProviderSettingsResponse{Scope: "user", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: orchestrator.ParseModels(settings.Available), ChatbotModels: orchestrator.ParseModels(settings.ChatbotModels), Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
+	return agentruntime.UserProviderSettingsResponse(settings), nil
 }
 
 func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProviderSettingsResponse, error) {
 	settings, err := agentruntime.LoadTenantProviderSettings(ctx, a.db, tenantID)
 	if err == sql.ErrNoRows {
-		return aiProviderSettingsResponse{Scope: "tenant", Enabled: false, AvailableModels: []orchestrator.ModelInfo{}, ChatbotModels: []orchestrator.ModelInfo{}, AllowedRoles: []string{}}, nil
+		return agentruntime.EmptyTenantProviderSettingsResponse(), nil
 	}
 	if err != nil {
 		return aiProviderSettingsResponse{}, err
 	}
-	return aiProviderSettingsResponse{Scope: "tenant", BaseURL: settings.BaseURL, HasAPIKey: settings.EncryptedKey != "", DefaultModel: settings.DefaultModel.String, AvailableModels: orchestrator.ParseModels(settings.Available), ChatbotModels: orchestrator.ParseModels(settings.ChatbotModels), AllowedRoles: settings.AllowedRoles, Enabled: settings.Enabled, UpdatedAt: settings.UpdatedAt.Format(time.RFC3339)}, nil
+	return agentruntime.TenantProviderSettingsResponse(settings), nil
 }
 
 func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
-	fields := orchestrator.ValidateProviderRequest(req.BaseURL, req.APIKey)
+	fields := ai.ValidateProviderRequest(req.BaseURL, req.APIKey)
 	if len(fields) > 0 {
 		return aiProviderSettingsResponse{}, fields, nil
 	}
@@ -276,8 +265,8 @@ func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiP
 	if len(fields) > 0 || err != nil {
 		return aiProviderSettingsResponse{}, fields, err
 	}
-	defaultModel := orchestrator.ChooseDefaultModel(req.DefaultModel, models)
-	chatbotModels := orchestrator.FilterModelIDs(req.ChatbotModels, models)
+	defaultModel := ai.ChooseDefaultModel(req.DefaultModel, models)
+	chatbotModels := ai.FilterModelIDs(req.ChatbotModels, models)
 	encrypted, err := a.encryptAIKey(apiKey)
 	if err != nil {
 		return aiProviderSettingsResponse{}, nil, err
@@ -301,7 +290,7 @@ func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiP
 }
 
 func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenantID string, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
-	fields := orchestrator.ValidateProviderRequest(req.BaseURL, req.APIKey)
+	fields := ai.ValidateProviderRequest(req.BaseURL, req.APIKey)
 	if len(fields) > 0 {
 		return aiProviderSettingsResponse{}, fields, nil
 	}
@@ -313,8 +302,8 @@ func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenan
 	if len(fields) > 0 || err != nil {
 		return aiProviderSettingsResponse{}, fields, err
 	}
-	defaultModel := orchestrator.ChooseDefaultModel(req.DefaultModel, models)
-	chatbotModels := orchestrator.FilterModelIDs(req.ChatbotModels, models)
+	defaultModel := ai.ChooseDefaultModel(req.DefaultModel, models)
+	chatbotModels := ai.FilterModelIDs(req.ChatbotModels, models)
 	encrypted, err := a.encryptAIKey(apiKey)
 	if err != nil {
 		return aiProviderSettingsResponse{}, nil, err
@@ -387,9 +376,9 @@ func (a *App) resolveUserAIProvider(ctx context.Context, userID string) (resolve
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	models := orchestrator.ParseModels(provider.ChatbotModels)
+	models := ai.ParseModels(provider.ChatbotModels)
 	if len(models) == 0 {
-		models = orchestrator.ParseModels(provider.Available)
+		models = ai.ParseModels(provider.Available)
 	}
 	return resolvedAIProvider{Scope: "user", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
 }
@@ -406,9 +395,9 @@ func (a *App) resolveTenantAIProvider(ctx context.Context, tenantID string, user
 	if err != nil {
 		return resolvedAIProvider{}, false
 	}
-	models := orchestrator.ParseModels(provider.ChatbotModels)
+	models := ai.ParseModels(provider.ChatbotModels)
 	if len(models) == 0 {
-		models = orchestrator.ParseModels(provider.Available)
+		models = ai.ParseModels(provider.Available)
 	}
 	return resolvedAIProvider{Scope: "tenant", BaseURL: provider.BaseURL, APIKey: apiKey, DefaultModel: provider.DefaultModel, Models: models}, true
 }
