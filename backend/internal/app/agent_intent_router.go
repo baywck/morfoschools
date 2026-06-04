@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	"net/http"
 
