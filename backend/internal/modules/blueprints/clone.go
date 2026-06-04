@@ -29,6 +29,39 @@ type CloneBlueprintResult struct {
 	Replaced    bool
 }
 
+type CloneBlueprintErrorKind string
+
+const (
+	CloneBlueprintErrorUnknown          CloneBlueprintErrorKind = "unknown"
+	CloneBlueprintErrorExamNotFound     CloneBlueprintErrorKind = "exam_not_found"
+	CloneBlueprintErrorExamNotDraft     CloneBlueprintErrorKind = "exam_not_draft"
+	CloneBlueprintErrorBlueprintExists  CloneBlueprintErrorKind = "blueprint_exists"
+	CloneBlueprintErrorTemplateNotFound CloneBlueprintErrorKind = "template_not_found"
+)
+
+func ClassifyCloneBlueprintError(err error) CloneBlueprintErrorKind {
+	if err == nil {
+		return CloneBlueprintErrorUnknown
+	}
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "exam_not_found"):
+		return CloneBlueprintErrorExamNotFound
+	case strings.Contains(msg, "exam_not_draft"):
+		return CloneBlueprintErrorExamNotDraft
+	case strings.Contains(msg, "blueprint_exists"):
+		return CloneBlueprintErrorBlueprintExists
+	case strings.Contains(msg, "template_not_found"):
+		return CloneBlueprintErrorTemplateNotFound
+	default:
+		return CloneBlueprintErrorUnknown
+	}
+}
+
+func IsNoBlueprintExportError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "no_blueprint")
+}
+
 func ExportExamBlueprintToTemplate(ctx context.Context, db WorkflowDB, input ExportExamBlueprintToTemplateInput) (string, error) {
 	var srcID, curriculumID, blueprintType, srcSubject, srcGrade string
 	var strictCoverage bool

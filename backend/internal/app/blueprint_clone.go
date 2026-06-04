@@ -58,25 +58,19 @@ func (a *App) handleCloneBlueprintToExam(w http.ResponseWriter, r *http.Request)
 	auth := AuthFromContext(r.Context())
 	result, err := blueprintsmodule.CloneTemplateToExam(r.Context(), a.db, blueprintsmodule.CloneBlueprintInput{TenantID: tenantID, ExamID: examID, TemplateID: req.TemplateID, Replace: req.Replace, UserID: auth.UserID})
 	if err != nil {
-		msg := err.Error()
-		if strings.Contains(msg, "exam_not_found") {
+		switch blueprintsmodule.ClassifyCloneBlueprintError(err) {
+		case blueprintsmodule.CloneBlueprintErrorExamNotFound:
 			writeErrorJSON(w, http.StatusNotFound, "not_found", "Exam not found", r)
-			return
-		}
-		if strings.Contains(msg, "exam_not_draft") {
+		case blueprintsmodule.CloneBlueprintErrorExamNotDraft:
 			writeErrorJSON(w, http.StatusConflict, "invalid_state", "Cannot apply blueprint to a non-draft exam", r)
-			return
-		}
-		if strings.Contains(msg, "blueprint_exists") {
+		case blueprintsmodule.CloneBlueprintErrorBlueprintExists:
 			writeErrorJSON(w, http.StatusConflict, "blueprint_exists", "Exam already has a blueprint. Pass replace=true to overwrite.", r)
-			return
-		}
-		if strings.Contains(msg, "template_not_found") {
+		case blueprintsmodule.CloneBlueprintErrorTemplateNotFound:
 			writeErrorJSON(w, http.StatusNotFound, "not_found", "Template not found", r)
-			return
+		default:
+			a.logger.Error("clone blueprint failed", "error", err)
+			writeErrorJSON(w, http.StatusInternalServerError, "clone_failed", "Could not apply blueprint", r)
 		}
-		a.logger.Error("clone blueprint failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "clone_failed", "Could not apply blueprint", r)
 		return
 	}
 
@@ -124,7 +118,7 @@ func (a *App) handleExportExamBlueprintToTemplate(w http.ResponseWriter, r *http
 	auth := AuthFromContext(r.Context())
 	newTemplateID, err := blueprintsmodule.ExportExamBlueprintToTemplate(r.Context(), a.db, blueprintsmodule.ExportExamBlueprintToTemplateInput{TenantID: tenantID, ExamID: examID, OwnerUserID: auth.UserID, Title: req.Title, Description: req.Description, SubjectCode: req.SubjectCode, GradeOrPhase: req.GradeOrPhase})
 	if err != nil {
-		if strings.Contains(err.Error(), "no_blueprint") {
+		if blueprintsmodule.IsNoBlueprintExportError(err) {
 			writeErrorJSON(w, http.StatusConflict, "no_blueprint", "Exam does not have a blueprint to export. Apply or build one first.", r)
 			return
 		}
