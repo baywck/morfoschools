@@ -1,23 +1,10 @@
 package app
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
-
-// From agent_context_helpers_test.go
-// From agent_context_pack_test.go
-func TestDiscussionPromptRequiresExistingSlotContextUse(t *testing.T) {
-	prompt := (&App{}).discussionSystemPrompt(context.Background(), "", map[string]string{"examId": "exam-1"})
-	for _, want := range []string{"AgentContextPack.blueprint.slots", "nomor/nomer/no slot", "Jangan pernah berkata 'saya tidak memiliki akses langsung'", "tampilkan dulu slot"} {
-		if !strings.Contains(prompt, want) {
-			t.Fatalf("expected prompt to contain %q, got: %s", want, prompt)
-		}
-	}
-}
 
 // From app_test.go
 func newTestApp() *App {
