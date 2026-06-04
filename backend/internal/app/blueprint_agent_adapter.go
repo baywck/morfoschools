@@ -82,13 +82,13 @@ func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry bl
 }
 
 func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
-	if err := blueprint.ValidateProposalPlan(plan, blueprint.DefaultPolicy); err != nil {
+	if err := blueprint.ValidateCreateOrEditProposalPlan(plan); err != nil {
 		return blueprint.ProposalRef{}, err
 	}
-	if plan.Workflow == blueprint.WorkflowEditBlueprintSlots {
+	if blueprint.IsEditProposalWorkflow(plan.Workflow) {
 		return s.createEditBlueprintSlotsProposal(ctx, req, plan)
 	}
-	if plan.Workflow != blueprint.WorkflowCreateBlueprintSlots {
+	if !blueprint.IsCreateProposalWorkflow(plan.Workflow) {
 		return blueprint.ProposalRef{}, orchestrator.UnwiredBlueprintProposalWorkflowError(plan.Workflow)
 	}
 	topic, confirmable, slots := blueprint.NewCreateSlotsProposalArgs(req.ExamID, plan.Slots, orchestrator.BlueprintSlotDraftsFromAgentSlots)
