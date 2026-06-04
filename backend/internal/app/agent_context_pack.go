@@ -104,7 +104,7 @@ func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID st
 			a.logger.Error("loadAgentBlueprintContext recovered", "panic", r)
 		}
 	}()
-	bp := orchestrator.ContextBlueprint{ByElement: map[string]int{}, ByCognitiveLevel: map[string]int{}, ByQuestionType: map[string]int{}}
+	bp := orchestrator.EmptyContextBlueprint()
 	if !orchestrator.HasExamContextStore(examID, a.db != nil) {
 		return bp
 	}
@@ -113,25 +113,40 @@ func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID st
 		a.logger.Error("loadAgentBlueprintContext query failed", "tenantID", tenantID, "examID", examID, "error", err)
 		return bp
 	}
-	bp.ExistingSlotCount = loaded.ExistingSlotCount
-	bp.ByElement = loaded.ByElement
-	bp.ByCognitiveLevel = loaded.ByCognitiveLevel
-	bp.ByQuestionType = loaded.ByQuestionType
-	bp.RecentMaterials = loaded.RecentMaterials
-	bp.RecentIndicators = loaded.RecentIndicators
-	bp.PotentialDuplicateHint = loaded.PotentialDuplicateHint
-	for _, slot := range loaded.Slots {
-		bp.Slots = append(bp.Slots, orchestrator.ContextSlotSummaryFromSource(orchestrator.ContextSlotSource{
-			Position:            slot.Position,
-			ElemenCP:            slot.ElemenCP,
-			CapaianPembelajaran: slot.CapaianPembelajaran,
-			TujuanPembelajaran:  slot.TujuanPembelajaran,
-			MateriPokok:         slot.MateriPokok,
-			CognitiveLevel:      slot.CognitiveLevel,
-			QuestionType:        slot.QuestionType,
-			IndikatorSoal:       slot.IndikatorSoal,
-			Connected:           slot.Connected,
-		}))
+	return orchestrator.ContextBlueprintFromSource(orchestrator.BlueprintContextSource{
+		ExistingSlotCount:      loaded.ExistingSlotCount,
+		ByElement:              loaded.ByElement,
+		ByCognitiveLevel:       loaded.ByCognitiveLevel,
+		ByQuestionType:         loaded.ByQuestionType,
+		Slots:                  agentContextSlotSources(loaded.Slots),
+		RecentMaterials:        loaded.RecentMaterials,
+		RecentIndicators:       loaded.RecentIndicators,
+		PotentialDuplicateHint: loaded.PotentialDuplicateHint,
+	})
+}
+
+func agentContextSlotSummary(slot blueprintsmodule.AgentContextSlotSummary) orchestrator.ContextSlotSummary {
+	return agentContextSlotSource(slot)
+}
+
+func agentContextSlotSources(slots []blueprintsmodule.AgentContextSlotSummary) []orchestrator.ContextSlotSummary {
+	out := make([]orchestrator.ContextSlotSummary, 0, len(slots))
+	for _, slot := range slots {
+		out = append(out, agentContextSlotSource(slot))
 	}
-	return bp
+	return out
+}
+
+func agentContextSlotSource(slot blueprintsmodule.AgentContextSlotSummary) orchestrator.BlueprintContextSlotSource {
+	return orchestrator.ContextSlotSummary{
+		Position:            slot.Position,
+		ElemenCP:            slot.ElemenCP,
+		CapaianPembelajaran: slot.CapaianPembelajaran,
+		TujuanPembelajaran:  slot.TujuanPembelajaran,
+		MateriPokok:         slot.MateriPokok,
+		CognitiveLevel:      slot.CognitiveLevel,
+		QuestionType:        slot.QuestionType,
+		IndikatorSoal:       slot.IndikatorSoal,
+		Connected:           slot.Connected,
+	}
 }
