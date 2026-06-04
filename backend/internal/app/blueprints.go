@@ -35,8 +35,6 @@ func (a *App) registerBlueprintTemplateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/blueprint-templates/{id}", a.handleHardDeleteBlueprintTemplate)
 }
 
-type blueprintTemplateRow = blueprintsmodule.TemplateRow
-
 // handleCloneBlueprintToExam implements:
 //
 //	POST /api/v1/exams/{id}/blueprint/clone
