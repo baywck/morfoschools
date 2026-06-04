@@ -74,10 +74,6 @@ func (a *App) registerExamQuestionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/options/{optionId}", a.handleDeleteOption)
 }
 
-// --- Types ---
-
-type questionOption = examsmodule.QuestionOption
-
 // --- List ---
 
 // From questions_read_handlers.go

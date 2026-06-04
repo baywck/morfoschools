@@ -33,22 +33,22 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	auth := AuthFromContext(r.Context())
 
 	var req struct {
-		SectionID       *string          `json:"sectionId"`
-		GroupID         *string          `json:"groupId"`
-		StimulusID      *string          `json:"stimulusId"`
-		QuestionType    string           `json:"questionType"`
-		Content         string           `json:"content"`
-		Explanation     string           `json:"explanation"`
-		CorrectAnswer   string           `json:"correctAnswer"`
-		Rubric          json.RawMessage  `json:"rubric"`
-		Points          *float64         `json:"points"`
-		SortOrder       *int             `json:"sortOrder"`
-		ScoringMode     string           `json:"scoringMode"`
-		WrongPenaltyPct *float64         `json:"wrongPenaltyPct"`
-		ShuffleOpts     *bool            `json:"shuffleOptionsOverride"`
-		BlueprintSlotID *string          `json:"blueprintSlotId"`
-		ForceLink       bool             `json:"forceLink"`
-		Options         []questionOption `json:"options"`
+		SectionID       *string                      `json:"sectionId"`
+		GroupID         *string                      `json:"groupId"`
+		StimulusID      *string                      `json:"stimulusId"`
+		QuestionType    string                       `json:"questionType"`
+		Content         string                       `json:"content"`
+		Explanation     string                       `json:"explanation"`
+		CorrectAnswer   string                       `json:"correctAnswer"`
+		Rubric          json.RawMessage              `json:"rubric"`
+		Points          *float64                     `json:"points"`
+		SortOrder       *int                         `json:"sortOrder"`
+		ScoringMode     string                       `json:"scoringMode"`
+		WrongPenaltyPct *float64                     `json:"wrongPenaltyPct"`
+		ShuffleOpts     *bool                        `json:"shuffleOptionsOverride"`
+		BlueprintSlotID *string                      `json:"blueprintSlotId"`
+		ForceLink       bool                         `json:"forceLink"`
+		Options         []examsmodule.QuestionOption `json:"options"`
 		// Phase 9.8 — inline kisi-kisi metadata. When uses_kisi_kisi=true
 		// and no slot is supplied we auto-create one carrying these
 		// pedagogical fields. When a slot is supplied these are written
