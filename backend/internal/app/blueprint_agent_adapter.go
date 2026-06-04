@@ -222,22 +222,25 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 }
 
 func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
-	points := slot.Points
-	return slotPayload{CapaianPembelajaran: textutil.StringPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: textutil.StringPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: textutil.StringPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: textutil.StringPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: textutil.StringPtrIfNotEmpty(slot.CognitiveLevel), IndikatorSoal: textutil.StringPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: textutil.StringPtrIfNotEmpty(slot.QuestionType), Points: &points}
+	return slotPayloadFromBlueprintSource(blueprint.SlotPayloadSourceFromDraft(slot, textutil.StringPtrIfNotEmpty))
 }
 
 func slotPayloadSummary(slotID string, position int, payload slotPayload) blueprint.SlotSummary {
-	return blueprint.SlotSummary{ID: slotID, Position: position, ElemenCP: orchestrator.StringPtrValue(payload.ElemenCP), CapaianPembelajaran: orchestrator.StringPtrValue(payload.CapaianPembelajaran), TujuanPembelajaran: orchestrator.StringPtrValue(payload.TujuanPembelajaran), MateriPokok: orchestrator.StringPtrValue(payload.MateriPokok), CognitiveLevel: orchestrator.StringPtrValue(payload.CognitiveLevel), Difficulty: orchestrator.StringPtrValue(payload.Difficulty), IndikatorSoal: orchestrator.StringPtrValue(payload.IndikatorSoal), QuestionType: orchestrator.StringPtrValue(payload.QuestionType)}
+	return blueprint.SlotSummaryFromPayload(slotID, position, blueprintSourceFromSlotPayload(payload), orchestrator.StringPtrValue)
 }
 
 func slotPayloadFromSummary(slot blueprint.SlotSummary) slotPayload {
-	return slotPayload{CapaianPembelajaran: textutil.StringPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: textutil.StringPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: textutil.StringPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: textutil.StringPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: textutil.StringPtrIfNotEmpty(slot.CognitiveLevel), Difficulty: textutil.StringPtrIfNotEmpty(slot.Difficulty), IndikatorSoal: textutil.StringPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: textutil.StringPtrIfNotEmpty(slot.QuestionType)}
+	return slotPayloadFromBlueprintSource(blueprint.SlotPayloadSourceFromSummary(slot, textutil.StringPtrIfNotEmpty))
 }
 
 func blueprintDraftFromSlotPayload(position int, payload slotPayload) blueprint.SlotDraft {
-	points := 0.0
-	if payload.Points != nil {
-		points = *payload.Points
-	}
-	return blueprint.SlotDraft{Position: position, CapaianPembelajaran: orchestrator.StringPtrValue(payload.CapaianPembelajaran), ElemenCP: orchestrator.StringPtrValue(payload.ElemenCP), TujuanPembelajaran: orchestrator.StringPtrValue(payload.TujuanPembelajaran), MateriPokok: orchestrator.StringPtrValue(payload.MateriPokok), CognitiveLevel: orchestrator.StringPtrValue(payload.CognitiveLevel), IndikatorSoal: orchestrator.StringPtrValue(payload.IndikatorSoal), QuestionType: orchestrator.StringPtrValue(payload.QuestionType), Points: points}
+	return blueprint.SlotDraftFromPayload(position, blueprintSourceFromSlotPayload(payload), orchestrator.StringPtrValue)
+}
+
+func slotPayloadFromBlueprintSource(payload blueprint.SlotPayloadSource) slotPayload {
+	return slotPayload{CapaianPembelajaran: payload.CapaianPembelajaran, ElemenCP: payload.ElemenCP, TujuanPembelajaran: payload.TujuanPembelajaran, MateriPokok: payload.MateriPokok, CognitiveLevel: payload.CognitiveLevel, Difficulty: payload.Difficulty, IndikatorSoal: payload.IndikatorSoal, QuestionType: payload.QuestionType, Points: payload.Points}
+}
+
+func blueprintSourceFromSlotPayload(payload slotPayload) blueprint.SlotPayloadSource {
+	return blueprint.SlotPayloadSource{CapaianPembelajaran: payload.CapaianPembelajaran, ElemenCP: payload.ElemenCP, TujuanPembelajaran: payload.TujuanPembelajaran, MateriPokok: payload.MateriPokok, CognitiveLevel: payload.CognitiveLevel, Difficulty: payload.Difficulty, IndikatorSoal: payload.IndikatorSoal, QuestionType: payload.QuestionType, Points: payload.Points}
 }
