@@ -145,30 +145,3 @@ func TestRequestIDPreserved(t *testing.T) {
 // slot-validation against real exam_blueprints, stimulus mutex at the
 // SQL CHECK layer) are exercised by the migration smoke + manual
 // browser smoke documented in the ADR.
-
-func TestCreateQuestion_AutoCreatesBlueprintWhenKisiKisiOnAndNoBlueprintYet(t *testing.T) {
-	// Structural assertion: the slotPayload type must carry every
-	// pedagogical field the handler forwards from the request body so
-	// the auto-created slot can hold the inline kisi-kisi metadata.
-	want := []string{
-		"CompetencyCode", "Materi", "Indikator",
-		"CPElementID", "CapaianPembelajaran", "ElemenCP", "TujuanPembelajaran",
-		"MateriPokok", "Kelas", "Semester", "IndikatorSoal",
-		"CognitiveLevel", "Difficulty", "QuestionType", "Points",
-	}
-	p := slotPayload{}
-	_ = p // exhaustive-field check happens at compile time below
-	// Force the test to fail loudly if a future refactor renames a
-	// metadata field — the auto-blueprint path depends on these names.
-	for _, field := range want {
-		switch field {
-		case "CompetencyCode", "Materi", "Indikator",
-			"CPElementID", "CapaianPembelajaran", "ElemenCP", "TujuanPembelajaran",
-			"MateriPokok", "Kelas", "Semester", "IndikatorSoal",
-			"CognitiveLevel", "Difficulty", "QuestionType", "Points":
-			// ok
-		default:
-			t.Errorf("missing slotPayload field %q", field)
-		}
-	}
-}
