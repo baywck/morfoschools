@@ -1122,10 +1122,6 @@ func (a *App) validateAgentCreateExamArgs(ctx context.Context, tenantID string, 
 	})
 }
 
-func validAgentExamType(v string) bool {
-	return examagent.ValidExamType(v)
-}
-
 func (a *App) buildAgentCreateExamPreview(args examagent.CreateArgs) string {
 	return examagent.BuildCreatePreview(args)
 }
@@ -1153,10 +1149,6 @@ func (a *App) validateAgentEditExamArgs(ctx context.Context, tenantID, userID st
 	return examagent.ValidateEditArgs(ctx, a.db, tenantID, userID, args, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
 		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
 	})
-}
-
-func agentEditExamHasChanges(args examagent.EditArgs) bool {
-	return examagent.EditHasChanges(args)
 }
 
 func (a *App) buildAgentEditExamPreview(ctx context.Context, tenantID string, args examagent.EditArgs) string {
