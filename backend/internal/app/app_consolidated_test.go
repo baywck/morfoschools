@@ -309,7 +309,7 @@ func TestAppendBlueprintSlotQualityWarningsIncludesFatalCurriculumIssues(t *test
 
 // From exam_authoring_validators_test.go
 func TestValidateGeneratedQuestionDraft_WarnsShortStandaloneStem(t *testing.T) {
-	policy := defaultExamAuthoringPolicy("tenant", "exam")
+	policy := questionsdomain.DefaultAuthoringPolicy("tenant", "exam")
 	issues := validateGeneratedQuestionDraft(policy, generatedQuestionDraft{
 		QuestionType: "multiple_choice",
 		Content:      "Apa makna demokrasi Pancasila?",
@@ -327,7 +327,7 @@ func TestValidateGeneratedQuestionDraft_WarnsShortStandaloneStem(t *testing.T) {
 }
 
 func TestValidateGeneratedQuestionDraft_GroupedStemMayBeShort(t *testing.T) {
-	policy := defaultExamAuthoringPolicy("tenant", "exam")
+	policy := questionsdomain.DefaultAuthoringPolicy("tenant", "exam")
 	issues := validateGeneratedQuestionDraft(policy, generatedQuestionDraft{
 		QuestionType: "multiple_choice",
 		Content:      "Simpulan paling tepat adalah...",
@@ -343,7 +343,7 @@ func TestValidateGeneratedQuestionDraft_GroupedStemMayBeShort(t *testing.T) {
 }
 
 func TestValidateGeneratedQuestionDraft_MCQRequiresExactlyOneCorrect(t *testing.T) {
-	policy := defaultExamAuthoringPolicy("tenant", "exam")
+	policy := questionsdomain.DefaultAuthoringPolicy("tenant", "exam")
 	issues := validateGeneratedQuestionDraft(policy, generatedQuestionDraft{
 		QuestionType: "multiple_choice",
 		Content:      "Dalam suatu kasus pelanggaran HAM di sekolah, OSIS mengusulkan musyawarah dengan semua pihak. Keputusan perlu mempertimbangkan hak korban dan kewajiban pelaku. Pendekatan mana yang paling sesuai dengan nilai Pancasila?",

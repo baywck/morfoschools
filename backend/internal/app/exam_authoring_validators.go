@@ -18,8 +18,8 @@ type generatedQuestionDraft struct {
 
 type authoringValidationIssue = questiondomain.AuthoringValidationIssue
 
-func validateGeneratedQuestionDraft(policy examAuthoringPolicy, d generatedQuestionDraft) []authoringValidationIssue {
-	return questiondomain.ValidateGeneratedQuestionDraft(toQuestionRules(policy.QuestionRules), toDomainQuestionDraft(d))
+func validateGeneratedQuestionDraft(policy questiondomain.AuthoringPolicy, d generatedQuestionDraft) []authoringValidationIssue {
+	return questiondomain.ValidateGeneratedQuestionDraft(policy.QuestionRules, toDomainQuestionDraft(d))
 }
 
 func appendAuthoringWarnings(sb *strings.Builder, issues []authoringValidationIssue) {
@@ -48,17 +48,5 @@ func toDomainQuestionDraft(d generatedQuestionDraft) questiondomain.GeneratedQue
 		CorrectAnswer: d.CorrectAnswer,
 		Options:       options,
 		Grouped:       d.Grouped,
-	}
-}
-
-func toQuestionRules(r generatedQuestionRules) questiondomain.QuestionRules {
-	return questiondomain.QuestionRules{
-		DefaultQuestionType:       r.DefaultQuestionType,
-		MinStandaloneWords:        r.MinStandaloneWords,
-		MinStandaloneSent:         r.MinStandaloneSent,
-		RequireExplanation:        r.RequireExplanation,
-		DefaultOptionCount:        r.DefaultOptionCount,
-		AllowConstructedResponse:  r.AllowConstructedResponse,
-		RequireHomogeneousOptions: r.RequireHomogeneousOptions,
 	}
 }
