@@ -9,7 +9,6 @@ import (
 	examagent "morfoschools/backend/internal/agents/exam"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
-	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
@@ -35,37 +34,6 @@ func (a *App) uploadTenantLogo(ctx context.Context, key, contentType string, bod
 		Bucket:    a.cfg.R2Bucket,
 		PublicURL: a.cfg.R2PublicURL,
 	}, key, contentType, body)
-}
-
-// From blueprint_slots_create_types.go
-
-type agentCreateBlueprintSlotsArgs struct {
-	ExamID      string                               `json:"examId"`
-	Topic       string                               `json:"topic,omitempty"`
-	Slots       []questionsdomain.BlueprintSlotDraft `json:"slots"`
-	Warnings    []string                             `json:"warnings,omitempty"`
-	CPStatus    string                               `json:"cpStatus,omitempty"`
-	CPSource    string                               `json:"cpSource,omitempty"`
-	Confirmable bool                                 `json:"confirmable"`
-}
-
-// From blueprint_slot_edit_types.go
-
-type agentEditBlueprintSlotArgs struct {
-	SlotID      string      `json:"slotId"`
-	Instruction string      `json:"instruction,omitempty"`
-	Before      slotPayload `json:"before"`
-	After       slotPayload `json:"after"`
-}
-
-type blueprintSlotAIEditResponse struct {
-	ProposalID string                      `json:"proposalId"`
-	Workflow   orchestrator.Workflow       `json:"workflow"`
-	Before     slotPayload                 `json:"before"`
-	After      slotPayload                 `json:"after"`
-	Diff       []orchestrator.SlotEditDiff `json:"diff"`
-	Warnings   []string                    `json:"warnings,omitempty"`
-	Preview    string                      `json:"preview"`
 }
 
 // From blueprint_agent_audit_store.go

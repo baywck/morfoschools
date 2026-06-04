@@ -6,6 +6,7 @@ import (
 	"errors"
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"morfoschools/backend/internal/platform/ai"
 	"net/http"
 	"strconv"
@@ -14,6 +15,37 @@ import (
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
+
+// From blueprint_slots_create_types.go
+
+type agentCreateBlueprintSlotsArgs struct {
+	ExamID      string                               `json:"examId"`
+	Topic       string                               `json:"topic,omitempty"`
+	Slots       []questionsdomain.BlueprintSlotDraft `json:"slots"`
+	Warnings    []string                             `json:"warnings,omitempty"`
+	CPStatus    string                               `json:"cpStatus,omitempty"`
+	CPSource    string                               `json:"cpSource,omitempty"`
+	Confirmable bool                                 `json:"confirmable"`
+}
+
+// From blueprint_slot_edit_types.go
+
+type agentEditBlueprintSlotArgs struct {
+	SlotID      string      `json:"slotId"`
+	Instruction string      `json:"instruction,omitempty"`
+	Before      slotPayload `json:"before"`
+	After       slotPayload `json:"after"`
+}
+
+type blueprintSlotAIEditResponse struct {
+	ProposalID string                      `json:"proposalId"`
+	Workflow   orchestrator.Workflow       `json:"workflow"`
+	Before     slotPayload                 `json:"before"`
+	After      slotPayload                 `json:"after"`
+	Diff       []orchestrator.SlotEditDiff `json:"diff"`
+	Warnings   []string                    `json:"warnings,omitempty"`
+	Preview    string                      `json:"preview"`
+}
 
 // Blueprint slots — the structural definition of an assessment unit.
 // Per ADR-0010, slots exist in two parallel tables:
