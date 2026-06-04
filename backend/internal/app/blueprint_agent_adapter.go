@@ -12,6 +12,7 @@ import (
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
+	"morfoschools/backend/internal/platform/ai"
 	"morfoschools/backend/internal/platform/textutil"
 )
 
@@ -178,16 +179,7 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 	if len(resp.Choices) == 0 {
 		return orchestrator.EmptyLLMResponseError()
 	}
-	content := strings.TrimSpace(resp.Choices[0].Message.Content)
-	content = strings.TrimPrefix(content, "```json")
-	content = strings.TrimPrefix(content, "```")
-	content = strings.TrimSuffix(content, "```")
-	content = strings.TrimSpace(content)
-	if start := strings.Index(content, "{"); start >= 0 {
-		if end := strings.LastIndex(content, "}"); end > start {
-			content = content[start : end+1]
-		}
-	}
+	content := ai.ExtractJSONObjectContent(resp.Choices[0].Message.Content)
 	return json.Unmarshal([]byte(content), out)
 }
 
