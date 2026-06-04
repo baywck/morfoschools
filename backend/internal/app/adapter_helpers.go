@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http"
 
 	examagent "morfoschools/backend/internal/agents/exam"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
@@ -13,7 +12,6 @@ import (
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
-	identitymodule "morfoschools/backend/internal/modules/identity"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 	"morfoschools/backend/internal/platform/ai"
 	"morfoschools/backend/internal/platform/storage"
@@ -93,34 +91,6 @@ func (a *App) auditAgentBlueprintSlots(ctx context.Context, tenantID, examID str
 		}))
 	}
 	return audit
-}
-
-// From roles.go
-func (a *App) registerRoleRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/v1/roles", a.handleListRoles)
-}
-
-func (a *App) handleListRoles(w http.ResponseWriter, r *http.Request) {
-	if !a.RequirePermission(w, r, "users:read") {
-		return
-	}
-	tenantID := a.RequireEffectiveTenant(w, r)
-	if tenantID == "" {
-		return
-	}
-
-	roles, err := identitymodule.ListRoles(r.Context(), a.db, tenantID)
-	if err != nil {
-		a.logger.Error("list roles failed", "error", err)
-		writeErrorJSON(w, http.StatusInternalServerError, "roles_lookup_failed", "Could not load roles", r)
-		return
-	}
-
-	if roles == nil {
-		roles = []identitymodule.RoleRow{}
-	}
-
-	writeJSON(w, http.StatusOK, map[string]any{"data": roles})
 }
 
 // From agent_turn_classifier.go
