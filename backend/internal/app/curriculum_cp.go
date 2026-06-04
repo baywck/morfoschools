@@ -9,10 +9,6 @@ import (
 	"morfoschools/backend/internal/platform/httpx"
 )
 
-type cpElementRow = curriculummodule.CPElementRow
-
-type cpReferenceRow = curriculummodule.CPReferenceRow
-
 func (a *App) registerCurriculumCPRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/curriculum/cp-references", a.handleListCPReferences)
 	mux.HandleFunc("GET /api/v1/curriculum/cp-references/{id}", a.handleGetCPReference)
@@ -241,7 +237,7 @@ func (a *App) handleSeedCPReference(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, ref)
 }
 
-func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string) (cpReferenceRow, bool) {
+func (a *App) loadCPReference(w http.ResponseWriter, r *http.Request, id string) (curriculummodule.CPReferenceRow, bool) {
 	row, err := curriculummodule.LoadCPReference(r.Context(), a.db, id)
 	if err == sql.ErrNoRows {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "CP reference not found", r)
