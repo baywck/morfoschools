@@ -219,3 +219,33 @@ Next BE batches must prioritize deleting wrong-layer app workflow files by extra
 - [x] Verification clean after final boundary polish: targeted backend package tests, frontend `npx tsc --noEmit --pretty false`, and `git diff --check`.
 
 Next backend work should not chase lower app file count. Continue only with real ownership extraction from `http_ai.go` / `http_modules.go` into `agents/*`, `modules/*`, `domain/*`, or `platform/*` when ownership is clear.
+
+## Backend Architecture Refactor Post-Polish Snapshot — 2026-06-04
+
+- [x] Completed post-boundary cleanup without reducing the final healthy 5-file app shape.
+- [x] Removed remaining app pass-through/conversion shims where ownership was already clear:
+  - exam agent validation/change shims removed from `http_ai.go`
+  - collaboration role/access shims removed from `http_modules.go`
+  - single-use exam auth adapter inlined at its only HTTP call site
+  - unused slot validation shim deleted
+  - blueprint create-slot args now alias the module-owned type
+  - blueprint edit proposal path now builds module-owned args directly
+- [x] Moved pure helpers to owning packages:
+  - role membership predicate to `modules/identity`
+  - string pointer value helper to `platform/textutil`
+  - optional question fingerprint helpers to `domain/questions`
+- [x] Added owner-package tests for moved/relied-upon behavior:
+  - `modules/identity` role predicates
+  - `platform/textutil` string helpers
+  - `domain/questions` optional fingerprints
+  - `domain/collaboration` access predicates
+  - `agents/blueprint` slot payload mapping
+- [x] Final verification clean after post-polish:
+  - targeted backend Go package tests passed via Docker Go toolchain
+  - frontend `npx tsc --noEmit --pretty false` passed
+  - `git diff --check` passed
+  - `backend/internal/app` remains exactly 5 Go files
+  - direct app DB seam scan clean
+  - reverse import scan clean
+
+Stopping rule: Do not continue app-boundary polishing without a new explicit architecture target. Remaining `slotPayload` bridge helpers in app are acceptable HTTP DTO adapters unless a larger DTO ownership redesign is approved.
