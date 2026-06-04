@@ -21,7 +21,7 @@ type blueprintAgentStoreAdapter struct {
 
 func (s blueprintAgentStoreAdapter) LoadContext(ctx context.Context, req blueprint.Request) (blueprint.Context, error) {
 	pack := s.app.buildAgentContextPack(ctx, req.TenantID, req.SessionID, map[string]string{"examId": req.ExamID}, req.Message)
-	bpCtx := blueprintContextFromPack(pack)
+	bpCtx := orchestrator.BlueprintAgentContextFromPack(pack)
 	if req.ExamID != "" {
 		if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
 			bpCtx.Curriculum = orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(curr))
@@ -224,21 +224,6 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
 	points := slot.Points
 	return slotPayload{CapaianPembelajaran: textutil.StringPtrIfNotEmpty(slot.CapaianPembelajaran), ElemenCP: textutil.StringPtrIfNotEmpty(slot.ElemenCP), TujuanPembelajaran: textutil.StringPtrIfNotEmpty(slot.TujuanPembelajaran), MateriPokok: textutil.StringPtrIfNotEmpty(slot.MateriPokok), CognitiveLevel: textutil.StringPtrIfNotEmpty(slot.CognitiveLevel), IndikatorSoal: textutil.StringPtrIfNotEmpty(slot.IndikatorSoal), QuestionType: textutil.StringPtrIfNotEmpty(slot.QuestionType), Points: &points}
-}
-
-func blueprintContextFromPack(pack orchestrator.ContextPack) blueprint.Context {
-	ctx := blueprint.Context{
-		Exam: blueprint.ExamContext{ID: pack.ExamID, SubjectName: pack.Exam.SubjectName, GradeLevel: pack.Exam.GradeLevel, Phase: pack.Exam.Phase, CPStatus: pack.Exam.CPStatus, CPSource: pack.Exam.CPSource},
-		Curriculum: blueprint.CurriculumContext{
-			Warnings: pack.Notes,
-		},
-		Blueprint: blueprint.BlueprintContext{ExistingSlotCount: pack.Blueprint.ExistingSlotCount, Slots: orchestrator.BlueprintSlotsFromContext(pack.Blueprint.Slots), RequestedSlots: orchestrator.BlueprintSlotsFromContext(pack.Blueprint.RequestedSlots)},
-	}
-	if pack.BlueprintAudit.Source != "" {
-		audit := blueprint.AuditFacts{Source: pack.BlueprintAudit.Source, TotalSlots: pack.BlueprintAudit.TotalSlots, TopIssues: orchestrator.BlueprintIssuesFromContext(pack.BlueprintAudit.TopIssues)}
-		ctx.Audit = &audit
-	}
-	return ctx
 }
 
 func slotPayloadSummary(slotID string, position int, payload slotPayload) blueprint.SlotSummary {
