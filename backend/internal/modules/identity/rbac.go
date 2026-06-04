@@ -2,6 +2,15 @@ package identity
 
 import "context"
 
+func HasPermission(permissions []string, permission string) bool {
+	for _, p := range permissions {
+		if p == permission {
+			return true
+		}
+	}
+	return false
+}
+
 func LoadRolesAndPermissions(ctx context.Context, db Queryer, userID string, tenantID *string) ([]string, []string, error) {
 	var roles []string
 	var perms []string

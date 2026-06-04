@@ -16,10 +16,8 @@ func (a *App) RequirePermission(w http.ResponseWriter, r *http.Request, permissi
 		return false
 	}
 
-	for _, p := range auth.Permissions {
-		if p == permission {
-			return true
-		}
+	if identitymodule.HasPermission(auth.Permissions, permission) {
+		return true
 	}
 
 	writeErrorJSON(w, http.StatusForbidden, "forbidden", "You do not have permission to perform this action", r)
@@ -34,12 +32,7 @@ func hasPermission(auth *AuthContext, permission string) bool {
 	if auth == nil {
 		return false
 	}
-	for _, p := range auth.Permissions {
-		if p == permission {
-			return true
-		}
-	}
-	return false
+	return identitymodule.HasPermission(auth.Permissions, permission)
 }
 
 // RequireEffectiveTenant checks if the request has an effective tenant context.
