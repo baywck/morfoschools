@@ -20,3 +20,10 @@ func StringPtrIfNotEmpty(value string) *string {
 	}
 	return &v
 }
+
+func StringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}

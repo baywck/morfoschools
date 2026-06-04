@@ -18,6 +18,7 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 	"morfoschools/backend/internal/platform/ai"
 	"morfoschools/backend/internal/platform/httpx"
+	"morfoschools/backend/internal/platform/textutil"
 	"net/http"
 	"strconv"
 	"strings"
@@ -1785,13 +1786,6 @@ func (a *App) examAccessBatch(
 	return access
 }
 
-func ptrToString(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
-
 func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "exams:write") {
 		return
@@ -1957,8 +1951,8 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		sortOrder = examsmodule.ResolveQuestionPosition(
 			r.Context(), a.db,
 			examID,
-			ptrToString(req.SectionID),
-			ptrToString(req.GroupID),
+			textutil.StringValue(req.SectionID),
+			textutil.StringValue(req.GroupID),
 		)
 	}
 	contentHash := questionsdomain.HashContent(req.Content)
@@ -2006,11 +2000,11 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		}
 
 		id, err := examsmodule.InsertQuestion(r.Context(), tx, examsmodule.CreateQuestionRow{
-			TenantID: tenantID, ExamID: examID, SectionID: ptrToString(req.SectionID), QuestionType: req.QuestionType,
+			TenantID: tenantID, ExamID: examID, SectionID: textutil.StringValue(req.SectionID), QuestionType: req.QuestionType,
 			Content: req.Content, Explanation: req.Explanation, CorrectAnswer: req.CorrectAnswer, Rubric: string(req.Rubric),
 			Points: points, SortOrder: sortOrder, ScoringMode: scoringMode, WrongPenaltyPct: req.WrongPenaltyPct,
 			ShuffleOpts: req.ShuffleOpts, ContentHash: contentHash, ContentNorm: questionsdomain.NormalizeQuestionContent(req.Content),
-			CreatedBy: auth.UserID, BlueprintSlotID: slotIDForInsert, StimulusID: ptrToString(req.StimulusID), GroupID: ptrToString(req.GroupID),
+			CreatedBy: auth.UserID, BlueprintSlotID: slotIDForInsert, StimulusID: textutil.StringValue(req.StimulusID), GroupID: textutil.StringValue(req.GroupID),
 		})
 		if err != nil {
 			return examsmodule.CreateQuestionTxResult{}, err
