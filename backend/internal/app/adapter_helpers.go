@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 
 	examagent "morfoschools/backend/internal/agents/exam"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"

@@ -19,15 +19,23 @@ type DBExecer interface {
 // archivedEmailFor returns the synthetic email used when archiving a user.
 // The UUID is embedded so collisions are impossible by construction and the
 // original email can be reused by another (or returning) user.
-func archivedEmailFor(userID string) string {
+func ArchivedEmailFor(userID string) string {
 	return fmt.Sprintf("archived+%s@archived.morfoschools.local", userID)
+}
+
+func archivedEmailFor(userID string) string {
+	return ArchivedEmailFor(userID)
 }
 
 // isArchivedEmail reports whether the email looks like a synthetic archive
 // placeholder, used to skip restoring a placeholder back into the active slot.
-func isArchivedEmail(email string) bool {
+func IsArchivedEmail(email string) bool {
 	return strings.HasPrefix(email, "archived+") &&
 		strings.HasSuffix(email, "@archived.morfoschools.local")
+}
+
+func isArchivedEmail(email string) bool {
+	return IsArchivedEmail(email)
 }
 
 // archiveUser flips a user's status to 'archived', preserves the current email
