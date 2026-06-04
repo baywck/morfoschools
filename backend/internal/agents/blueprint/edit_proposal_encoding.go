@@ -9,3 +9,7 @@ func SplitEditProposalArgs[T any](items []EditProposalItem[T]) ([]T, []string) {
 	}
 	return args, previews
 }
+
+func EditProposalWorkflowFromCount(itemCount int) string {
+	return EditProposalWorkflow(itemCount, "edit_blueprint_slot", "edit_blueprint_slots")
+}

@@ -1,10 +1,12 @@
 package blueprints
 
+import blueprint "morfoschools/backend/internal/agents/blueprint"
+
 func EncodeAgentEditBlueprintSlotProposal(items []AgentEditBlueprintSlotArgs) (string, []byte) {
 	if len(items) == 1 {
 		raw, _ := EncodeAgentEditBlueprintSlotArgs(items[0])
-		return "edit_blueprint_slot", raw
+		return blueprint.EditProposalWorkflowFromCount(len(items)), raw
 	}
 	raw, _ := EncodeAgentEditBlueprintSlotsArgs(AgentEditBlueprintSlotsArgs{Items: items})
-	return "edit_blueprint_slots", raw
+	return blueprint.EditProposalWorkflowFromCount(len(items)), raw
 }
