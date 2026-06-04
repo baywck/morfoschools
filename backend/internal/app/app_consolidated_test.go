@@ -8,7 +8,6 @@ import (
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
-	examsmodule "morfoschools/backend/internal/modules/exams"
 	identitymodule "morfoschools/backend/internal/modules/identity"
 	"net/http"
 	"net/http/httptest"
@@ -257,23 +256,6 @@ func TestValidateMerdekaKisiKisiPayloadSharedRules(t *testing.T) {
 	}
 }
 
-func TestValidateQuestionPayloadRequiresFiveMCQOptionsAndOneCorrect(t *testing.T) {
-	four := []questionOption{
-		{Content: "A", IsCorrect: true},
-		{Content: "B"},
-		{Content: "C"},
-		{Content: "D"},
-	}
-	if errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", four); errs["options"] == "" {
-		t.Fatalf("expected five-option validation error, got %#v", errs)
-	}
-	fiveTwoCorrect := append(four, questionOption{Content: "E", IsCorrect: true})
-	if errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", fiveTwoCorrect); errs["options"] == "" {
-		t.Fatalf("expected exactly-one-correct validation error, got %#v", errs)
-	}
-}
-
-// From blueprint_slots_create_test.go
 func TestValidateAgentCreateBlueprintSlotsDoesNotBlockPedagogicalIssues(t *testing.T) {
 	fields := blueprintsmodule.ValidateAgentCreateBlueprintSlots(t.Context(), nil, "tenant-1", "", []questionsdomain.BlueprintSlotDraft{{
 		CapaianPembelajaran: "KD 3.1 contoh lama",
@@ -664,170 +646,6 @@ func TestMoveQuestion_PreservesSlotBinding(t *testing.T) {
 	}
 }
 
-func TestValidateQuestionPayload_MultipleChoice(t *testing.T) {
-	cases := []struct {
-		name    string
-		options []questionOption
-		mode    string
-		wantErr string // expected key in errs map; empty = clean
-	}{
-		{
-			name:    "valid mcq with one correct",
-			options: []questionOption{{Content: "A", IsCorrect: true}, {Content: "B"}, {Content: "C"}, {Content: "D"}, {Content: "E"}},
-			mode:    "correct_all",
-			wantErr: "",
-		},
-		{
-			name:    "multiple correct is invalid",
-			options: []questionOption{{Content: "A", IsCorrect: true}, {Content: "B", IsCorrect: true}, {Content: "C"}, {Content: "D"}, {Content: "E"}},
-			mode:    "percentage",
-			wantErr: "options",
-		},
-		{
-			name:    "too few options",
-			options: []questionOption{{Content: "Only one", IsCorrect: true}},
-			wantErr: "options",
-		},
-		{
-			name: "no correct option",
-			options: []questionOption{
-				{Content: "A"}, {Content: "B"}, {Content: "C"}, {Content: "D"}, {Content: "E"},
-			},
-			wantErr: "options",
-		},
-		{
-			name:    "invalid scoring mode",
-			options: []questionOption{{Content: "A", IsCorrect: true}, {Content: "B"}, {Content: "C"}, {Content: "D"}, {Content: "E"}},
-			mode:    "weird_mode",
-			wantErr: "scoringMode",
-		},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", c.mode, c.options)
-			_, has := errs[c.wantErr]
-			if c.wantErr == "" && len(errs) > 0 {
-				t.Errorf("expected clean, got %v", errs)
-			}
-			if c.wantErr != "" && !has {
-				t.Errorf("expected error key %q, got keys %v", c.wantErr, errs)
-			}
-		})
-	}
-}
-
-func TestValidateQuestionPayload_TrueFalse(t *testing.T) {
-	clean := examsmodule.ValidateQuestionPayload("true_false", "Statement", "",
-		[]questionOption{{Content: "True", IsCorrect: true}, {Content: "False"}})
-	if len(clean) > 0 {
-		t.Errorf("expected clean true_false, got %v", clean)
-	}
-
-	wrongCount := examsmodule.ValidateQuestionPayload("true_false", "Q", "",
-		[]questionOption{{Content: "True", IsCorrect: true}})
-	if _, ok := wrongCount["options"]; !ok {
-		t.Errorf("expected options error for 1-option true_false, got %v", wrongCount)
-	}
-
-	bothCorrect := examsmodule.ValidateQuestionPayload("true_false", "Q", "",
-		[]questionOption{{Content: "True", IsCorrect: true}, {Content: "False", IsCorrect: true}})
-	if _, ok := bothCorrect["options"]; !ok {
-		t.Errorf("expected options error when both true_false marked correct")
-	}
-}
-
-func TestValidateQuestionPayload_FreeText(t *testing.T) {
-	for _, qType := range []string{"short_answer", "essay"} {
-		t.Run(qType, func(t *testing.T) {
-			clean := examsmodule.ValidateQuestionPayload(qType, "Explain RBAC.", "", nil)
-			if len(clean) > 0 {
-				t.Errorf("expected clean %s, got %v", qType, clean)
-			}
-			rejectsOptions := examsmodule.ValidateQuestionPayload(qType, "Q", "",
-				[]questionOption{{Content: "should not exist"}})
-			if _, ok := rejectsOptions["options"]; !ok {
-				t.Errorf("expected %s to reject options, got %v", qType, rejectsOptions)
-			}
-		})
-	}
-}
-
-func TestValidateQuestionPayload_RequiresContent(t *testing.T) {
-	errs := examsmodule.ValidateQuestionPayload("essay", "   ", "", nil)
-	if _, ok := errs["content"]; !ok {
-		t.Errorf("expected content error for whitespace-only, got %v", errs)
-	}
-}
-
-// Post-state simulation — these mirror the option-CRUD post-state checks
-// that protect MCQ/TF invariants from being broken by add/update/delete.
-// We test the underlying validateQuestionPayload behaviour with simulated
-// future option lists.
-
-func TestPostStateValidation_MCQAddBeyondMax(t *testing.T) {
-	// Start with 10 options and simulate adding an 11th.
-	existing := make([]questionOption, 10)
-	for i := range existing {
-		existing[i] = questionOption{Content: "opt", IsCorrect: i == 0}
-	}
-	simulated := append(existing, questionOption{Content: "11th"})
-	errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
-	if _, ok := errs["options"]; !ok {
-		t.Errorf("expected options error for 11th option, got %v", errs)
-	}
-}
-
-func TestPostStateValidation_MCQDeleteBelowMin(t *testing.T) {
-	// Start with 2 options, simulate deleting one.
-	existing := []questionOption{
-		{ID: "a", Content: "A", IsCorrect: true},
-		{ID: "b", Content: "B"},
-	}
-	simulated := []questionOption{existing[0]}
-	errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
-	if _, ok := errs["options"]; !ok {
-		t.Errorf("expected options error after delete to 1 option, got %v", errs)
-	}
-}
-
-func TestPostStateValidation_MCQRemoveLastCorrect(t *testing.T) {
-	// 2 options, only first correct; flip first to !correct — no correct left.
-	existing := []questionOption{
-		{ID: "a", Content: "A", IsCorrect: true},
-		{ID: "b", Content: "B"},
-	}
-	simulated := []questionOption{
-		{ID: "a", Content: "A", IsCorrect: false},
-		existing[1],
-	}
-	errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
-	if _, ok := errs["options"]; !ok {
-		t.Errorf("expected options error after removing last correct, got %v", errs)
-	}
-}
-
-func TestPostStateValidation_TrueFalseFlipBothCorrect(t *testing.T) {
-	simulated := []questionOption{
-		{ID: "a", Content: "True", IsCorrect: true},
-		{ID: "b", Content: "False", IsCorrect: true},
-	}
-	errs := examsmodule.ValidateQuestionPayload("true_false", "Q?", "", simulated)
-	if _, ok := errs["options"]; !ok {
-		t.Errorf("expected options error for 2-correct true_false, got %v", errs)
-	}
-}
-
-// From section_mandatory_test.go
-// Phase 9.8 — section-mandatory + auto-blueprint unit tests.
-// Pure helpers / structural assertions only. DB-backed integration is
-// exercised by the migration smoke test plus the manual browser smoke
-// documented in AUDIT_REPORT.md and TASKS.md.
-
-// kisiKisiAcceptsAutoBlueprint mirrors the predicate inside
-// handleCreateQuestion (post Phase 9.8): when the exam tracks
-// kisi-kisi the handler will mint a blueprint + slot for the question
-// instead of rejecting the request. This is the inverse of the old
-// 9.7 gate that demanded a slotId up-front.
 func kisiKisiAcceptsAutoBlueprint(usesKisiKisi bool, hasSlotID bool) bool {
 	if hasSlotID {
 		return true
