@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
-	"strings"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
@@ -193,19 +192,18 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 		warnings := blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, item.SlotID)
 		previews = append(previews, fmt.Sprintf("Slot %d\n%s", item.Before.Position, blueprint.RenderSlotEditPreview(item.Diff, warnings)))
 	}
-	workflow := orchestrator.WorkflowEditBlueprintSlot
+	workflow := orchestrator.Workflow(blueprint.EditProposalWorkflow(len(items), string(orchestrator.WorkflowEditBlueprintSlot), string(orchestrator.WorkflowEditBlueprintSlots)))
 	var raw []byte
 	if len(items) == 1 {
 		raw, _ = blueprintsmodule.EncodeAgentEditBlueprintSlotArgs(toBlueprintModuleEditSlotArgs(items[0]))
 	} else {
-		workflow = orchestrator.WorkflowEditBlueprintSlots
 		moduleItems := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(items))
 		for _, item := range items {
 			moduleItems = append(moduleItems, toBlueprintModuleEditSlotArgs(item))
 		}
 		raw, _ = blueprintsmodule.EncodeAgentEditBlueprintSlotsArgs(blueprintsmodule.AgentEditBlueprintSlotsArgs{Items: moduleItems})
 	}
-	preview := strings.Join(previews, "\n\n---\n\n")
+	preview := blueprint.BuildEditProposalPreview(previews)
 	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(workflow), Args: raw, Preview: preview})
 	if err != nil {
 		return blueprint.ProposalRef{}, err
