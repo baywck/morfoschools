@@ -110,11 +110,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	}
 	raw, _ := blueprintsmodule.EncodeAgentCreateBlueprintSlotsArgs(moduleArgs)
 	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, moduleArgs)
-	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(req.TenantID, req.UserID, req.SessionID, string(orchestrator.WorkflowCreateBlueprintSlots), raw, preview))
-	if err != nil {
-		return blueprint.ProposalRef{}, err
-	}
-	return blueprint.NewProposalRef(proposalID, string(orchestrator.WorkflowCreateBlueprintSlots), preview), nil
+	return s.persistBlueprintProposalRef(ctx, blueprint.PersistProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(orchestrator.WorkflowCreateBlueprintSlots), Args: raw, Preview: preview})
 }
 
 type blueprintAgentLLMAdapter struct {
@@ -174,11 +170,13 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 	workflowName, raw := blueprintsmodule.EncodeAgentEditBlueprintSlotProposal(moduleItems)
 	workflow := orchestrator.Workflow(workflowName)
 	preview := blueprint.BuildEditProposalPreview(previews)
-	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(req.TenantID, req.UserID, req.SessionID, string(workflow), raw, preview))
-	if err != nil {
-		return blueprint.ProposalRef{}, err
-	}
-	return blueprint.NewProposalRef(proposalID, string(workflow), preview), nil
+	return s.persistBlueprintProposalRef(ctx, blueprint.PersistProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(workflow), Args: raw, Preview: preview})
+}
+
+func (s blueprintAgentStoreAdapter) persistBlueprintProposalRef(ctx context.Context, input blueprint.PersistProposalInput) (blueprint.ProposalRef, error) {
+	return blueprint.PersistProposalRef(ctx, input, func(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
+		return agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
+	})
 }
 
 func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
