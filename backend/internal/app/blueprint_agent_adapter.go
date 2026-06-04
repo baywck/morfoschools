@@ -94,13 +94,13 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	topic, confirmable, slots := blueprint.NewCreateSlotsProposalArgs(req.ExamID, plan.Slots, orchestrator.BlueprintSlotDraftsFromAgentSlots)
 	args := agentCreateBlueprintSlotsArgs{ExamID: req.ExamID, Topic: topic, Slots: slots, Confirmable: confirmable}
 	if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
-		args.Warnings = append(args.Warnings, curr.Warnings...)
-		args.CPStatus = curr.Status
-		args.CPSource = curr.Source
 		args.Slots = blueprint.RepairLegacySlotDrafts(args.Slots, orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(curr)))
-		if blueprint.ShouldWarnOfficialCPNotReady(curr.Status) {
-			args.Warnings = append(args.Warnings, blueprint.OfficialCPNotReadyWarning())
-		}
+		args = blueprint.ApplyCreateSlotsCurriculum(args, curr.Status, curr.Source, curr.Warnings, func(args agentCreateBlueprintSlotsArgs, status, source string, warnings []string) agentCreateBlueprintSlotsArgs {
+			args.CPStatus = status
+			args.CPSource = source
+			args.Warnings = append(args.Warnings, warnings...)
+			return args
+		})
 	}
 	service := s.app.blueprintAgentWorkflowService()
 	moduleArgs := service.AppendCreateBlueprintSlotQualityWarnings(toBlueprintModuleCreateSlotsArgs(args))
