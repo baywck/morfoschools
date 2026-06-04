@@ -73,7 +73,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if errs := validateQuestionPayload(req.QuestionType, req.Content, req.ScoringMode, req.Options); len(errs) > 0 {
+	if errs := examsmodule.ValidateQuestionPayload(req.QuestionType, req.Content, req.ScoringMode, req.Options); len(errs) > 0 {
 		writeValidationError(w, errs, r)
 		return
 	}
@@ -272,16 +272,6 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		a.audit(r.Context(), &tenantID, auth.UserID, "exam_blueprints.slot_filled", "exam_blueprint_slot", slotIDForInsert, r)
 	}
 	writeJSON(w, http.StatusCreated, resp)
-}
-
-// validateQuestionPayload returns a fields map suitable for writeValidationError.
-// Empty map = clean.
-func validateQuestionPayload(qType, content, scoringMode string, options []questionOption) map[string]string {
-	converted := make([]questionsdomain.PayloadOption, 0, len(options))
-	for _, option := range options {
-		converted = append(converted, questionsdomain.PayloadOption{IsCorrect: option.IsCorrect})
-	}
-	return questionsdomain.ValidatePayload(qType, content, scoringMode, converted)
 }
 
 // --- Update question ---

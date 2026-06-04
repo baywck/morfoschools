@@ -232,7 +232,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.Options != nil {
-		if errs := validateQuestionPayload(effectiveType, effectiveContent, effectiveScoringMode, *req.Options); len(errs) > 0 {
+		if errs := examsmodule.ValidateQuestionPayload(effectiveType, effectiveContent, effectiveScoringMode, *req.Options); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}
@@ -240,7 +240,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		// No new options supplied. Validate against existing options so a
 		// content/scoringMode/questionType patch alone cannot break invariants.
 		existingOptions := a.loadOptions(r, qid)
-		if errs := validateQuestionPayload(effectiveType, effectiveContent, effectiveScoringMode, existingOptions); len(errs) > 0 {
+		if errs := examsmodule.ValidateQuestionPayload(effectiveType, effectiveContent, effectiveScoringMode, existingOptions); len(errs) > 0 {
 			writeValidationError(w, errs, r)
 			return
 		}

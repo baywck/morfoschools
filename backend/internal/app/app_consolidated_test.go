@@ -8,6 +8,7 @@ import (
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	examsmodule "morfoschools/backend/internal/modules/exams"
 	identitymodule "morfoschools/backend/internal/modules/identity"
 	"net/http"
 	"net/http/httptest"
@@ -263,11 +264,11 @@ func TestValidateQuestionPayloadRequiresFiveMCQOptionsAndOneCorrect(t *testing.T
 		{Content: "C"},
 		{Content: "D"},
 	}
-	if errs := validateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", four); errs["options"] == "" {
+	if errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", four); errs["options"] == "" {
 		t.Fatalf("expected five-option validation error, got %#v", errs)
 	}
 	fiveTwoCorrect := append(four, questionOption{Content: "E", IsCorrect: true})
-	if errs := validateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", fiveTwoCorrect); errs["options"] == "" {
+	if errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", fiveTwoCorrect); errs["options"] == "" {
 		t.Fatalf("expected exactly-one-correct validation error, got %#v", errs)
 	}
 }
@@ -703,7 +704,7 @@ func TestValidateQuestionPayload_MultipleChoice(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			errs := validateQuestionPayload("multiple_choice", "Q?", c.mode, c.options)
+			errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", c.mode, c.options)
 			_, has := errs[c.wantErr]
 			if c.wantErr == "" && len(errs) > 0 {
 				t.Errorf("expected clean, got %v", errs)
@@ -716,19 +717,19 @@ func TestValidateQuestionPayload_MultipleChoice(t *testing.T) {
 }
 
 func TestValidateQuestionPayload_TrueFalse(t *testing.T) {
-	clean := validateQuestionPayload("true_false", "Statement", "",
+	clean := examsmodule.ValidateQuestionPayload("true_false", "Statement", "",
 		[]questionOption{{Content: "True", IsCorrect: true}, {Content: "False"}})
 	if len(clean) > 0 {
 		t.Errorf("expected clean true_false, got %v", clean)
 	}
 
-	wrongCount := validateQuestionPayload("true_false", "Q", "",
+	wrongCount := examsmodule.ValidateQuestionPayload("true_false", "Q", "",
 		[]questionOption{{Content: "True", IsCorrect: true}})
 	if _, ok := wrongCount["options"]; !ok {
 		t.Errorf("expected options error for 1-option true_false, got %v", wrongCount)
 	}
 
-	bothCorrect := validateQuestionPayload("true_false", "Q", "",
+	bothCorrect := examsmodule.ValidateQuestionPayload("true_false", "Q", "",
 		[]questionOption{{Content: "True", IsCorrect: true}, {Content: "False", IsCorrect: true}})
 	if _, ok := bothCorrect["options"]; !ok {
 		t.Errorf("expected options error when both true_false marked correct")
@@ -738,11 +739,11 @@ func TestValidateQuestionPayload_TrueFalse(t *testing.T) {
 func TestValidateQuestionPayload_FreeText(t *testing.T) {
 	for _, qType := range []string{"short_answer", "essay"} {
 		t.Run(qType, func(t *testing.T) {
-			clean := validateQuestionPayload(qType, "Explain RBAC.", "", nil)
+			clean := examsmodule.ValidateQuestionPayload(qType, "Explain RBAC.", "", nil)
 			if len(clean) > 0 {
 				t.Errorf("expected clean %s, got %v", qType, clean)
 			}
-			rejectsOptions := validateQuestionPayload(qType, "Q", "",
+			rejectsOptions := examsmodule.ValidateQuestionPayload(qType, "Q", "",
 				[]questionOption{{Content: "should not exist"}})
 			if _, ok := rejectsOptions["options"]; !ok {
 				t.Errorf("expected %s to reject options, got %v", qType, rejectsOptions)
@@ -752,7 +753,7 @@ func TestValidateQuestionPayload_FreeText(t *testing.T) {
 }
 
 func TestValidateQuestionPayload_RequiresContent(t *testing.T) {
-	errs := validateQuestionPayload("essay", "   ", "", nil)
+	errs := examsmodule.ValidateQuestionPayload("essay", "   ", "", nil)
 	if _, ok := errs["content"]; !ok {
 		t.Errorf("expected content error for whitespace-only, got %v", errs)
 	}
@@ -770,7 +771,7 @@ func TestPostStateValidation_MCQAddBeyondMax(t *testing.T) {
 		existing[i] = questionOption{Content: "opt", IsCorrect: i == 0}
 	}
 	simulated := append(existing, questionOption{Content: "11th"})
-	errs := validateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
+	errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
 	if _, ok := errs["options"]; !ok {
 		t.Errorf("expected options error for 11th option, got %v", errs)
 	}
@@ -783,7 +784,7 @@ func TestPostStateValidation_MCQDeleteBelowMin(t *testing.T) {
 		{ID: "b", Content: "B"},
 	}
 	simulated := []questionOption{existing[0]}
-	errs := validateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
+	errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
 	if _, ok := errs["options"]; !ok {
 		t.Errorf("expected options error after delete to 1 option, got %v", errs)
 	}
@@ -799,7 +800,7 @@ func TestPostStateValidation_MCQRemoveLastCorrect(t *testing.T) {
 		{ID: "a", Content: "A", IsCorrect: false},
 		existing[1],
 	}
-	errs := validateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
+	errs := examsmodule.ValidateQuestionPayload("multiple_choice", "Q?", "correct_all", simulated)
 	if _, ok := errs["options"]; !ok {
 		t.Errorf("expected options error after removing last correct, got %v", errs)
 	}
@@ -810,7 +811,7 @@ func TestPostStateValidation_TrueFalseFlipBothCorrect(t *testing.T) {
 		{ID: "a", Content: "True", IsCorrect: true},
 		{ID: "b", Content: "False", IsCorrect: true},
 	}
-	errs := validateQuestionPayload("true_false", "Q?", "", simulated)
+	errs := examsmodule.ValidateQuestionPayload("true_false", "Q?", "", simulated)
 	if _, ok := errs["options"]; !ok {
 		t.Errorf("expected options error for 2-correct true_false, got %v", errs)
 	}
