@@ -310,11 +310,11 @@ func TestAppendBlueprintSlotQualityWarningsIncludesFatalCurriculumIssues(t *test
 // From exam_authoring_validators_test.go
 func TestValidateGeneratedQuestionDraft_WarnsShortStandaloneStem(t *testing.T) {
 	policy := questionsdomain.DefaultAuthoringPolicy("tenant", "exam")
-	issues := validateGeneratedQuestionDraft(policy, generatedQuestionDraft{
+	issues := questionsdomain.ValidateGeneratedQuestionDraft(policy.QuestionRules, questionsdomain.GeneratedQuestionDraft{
 		QuestionType: "multiple_choice",
 		Content:      "Apa makna demokrasi Pancasila?",
 		Explanation:  "Demokrasi Pancasila menekankan musyawarah dan keadilan.",
-		Options: []questionOption{
+		Options: []questionsdomain.QuestionOptionDraft{
 			{Content: "Musyawarah", IsCorrect: true},
 			{Content: "Otoritarianisme"},
 			{Content: "Monarki absolut"},
@@ -328,12 +328,12 @@ func TestValidateGeneratedQuestionDraft_WarnsShortStandaloneStem(t *testing.T) {
 
 func TestValidateGeneratedQuestionDraft_GroupedStemMayBeShort(t *testing.T) {
 	policy := questionsdomain.DefaultAuthoringPolicy("tenant", "exam")
-	issues := validateGeneratedQuestionDraft(policy, generatedQuestionDraft{
+	issues := questionsdomain.ValidateGeneratedQuestionDraft(policy.QuestionRules, questionsdomain.GeneratedQuestionDraft{
 		QuestionType: "multiple_choice",
 		Content:      "Simpulan paling tepat adalah...",
 		Explanation:  "Jawaban menuntut analisis stimulus kelompok.",
 		Grouped:      true,
-		Options: []questionOption{
+		Options: []questionsdomain.QuestionOptionDraft{
 			{Content: "A", IsCorrect: true}, {Content: "B"}, {Content: "C"}, {Content: "D"},
 		},
 	})
@@ -344,11 +344,11 @@ func TestValidateGeneratedQuestionDraft_GroupedStemMayBeShort(t *testing.T) {
 
 func TestValidateGeneratedQuestionDraft_MCQRequiresExactlyOneCorrect(t *testing.T) {
 	policy := questionsdomain.DefaultAuthoringPolicy("tenant", "exam")
-	issues := validateGeneratedQuestionDraft(policy, generatedQuestionDraft{
+	issues := questionsdomain.ValidateGeneratedQuestionDraft(policy.QuestionRules, questionsdomain.GeneratedQuestionDraft{
 		QuestionType: "multiple_choice",
 		Content:      "Dalam suatu kasus pelanggaran HAM di sekolah, OSIS mengusulkan musyawarah dengan semua pihak. Keputusan perlu mempertimbangkan hak korban dan kewajiban pelaku. Pendekatan mana yang paling sesuai dengan nilai Pancasila?",
 		Explanation:  "Pembahasan singkat.",
-		Options: []questionOption{
+		Options: []questionsdomain.QuestionOptionDraft{
 			{Content: "A", IsCorrect: true}, {Content: "B", IsCorrect: true}, {Content: "C"}, {Content: "D"},
 		},
 	})
@@ -357,7 +357,7 @@ func TestValidateGeneratedQuestionDraft_MCQRequiresExactlyOneCorrect(t *testing.
 	}
 }
 
-func hasIssue(issues []authoringValidationIssue, field, severity string) bool {
+func hasIssue(issues []questionsdomain.AuthoringValidationIssue, field, severity string) bool {
 	for _, issue := range issues {
 		if issue.Field == field && issue.Severity == severity {
 			return true
