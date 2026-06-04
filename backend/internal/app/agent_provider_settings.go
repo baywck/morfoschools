@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -17,18 +16,9 @@ import (
 
 type aiProviderSettingsResponse = agentruntime.ProviderSettingsResponse
 
-type aiProviderSettingsRequest struct {
-	BaseURL       string   `json:"baseUrl"`
-	APIKey        string   `json:"apiKey"`
-	DefaultModel  string   `json:"defaultModel"`
-	ChatbotModels []string `json:"chatbotModels"`
-	AllowedRoles  []string `json:"allowedRoles"`
-	Enabled       *bool    `json:"enabled"`
-}
+type aiProviderSettingsRequest = agentruntime.ProviderSettingsRequest
 
 type resolvedAIProvider = ai.Provider
-
-const maskedAIKey = "*********************Jks"
 
 func (a *App) registerAIProviderSettingsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/ai/settings", a.handleGetMyAISettings)
@@ -253,95 +243,15 @@ func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProv
 }
 
 func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
-	fields := ai.ValidateProviderRequest(req.BaseURL, req.APIKey)
-	if len(fields) > 0 {
-		return aiProviderSettingsResponse{}, fields, nil
-	}
-	apiKey, fields, err := a.resolveSubmittedAPIKey(ctx, "user", auth.UserID, req.APIKey)
-	if len(fields) > 0 || err != nil {
-		return aiProviderSettingsResponse{}, fields, err
-	}
-	models, fields, err := ai.FetchModels(ctx, req.BaseURL, apiKey)
-	if len(fields) > 0 || err != nil {
-		return aiProviderSettingsResponse{}, fields, err
-	}
-	defaultModel := ai.ChooseDefaultModel(req.DefaultModel, models)
-	chatbotModels := ai.FilterModelIDs(req.ChatbotModels, models)
-	encrypted, err := a.encryptAIKey(apiKey)
-	if err != nil {
-		return aiProviderSettingsResponse{}, nil, err
-	}
 	tenantID := ""
 	if auth.EffectiveTenantID != nil {
 		tenantID = *auth.EffectiveTenantID
 	}
-	enabled := true
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-	modelsJSON, _ := json.Marshal(models)
-	chatbotJSON, _ := json.Marshal(chatbotModels)
-	err = agentruntime.SaveUserProviderSettings(ctx, a.db, agentruntime.SaveUserProviderSettingsInput{UserID: auth.UserID, TenantID: tenantID, BaseURL: strings.TrimRight(req.BaseURL, "/"), EncryptedKey: encrypted, DefaultModel: defaultModel, Available: modelsJSON, ChatbotModels: chatbotJSON, Enabled: enabled})
-	if err != nil {
-		return aiProviderSettingsResponse{}, nil, err
-	}
-	settings, err := a.loadUserAISettings(ctx, auth.UserID)
-	return settings, nil, err
+	return agentruntime.SaveUserAISettings(ctx, a.db, agentruntime.SaveUserAISettingsInput{UserID: auth.UserID, EffectiveTenantID: tenantID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
 }
 
 func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenantID string, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
-	fields := ai.ValidateProviderRequest(req.BaseURL, req.APIKey)
-	if len(fields) > 0 {
-		return aiProviderSettingsResponse{}, fields, nil
-	}
-	apiKey, fields, err := a.resolveSubmittedAPIKey(ctx, "tenant", tenantID, req.APIKey)
-	if len(fields) > 0 || err != nil {
-		return aiProviderSettingsResponse{}, fields, err
-	}
-	models, fields, err := ai.FetchModels(ctx, req.BaseURL, apiKey)
-	if len(fields) > 0 || err != nil {
-		return aiProviderSettingsResponse{}, fields, err
-	}
-	defaultModel := ai.ChooseDefaultModel(req.DefaultModel, models)
-	chatbotModels := ai.FilterModelIDs(req.ChatbotModels, models)
-	encrypted, err := a.encryptAIKey(apiKey)
-	if err != nil {
-		return aiProviderSettingsResponse{}, nil, err
-	}
-	enabled := true
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-	modelsJSON, _ := json.Marshal(models)
-	chatbotJSON, _ := json.Marshal(chatbotModels)
-	roles := orchestrator.SanitizeRoleSlugs(req.AllowedRoles)
-	err = agentruntime.SaveTenantProviderSettings(ctx, a.db, agentruntime.SaveTenantProviderSettingsInput{TenantID: tenantID, UserID: auth.UserID, BaseURL: strings.TrimRight(req.BaseURL, "/"), EncryptedKey: encrypted, DefaultModel: defaultModel, Available: modelsJSON, ChatbotModels: chatbotJSON, AllowedRoles: roles, Enabled: enabled})
-	if err != nil {
-		return aiProviderSettingsResponse{}, nil, err
-	}
-	settings, err := a.loadTenantAISettings(ctx, tenantID)
-	return settings, nil, err
-}
-
-func (a *App) resolveSubmittedAPIKey(ctx context.Context, scope, id, submitted string) (string, map[string]string, error) {
-	if submitted != maskedAIKey {
-		return strings.TrimSpace(submitted), nil, nil
-	}
-	var encrypted string
-	var err error
-	if scope == "user" {
-		encrypted, err = agentruntime.LoadUserEncryptedProviderKey(ctx, a.db, id)
-	} else {
-		encrypted, err = agentruntime.LoadTenantEncryptedProviderKey(ctx, a.db, id)
-	}
-	if err == sql.ErrNoRows {
-		return "", map[string]string{"apiKey": "API Key is required"}, nil
-	}
-	if err != nil {
-		return "", nil, err
-	}
-	apiKey, err := a.decryptAIKey(encrypted)
-	return apiKey, nil, err
+	return agentruntime.SaveTenantAISettings(ctx, a.db, agentruntime.SaveTenantAISettingsInput{TenantID: tenantID, UserID: auth.UserID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
 }
 
 func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID string) (resolvedAIProvider, error) {
