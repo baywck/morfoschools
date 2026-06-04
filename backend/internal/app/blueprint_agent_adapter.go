@@ -36,11 +36,8 @@ func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID
 }
 
 func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
-	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", sessionID, "exam:"+examID)
-	if mem.BlueprintDraftLedger.Version == 0 {
-		mem.BlueprintDraftLedger.Version = 1
-	}
-	return mem.BlueprintDraftLedger, nil
+	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", sessionID, blueprint.DraftLedgerScopeKey(examID))
+	return blueprint.EnsureDraftLedgerVersion(mem.BlueprintDraftLedger), nil
 }
 
 func (s blueprintAgentStoreAdapter) LoadSlotsByPosition(ctx context.Context, tenantID, examID string, positions []int) ([]blueprint.SlotSummary, error) {
@@ -84,10 +81,7 @@ func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry bl
 	if entry.SessionID == "" {
 		return nil
 	}
-	scopeKey := "global"
-	if entry.ExamID != "" {
-		scopeKey = "exam:" + entry.ExamID
-	}
+	scopeKey := blueprint.DraftLedgerScopeKey(entry.ExamID)
 	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey)
 	mem.BlueprintDraftLedger = blueprint.AppendDraftEntry(mem.BlueprintDraftLedger, entry, 12)
 	orchestrator.SaveSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey, mem)
