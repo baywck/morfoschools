@@ -126,6 +126,20 @@ func HashContent(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func HashContentValue(content *string) string {
+	if content == nil {
+		return ""
+	}
+	return HashContent(*content)
+}
+
+func NormalizeQuestionContentValue(content *string) string {
+	if content == nil {
+		return ""
+	}
+	return NormalizeQuestionContent(*content)
+}
+
 // normalizeQuestionContent produces a canonical fingerprint for
 // duplicate detection. Idempotent: normalize(normalize(x)) == normalize(x).
 func normalizeQuestionContent(s string) string {

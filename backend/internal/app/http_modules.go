@@ -2069,20 +2069,6 @@ func toExamsAuth(auth *AuthContext) examsmodule.AuthContext {
 	return examsmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}
 }
 
-func hashContentValue(content *string) string {
-	if content == nil {
-		return ""
-	}
-	return questionsdomain.HashContent(*content)
-}
-
-func normalizeQuestionContentValue(content *string) string {
-	if content == nil {
-		return ""
-	}
-	return questionsdomain.NormalizeQuestionContent(*content)
-}
-
 func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	if !a.RequirePermission(w, r, "exams:write") {
 		return
@@ -2331,8 +2317,8 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		EffectiveType:   effectiveType,
 		CurrentType:     curType,
 		Content:         req.Content,
-		ContentHash:     hashContentValue(req.Content),
-		ContentNorm:     normalizeQuestionContentValue(req.Content),
+		ContentHash:     questionsdomain.HashContentValue(req.Content),
+		ContentNorm:     questionsdomain.NormalizeQuestionContentValue(req.Content),
 		Explanation:     req.Explanation,
 		CorrectAnswer:   req.CorrectAnswer,
 		Rubric:          req.Rubric,
