@@ -6,7 +6,6 @@ import (
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
-	"morfoschools/backend/internal/platform/textutil"
 )
 
 func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantID, examID, instruction string, before slotPayload) (slotPayload, bool) {
@@ -17,13 +16,8 @@ func (a *App) buildDeterministicBlueprintSlotRepair(ctx context.Context, tenantI
 	if err != nil {
 		return slotPayload{}, false
 	}
-	cp := blueprint.CPForElement(orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(ctxResp)), *before.ElemenCP)
-	if !orchestrator.HasTextPtr(&cp) {
-		return slotPayload{}, false
-	}
-	after := before
-	after.CapaianPembelajaran = textutil.StringPtrIfNotEmpty(cp)
-	return after, true
+	after, ok := blueprint.BuildDeterministicCPRepair(instruction, toDomainSlotPayload(before), orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(ctxResp)))
+	return fromDomainSlotPayload(after), ok
 }
 
 func (a *App) repairBlueprintSlotEditPayload(ctx context.Context, tenantID, examID string, payload slotPayload) slotPayload {
@@ -34,19 +28,7 @@ func (a *App) repairBlueprintSlotEditPayload(ctx context.Context, tenantID, exam
 	if err != nil {
 		return payload
 	}
-	wanted := orchestrator.NormalizeLookupKey(*payload.ElemenCP)
-	for _, el := range ctxResp.Elements {
-		if orchestrator.NormalizeLookupKey(el.Name) == wanted {
-			name := orchestrator.TrimmedValue(el.Name)
-			payload.ElemenCP = &name
-			if orchestrator.TrimmedValue(el.Content) != "" {
-				content := orchestrator.TrimmedValue(el.Content)
-				payload.CapaianPembelajaran = &content
-			}
-			return payload
-		}
-	}
-	return payload
+	return fromDomainSlotPayload(blueprint.RepairSlotEditPayload(toDomainSlotPayload(payload), orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(ctxResp)).Elements))
 }
 
 func (a *App) generateBlueprintSlotEditDraft(ctx context.Context, tenantID, userID, slotID, instruction string, before slotPayload) (slotPayload, error) {
