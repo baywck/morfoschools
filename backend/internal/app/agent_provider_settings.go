@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	"morfoschools/backend/internal/platform/ai"
 	"morfoschools/backend/internal/platform/secretbox"
@@ -200,12 +199,12 @@ func (a *App) handleListAIModels(w http.ResponseWriter, r *http.Request) {
 	}
 	provider, err := a.resolveAIProvider(r.Context(), auth, tenantID)
 	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"scope": "environment", "defaultModel": "MORFOSCHOOLS", "models": []orchestrator.ModelInfo{{ID: "MORFOSCHOOLS"}}})
+		writeJSON(w, http.StatusOK, map[string]any{"scope": "environment", "defaultModel": "MORFOSCHOOLS", "models": []ai.ModelInfo{{ID: "MORFOSCHOOLS"}}})
 		return
 	}
 	models := provider.Models
 	if len(models) == 0 && provider.DefaultModel != "" {
-		models = []orchestrator.ModelInfo{{ID: provider.DefaultModel}}
+		models = []ai.ModelInfo{{ID: provider.DefaultModel}}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"scope": provider.Scope, "defaultModel": provider.DefaultModel, "models": models})
 }
