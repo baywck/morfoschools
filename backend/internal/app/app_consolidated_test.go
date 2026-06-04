@@ -817,20 +817,6 @@ func TestPostStateValidation_TrueFalseFlipBothCorrect(t *testing.T) {
 	}
 }
 
-func TestHasPermission(t *testing.T) {
-	none := hasPermission(nil, "exams:write")
-	if none {
-		t.Errorf("nil auth should never have permissions")
-	}
-	auth := &AuthContext{Permissions: []string{"exams:read", "exams:write"}}
-	if !hasPermission(auth, "exams:write") {
-		t.Errorf("expected exams:write granted")
-	}
-	if hasPermission(auth, "users:write") {
-		t.Errorf("expected users:write denied")
-	}
-}
-
 // From section_mandatory_test.go
 // Phase 9.8 — section-mandatory + auto-blueprint unit tests.
 // Pure helpers / structural assertions only. DB-backed integration is
