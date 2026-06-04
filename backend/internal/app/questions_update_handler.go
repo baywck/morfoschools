@@ -29,7 +29,7 @@ func hashContentValue(content *string) string {
 	if content == nil {
 		return ""
 	}
-	return hashContent(*content)
+	return questionsdomain.HashContent(*content)
 }
 
 func normalizeQuestionContentValue(content *string) string {
@@ -249,7 +249,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	// Duplicate-on-update: if content is changing, ensure no other question
 	// in this exam has the same content_hash.
 	if req.Content != nil {
-		newHash := hashContent(*req.Content)
+		newHash := questionsdomain.HashContent(*req.Content)
 		if examsmodule.QuestionContentDuplicateExists(r.Context(), a.db, tenantID, examID, newHash, qid) {
 			writeValidationError(w, map[string]string{
 				"content": "Another question with the same text already exists in this exam",

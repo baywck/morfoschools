@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"net/http"
 
 	examsmodule "morfoschools/backend/internal/modules/exams"
@@ -116,12 +115,6 @@ type questionSlotRef struct {
 	// (template-locked vs auto-blueprint).
 	FromTemplate bool `json:"fromTemplate"`
 }
-
-// HashContent is the exported alias for tools that need it (e.g. the
-// one-shot normalize-questions cmd). Mirrors hashContent.
-func HashContent(s string) string { return questionsdomain.HashContent(s) }
-
-func hashContent(s string) string { return questionsdomain.HashContent(s) }
 
 // --- List ---
 

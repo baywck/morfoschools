@@ -182,7 +182,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 			ptrToString(req.GroupID),
 		)
 	}
-	contentHash := hashContent(req.Content)
+	contentHash := questionsdomain.HashContent(req.Content)
 
 	// Block duplicate question content within the same exam (committed rows).
 	if examsmodule.QuestionContentExists(r.Context(), a.db, examID, contentHash) {

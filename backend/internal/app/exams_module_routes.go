@@ -86,7 +86,7 @@ func (a *App) examModuleDeps() examsmodule.Deps {
 		ValidateSlotForExam: func(ctx context.Context, tenantID, examID, slotID string, forceLink bool, excludeQuestionID string) map[string]string {
 			return examsmodule.ValidateSlotForExam(ctx, a.db, tenantID, examID, slotID, forceLink, excludeQuestionID)
 		},
-		HashContent:              hashContent,
+		HashContent:              questionsdomain.HashContent,
 		NormalizeQuestionContent: questionsdomain.NormalizeQuestionContent,
 		NextSectionPosition:      examsmodule.NextSectionPosition,
 		IsAdminOverrideRole: func(auth examsmodule.AuthContext) bool {

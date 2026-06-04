@@ -1,6 +1,5 @@
 // One-shot tool to re-normalize content_normalized for existing rows
-// using the canonical normalizeQuestionContent() function from the
-// app package. Run after deploying migration 000019.
+// using the canonical question-domain normalization. Run after deploying migration 000019.
 //
 // Usage:  go run ./cmd/normalize-questions
 package main
@@ -12,7 +11,7 @@ import (
 	"log"
 	"os"
 
-	"morfoschools/backend/internal/app"
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -47,8 +46,8 @@ func main() {
 
 	updated := 0
 	for _, it := range items {
-		norm := app.NormalizeQuestionContent(it.content)
-		hash := app.HashContent(it.content)
+		norm := questionsdomain.NormalizeQuestionContent(it.content)
+		hash := questionsdomain.HashContent(it.content)
 		_, err := db.ExecContext(context.Background(),
 			`UPDATE exam_questions SET content_normalized = $1, content_hash = $2 WHERE id = $3`,
 			norm, hash, it.id)
