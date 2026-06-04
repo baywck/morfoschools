@@ -243,11 +243,11 @@ func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID
 	return ai.ResolveEnvironmentProvider()
 }
 
-func (a *App) callLLMWithProvider(ctx context.Context, provider ai.Provider, messages []llmMessage) (*llmResponse, error) {
+func (a *App) callLLMWithProvider(ctx context.Context, provider ai.Provider, messages []ai.Message) (*ai.Response, error) {
 	return ai.Chat(ctx, provider, messages)
 }
 
-func (a *App) callLLMWithProviderOptions(ctx context.Context, provider ai.Provider, messages []llmMessage, temperature float64, maxTokens int, extra map[string]any) (*llmResponse, error) {
+func (a *App) callLLMWithProviderOptions(ctx context.Context, provider ai.Provider, messages []ai.Message, temperature float64, maxTokens int, extra map[string]any) (*ai.Response, error) {
 	return ai.ChatWithOptions(ctx, provider, messages, temperature, maxTokens, extra)
 }
 

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
+	"morfoschools/backend/internal/platform/ai"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	examagent "morfoschools/backend/internal/agents/exam"
@@ -19,7 +20,7 @@ func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, r
 		ActiveEntities:   req.Shadow.ActiveEntities,
 		AgentContextPack: orchestrator.MustJSON(a.buildAgentContextPack(ctx, tenantID, sessionID, req.Shadow.ActiveEntities, req.Message)),
 	})
-	messages := []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}
+	messages := []ai.Message{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}
 	provider, providerErr := a.resolveAIProvider(ctx, &AuthContext{UserID: userID, Roles: roles, EffectiveTenantID: &tenantID}, tenantID)
 	if providerErr != nil {
 		return orchestrator.IntentResponse{}, providerErr

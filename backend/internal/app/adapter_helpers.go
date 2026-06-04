@@ -15,6 +15,7 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 	identitymodule "morfoschools/backend/internal/modules/identity"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
+	"morfoschools/backend/internal/platform/ai"
 	"morfoschools/backend/internal/platform/storage"
 )
 
@@ -129,7 +130,7 @@ func (a *App) classifyAgentTurn(ctx context.Context, tenantID, userID string, ro
 	if err != nil {
 		return orchestrator.TurnClassification{}, err
 	}
-	resp, err := a.callLLMWithProviderOptions(ctx, provider, []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}, 0.1, 900, orchestrator.ClassifierResponseFormatOption())
+	resp, err := a.callLLMWithProviderOptions(ctx, provider, []ai.Message{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}, 0.1, 900, orchestrator.ClassifierResponseFormatOption())
 	if err != nil {
 		return orchestrator.TurnClassification{}, err
 	}
@@ -163,7 +164,7 @@ func (a *App) askLLMForMessage(ctx context.Context, tenantID, userID, prompt, us
 	if err != nil {
 		return ""
 	}
-	messages := []llmMessage{
+	messages := []ai.Message{
 		{Role: "system", Content: prompt},
 		{Role: "user", Content: userContext},
 	}
