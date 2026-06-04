@@ -367,3 +367,13 @@ func (a *App) registerTenantRoutes(mux *http.ServeMux) {
 		AllowedLogoContentType: storage.AllowedLogoContentType,
 	}).RegisterTenantRoutes(mux)
 }
+
+func (a *App) uploadTenantLogo(ctx context.Context, key, contentType string, body io.Reader) (string, error) {
+	return storage.UploadTenantLogoToR2(ctx, storage.R2Config{
+		Endpoint:  a.cfg.R2Endpoint,
+		AccessKey: a.cfg.R2AccessKey,
+		SecretKey: a.cfg.R2SecretKey,
+		Bucket:    a.cfg.R2Bucket,
+		PublicURL: a.cfg.R2PublicURL,
+	}, key, contentType, body)
+}
