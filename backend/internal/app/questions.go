@@ -2,8 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/md5"
-	"encoding/hex"
 	"encoding/json"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	"net/http"
@@ -121,22 +119,9 @@ type questionSlotRef struct {
 
 // HashContent is the exported alias for tools that need it (e.g. the
 // one-shot normalize-questions cmd). Mirrors hashContent.
-func HashContent(s string) string { return hashContent(s) }
+func HashContent(s string) string { return questionsdomain.HashContent(s) }
 
-// hashContent normalizes question text before hashing using
-// questionsdomain.NormalizeQuestionContent() (Phase 9.13). The normalize step strips
-// HTML, LaTeX wrappers, punctuation, polite prefixes, and collapses
-// whitespace so paraphrase duplicates collide on hash. The hash is
-// stored in content_hash; the same normalized form is also stored
-// in content_normalized for trigram similarity.
-func hashContent(s string) string {
-	s = questionsdomain.NormalizeQuestionContent(s)
-	if s == "" {
-		return ""
-	}
-	sum := md5.Sum([]byte(s))
-	return hex.EncodeToString(sum[:])
-}
+func hashContent(s string) string { return questionsdomain.HashContent(s) }
 
 // --- List ---
 

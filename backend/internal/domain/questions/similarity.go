@@ -1,6 +1,8 @@
 package questions
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"regexp"
 	"strings"
 )
@@ -114,6 +116,15 @@ var politenessPrefixes = []string{
 // one-shot normalize-questions cmd) that need to recompute the
 // canonical fingerprint outside the request flow.
 func NormalizeQuestionContent(s string) string { return normalizeQuestionContent(s) }
+
+func HashContent(s string) string {
+	normalized := NormalizeQuestionContent(s)
+	if normalized == "" {
+		return ""
+	}
+	sum := md5.Sum([]byte(normalized))
+	return hex.EncodeToString(sum[:])
+}
 
 // normalizeQuestionContent produces a canonical fingerprint for
 // duplicate detection. Idempotent: normalize(normalize(x)) == normalize(x).
