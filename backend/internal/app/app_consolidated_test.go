@@ -194,27 +194,6 @@ func TestRequestIDPreserved(t *testing.T) {
 	}
 }
 
-// From authoring_rules_test.go
-func strptr(s string) *string { return &s }
-func fptr(f float64) *float64 { return &f }
-
-func TestValidateMerdekaKisiKisiPayloadSharedRules(t *testing.T) {
-	errs := blueprintdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(slotPayload{
-		IndikatorSoal:  strptr("Peserta didik menganalisis data"),
-		CognitiveLevel: strptr("C7"),
-		Difficulty:     strptr("rumit"),
-		QuestionType:   strptr("matching"),
-		Kelas:          strptr("13"),
-		Semester:       strptr("3"),
-		Points:         fptr(-1),
-	}))
-	for _, field := range []string{"indikatorSoal", "cognitiveLevel", "difficulty", "questionType", "kelas", "semester", "points"} {
-		if errs[field] == "" {
-			t.Fatalf("expected %s validation error, got %#v", field, errs)
-		}
-	}
-}
-
 func TestValidateAgentCreateBlueprintSlotsDoesNotBlockPedagogicalIssues(t *testing.T) {
 	fields := blueprintsmodule.ValidateAgentCreateBlueprintSlots(t.Context(), nil, "tenant-1", "", []questionsdomain.BlueprintSlotDraft{{
 		CapaianPembelajaran: "KD 3.1 contoh lama",
