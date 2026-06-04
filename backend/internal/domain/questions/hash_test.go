@@ -31,3 +31,19 @@ func TestHashContent_EmptyStringReturnsEmpty(t *testing.T) {
 		t.Errorf("expected empty hash for whitespace-only input, got %q", h)
 	}
 }
+
+func TestOptionalContentFingerprintHelpers(t *testing.T) {
+	if h := HashContentValue(nil); h != "" {
+		t.Errorf("expected nil content hash to be empty, got %q", h)
+	}
+	if n := NormalizeQuestionContentValue(nil); n != "" {
+		t.Errorf("expected nil normalized content to be empty, got %q", n)
+	}
+	content := "  Apa  Ibukota Indonesia?  "
+	if HashContentValue(&content) != HashContent(content) {
+		t.Errorf("expected optional hash helper to delegate to HashContent")
+	}
+	if NormalizeQuestionContentValue(&content) != NormalizeQuestionContent(content) {
+		t.Errorf("expected optional normalize helper to delegate to NormalizeQuestionContent")
+	}
+}
