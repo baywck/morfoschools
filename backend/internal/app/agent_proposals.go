@@ -13,7 +13,7 @@ import (
 type agentProposalPayload = orchestrator.ProposalPayload
 
 func (a *App) createAgentProposal(r *http.Request, tenantID, userID, sessionID string, workflow orchestrator.Workflow, args json.RawMessage, preview string) (string, error) {
-	return agentruntime.CreateProposal(r.Context(), a.db, agentruntime.CreateProposalInput{TenantID: tenantID, UserID: userID, SessionID: sessionID, Workflow: string(workflow), Args: args, Preview: preview})
+	return agentruntime.CreateProposal(r.Context(), agentruntime.NewSQLStore(a.db), agentruntime.CreateProposalInput{TenantID: tenantID, UserID: userID, SessionID: sessionID, Workflow: string(workflow), Args: args, Preview: preview})
 }
 
 func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +32,7 @@ func (a *App) handleAgentConfirm(w http.ResponseWriter, r *http.Request) {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "proposalId is required", r)
 		return
 	}
-	proposal, err := agentruntime.LoadProposalForUser(r.Context(), a.db, req.ProposalID, auth.UserID)
+	proposal, err := agentruntime.LoadProposalForUser(r.Context(), agentruntime.NewSQLStore(a.db), req.ProposalID, auth.UserID)
 	if err == sql.ErrNoRows {
 		writeErrorJSON(w, http.StatusNotFound, "not_found", "Proposal not found", r)
 		return
@@ -66,7 +66,7 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 	if !orchestrator.IsProposalConfirmationMessage(message) {
 		return false
 	}
-	proposal, err := agentruntime.LoadLatestPendingProposal(r.Context(), a.db, tenantID, userID, sessionID)
+	proposal, err := agentruntime.LoadLatestPendingProposal(r.Context(), agentruntime.NewSQLStore(a.db), tenantID, userID, sessionID)
 	if err == sql.ErrNoRows {
 		return false
 	}
