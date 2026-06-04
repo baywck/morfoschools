@@ -13,8 +13,6 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
-type agentProposalPayload = orchestrator.ProposalPayload
-
 type agentExamWorkflowExecutor struct {
 	app *App
 }
