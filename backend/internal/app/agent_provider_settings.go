@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -584,48 +583,4 @@ func (a *App) aiEncryptionKey() [32]byte {
 		seed = "morfoschools-development-ai-settings-key"
 	}
 	return secretbox.KeyFromSeed(seed)
-}
-
-// lightweight pq text[] support without importing lib/pq.
-type pqStringArray []string
-
-func (a *pqStringArray) Scan(src any) error {
-	if src == nil {
-		*a = []string{}
-		return nil
-	}
-	var s string
-	switch v := src.(type) {
-	case string:
-		s = v
-	case []byte:
-		s = string(v)
-	default:
-		return fmt.Errorf("unsupported array source")
-	}
-	s = strings.Trim(s, "{}")
-	if s == "" {
-		*a = []string{}
-		return nil
-	}
-	parts := strings.Split(s, ",")
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		out = append(out, strings.Trim(strings.TrimSpace(p), `"`))
-	}
-	*a = out
-	return nil
-}
-
-type pqStringArrayValue []string
-
-func (a pqStringArrayValue) Value() (driver.Value, error) {
-	if len(a) == 0 {
-		return "{}", nil
-	}
-	escaped := make([]string, len(a))
-	for i, s := range a {
-		escaped[i] = `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
-	}
-	return "{" + strings.Join(escaped, ",") + "}", nil
 }
