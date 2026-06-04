@@ -1214,15 +1214,6 @@ func (a *App) blueprintAgentWorkflowService() blueprintsmodule.AgentWorkflowServ
 	}
 }
 
-func toBlueprintModuleEditSlotArgs(args agentEditBlueprintSlotArgs) blueprintsmodule.AgentEditBlueprintSlotArgs {
-	return blueprintsmodule.AgentEditBlueprintSlotArgs{
-		SlotID:      args.SlotID,
-		Instruction: args.Instruction,
-		Before:      toDomainSlotPayload(args.Before),
-		After:       toDomainSlotPayload(args.After),
-	}
-}
-
 type blueprintAgentStoreAdapter struct {
 	app *App
 }
@@ -1384,18 +1375,14 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 }
 
 func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context.Context, req blueprint.Request, plan blueprint.ProposalPlan) (blueprint.ProposalRef, error) {
-	editItems := blueprint.BuildEditProposalItems(plan.Items, req.Message, func(item blueprint.SlotEdit, instruction string) agentEditBlueprintSlotArgs {
-		return agentEditBlueprintSlotArgs{SlotID: item.SlotID, Instruction: instruction, Before: slotPayloadFromSummary(item.Before), After: slotPayloadFromDraft(item.After)}
+	editItems := blueprint.BuildEditProposalItems(plan.Items, req.Message, func(item blueprint.SlotEdit, instruction string) blueprintsmodule.AgentEditBlueprintSlotArgs {
+		return blueprintsmodule.AgentEditBlueprintSlotArgs{SlotID: item.SlotID, Instruction: instruction, Before: toDomainSlotPayload(slotPayloadFromSummary(item.Before)), After: toDomainSlotPayload(slotPayloadFromDraft(item.After))}
 	}, func(slotID string) []string {
 		return blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, slotID)
 	})
 	items, previews := blueprint.SplitEditProposalArgs(editItems)
-	moduleItems := make([]blueprintsmodule.AgentEditBlueprintSlotArgs, 0, len(items))
-	for _, item := range items {
-		moduleItems = append(moduleItems, toBlueprintModuleEditSlotArgs(item))
-	}
 	preview := blueprint.BuildEditProposalPreview(previews)
-	return blueprint.EditSlotsProposal(ctx, blueprint.EditSlotsProposalInput[blueprintsmodule.AgentEditBlueprintSlotArgs]{Request: req, Plan: plan, Items: moduleItems, Preview: preview}, s.editSlotsProposalDeps())
+	return blueprint.EditSlotsProposal(ctx, blueprint.EditSlotsProposalInput[blueprintsmodule.AgentEditBlueprintSlotArgs]{Request: req, Plan: plan, Items: items, Preview: preview}, s.editSlotsProposalDeps())
 }
 
 func (s blueprintAgentStoreAdapter) editSlotsProposalDeps() blueprint.EditSlotsProposalDeps[blueprintsmodule.AgentEditBlueprintSlotArgs] {
