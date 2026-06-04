@@ -61,37 +61,19 @@ func (a *App) generateBlueprintSlotEditDraft(ctx context.Context, tenantID, user
 	if err != nil {
 		return slotPayload{}, err
 	}
-	parsed, parseErr := parseBlueprintSlotEditPayload(content)
+	parsed, parseErr := blueprint.ParseSlotEditPayload(content)
 	if parseErr == nil {
-		return parsed, nil
+		return fromDomainSlotPayload(parsed), nil
 	}
 	repaired, repairErr := a.callBlueprintSlotEditLLMJSON(ctx, provider, orchestrator.BlueprintSlotEditRepairPrompt(prompt), orchestrator.BlueprintSlotEditRepairUserContext(content))
 	if repairErr == nil {
-		parsed, parseErr = parseBlueprintSlotEditPayload(repaired)
+		parsed, parseErr = blueprint.ParseSlotEditPayload(repaired)
 		if parseErr == nil {
-			return parsed, nil
+			return fromDomainSlotPayload(parsed), nil
 		}
 	}
 	a.logger.Error("blueprint slot edit parse failed", "content", content, "error", parseErr, "repairError", repairErr)
 	return slotPayload{}, parseErr
-}
-
-func parseBlueprintSlotEditPayload(content string) (slotPayload, error) {
-	var wrapped struct {
-		Slot *slotPayload `json:"slot"`
-	}
-	if err := json.Unmarshal([]byte(content), &wrapped); err == nil && wrapped.Slot != nil && slotPayloadHasEditableValue(*wrapped.Slot) {
-		return *wrapped.Slot, nil
-	}
-	var flat slotPayload
-	if err := json.Unmarshal([]byte(content), &flat); err != nil {
-		return slotPayload{}, err
-	}
-	return flat, nil
-}
-
-func slotPayloadHasEditableValue(p slotPayload) bool {
-	return orchestrator.HasAnySlotValue(p.CapaianPembelajaran, p.ElemenCP, p.TujuanPembelajaran, p.MateriPokok, p.Kelas, p.Semester, p.CognitiveLevel, p.Difficulty, p.IndikatorSoal, p.QuestionType, p.Points)
 }
 
 func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider resolvedAIProvider, prompt, userMessage string) (string, error) {
