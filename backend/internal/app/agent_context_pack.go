@@ -62,7 +62,7 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 	for _, message := range messages {
 		inputs = append(inputs, orchestrator.RecentMessageInput{Role: message.Role, Content: message.Content})
 	}
-	return orchestrator.ContextMessagesFromRecent(inputs, maxChars, textutil.TruncateForPrompt)
+	return orchestrator.ContextMessagesFromRuntimeMessages(inputs, maxChars, textutil.TruncateForPrompt)
 }
 
 func (a *App) loadRequestedBlueprintSlots(ctx context.Context, tenantID, examID, message string) []orchestrator.ContextSlotSummary {
