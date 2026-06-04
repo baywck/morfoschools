@@ -166,12 +166,7 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 	}, func(slotID string) []string {
 		return blueprintsmodule.BlueprintSlotEditWarnings(ctx, s.app.db, slotID)
 	})
-	items := make([]agentEditBlueprintSlotArgs, 0, len(editItems))
-	previews := make([]string, 0, len(editItems))
-	for _, item := range editItems {
-		items = append(items, item.Args)
-		previews = append(previews, item.Preview)
-	}
+	items, previews := blueprint.SplitEditProposalArgs(editItems)
 	workflow := orchestrator.Workflow(blueprint.EditProposalWorkflow(len(items), string(orchestrator.WorkflowEditBlueprintSlot), string(orchestrator.WorkflowEditBlueprintSlots)))
 	var raw []byte
 	if len(items) == 1 {
