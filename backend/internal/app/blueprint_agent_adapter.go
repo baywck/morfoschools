@@ -140,11 +140,7 @@ func (l blueprintAgentLLMAdapter) Complete(ctx context.Context, req blueprint.LL
 	if err != nil {
 		return blueprint.LLMResponse{}, err
 	}
-	messages := []llmMessage{
-		{Role: "system", Content: req.SystemPrompt},
-		{Role: "system", Content: "BlueprintAgentContext JSON: " + orchestrator.MustJSON(req.Context)},
-		{Role: "user", Content: req.UserPrompt},
-	}
+	messages := blueprint.LLMMessages(req)
 	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.35, 12000, nil)
 	if err != nil {
 		return blueprint.LLMResponse{}, err
@@ -160,11 +156,7 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 	if err != nil {
 		return err
 	}
-	messages := []llmMessage{
-		{Role: "system", Content: req.SystemPrompt},
-		{Role: "system", Content: "BlueprintAgentContext JSON: " + orchestrator.MustJSON(req.Context)},
-		{Role: "user", Content: req.UserPrompt},
-	}
+	messages := blueprint.LLMMessages(req)
 	resp, err := l.app.callLLMWithProviderOptions(ctx, provider, messages, 0.25, 12000, map[string]any{"type": "json_object"})
 	if err != nil {
 		return err
