@@ -12,36 +12,27 @@ import (
 )
 
 func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID string, active map[string]string, userMessage ...string) orchestrator.ContextPack {
-	pack := orchestrator.ContextPack{SessionID: sessionID}
-	pack.ExamID = orchestrator.ActiveExamID(active)
-	scopeKey := orchestrator.DeriveScopeKey(active)
-	if pack.ExamID == "" {
-		if scopedExamID, scopedKey := a.examIDFromAgentSessionScope(ctx, sessionID); scopedExamID != "" {
-			pack.ExamID = scopedExamID
-			if scopeKey == "global" {
-				scopeKey = scopedKey
+	deps := orchestrator.ContextPackBuilderDeps{
+		LoadScopedExam: a.examIDFromAgentSessionScope,
+		LoadMemory: func(ctx context.Context, scopeKey string) string {
+			return orchestrator.LoadSessionMemory(ctx, a.db, tenantID, sessionID, scopeKey)
+		},
+		LoadRecent: func(ctx context.Context, sessionID string) []orchestrator.ContextMessage {
+			return a.loadAgentRecentMessages(ctx, sessionID, 50, 8000)
+		},
+		LoadBlueprint:         a.loadAgentBlueprintContext,
+		LoadBlueprintAudit:    a.auditAgentBlueprintSlots,
+		LoadRequestedSlots:    a.loadRequestedBlueprintSlots,
+		IsBlueprintAuditQuery: blueprint.IsAuditRequest,
+		LoadExam: func(ctx context.Context, tenantID, examID string) (orchestrator.ContextExam, []string, bool) {
+			ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, examID)
+			if err != nil {
+				return orchestrator.ContextExam{}, nil, false
 			}
-		}
+			return orchestrator.ContextExamFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(ctxResp)), ctxResp.Warnings, true
+		},
 	}
-	pack.Memory = orchestrator.LoadSessionMemory(ctx, a.db, tenantID, sessionID, scopeKey)
-	pack.QualityRubric = orchestrator.BlueprintQualityRubric()
-	pack.Recent = a.loadAgentRecentMessages(ctx, sessionID, 50, 8000)
-	if pack.ExamID != "" {
-		if ctxResp, err := a.ensureExamCurriculumContext(ctx, tenantID, pack.ExamID); err == nil {
-			pack.Exam = orchestrator.ContextExamFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(ctxResp))
-			for _, warning := range ctxResp.Warnings {
-				pack.Notes = append(pack.Notes, "CP warning: "+warning)
-			}
-		}
-		pack.Blueprint = a.loadAgentBlueprintContext(ctx, tenantID, pack.ExamID)
-		if blueprint.IsAuditRequest(userMessage...) {
-			pack.BlueprintAudit = a.auditAgentBlueprintSlots(ctx, tenantID, pack.ExamID)
-		}
-		if len(userMessage) > 0 {
-			pack.Blueprint.RequestedSlots = a.loadRequestedBlueprintSlots(ctx, tenantID, pack.ExamID, userMessage[0])
-		}
-	}
-	return pack
+	return orchestrator.BuildContextPack(ctx, tenantID, sessionID, active, deps, userMessage...)
 }
 
 func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string) (string, string) {
