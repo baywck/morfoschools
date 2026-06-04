@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// From app_test.go
 func newTestApp() *App {
 	a, _ := New(Config{Port: "8080", AppEnv: "test"}, nil, nil)
 	return a
@@ -114,10 +113,3 @@ func TestRequestIDPreserved(t *testing.T) {
 		t.Errorf("expected custom-123, got %q", got)
 	}
 }
-
-// From kisi_kisi_test.go
-// Phase 9.7 / ADR-0012 — kisi-kisi toggle + stimulus-axis unit tests.
-// Pure helpers only; integration scenarios (DB-backed toggle flips,
-// slot-validation against real exam_blueprints, stimulus mutex at the
-// SQL CHECK layer) are exercised by the migration smoke + manual
-// browser smoke documented in the ADR.
