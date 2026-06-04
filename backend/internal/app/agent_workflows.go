@@ -40,4 +40,5 @@ func (a *App) executeAgentWorkflow(ctx context.Context, tenantID, userID string,
 	default:
 		return orchestrator.WorkflowResult{}, orchestrator.UnsupportedWorkflowError(workflow)
 	}
+	return orchestrator.WorkflowResult{}, orchestrator.UnsupportedWorkflowError(workflow)
 }

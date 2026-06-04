@@ -92,7 +92,7 @@ func (a *App) handlePatchMyAISettings(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, map[string]string{"enabled": "Enabled is required"}, r)
 		return
 	}
-	settings, err := agentruntime.PatchUserAISettingsEnabled(r.Context(), a.db, auth.UserID, *req.Enabled)
+	settings, err := agentruntime.PatchUserAISettingsEnabled(r.Context(), agentruntime.NewSQLStore(a.db), auth.UserID, *req.Enabled)
 	if err != nil {
 		a.logger.Error("patch user ai settings failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "ai_settings_failed", "Could not update AI settings", r)
@@ -174,7 +174,7 @@ func (a *App) handlePatchTenantAISettings(w http.ResponseWriter, r *http.Request
 		writeValidationError(w, map[string]string{"enabled": "Enabled is required"}, r)
 		return
 	}
-	settings, err := agentruntime.PatchTenantAISettingsEnabled(r.Context(), a.db, tenantID, auth.UserID, *req.Enabled)
+	settings, err := agentruntime.PatchTenantAISettingsEnabled(r.Context(), agentruntime.NewSQLStore(a.db), tenantID, auth.UserID, *req.Enabled)
 	if err != nil {
 		a.logger.Error("patch tenant ai settings failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "ai_settings_failed", "Could not update tenant AI settings", r)
@@ -237,12 +237,12 @@ func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenan
 
 func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID string) (resolvedAIProvider, error) {
 	if auth != nil && auth.UserID != "" {
-		if provider, ok := agentruntime.ResolveUserAIProvider(ctx, a.db, auth.UserID, a.decryptAIKey); ok {
+		if provider, ok := agentruntime.ResolveUserAIProvider(ctx, agentruntime.NewSQLStore(a.db), auth.UserID, a.decryptAIKey); ok {
 			return provider, nil
 		}
 	}
 	if tenantID != "" && auth != nil {
-		if provider, ok := agentruntime.ResolveTenantAIProvider(ctx, a.db, tenantID, auth.Roles, a.decryptAIKey); ok {
+		if provider, ok := agentruntime.ResolveTenantAIProvider(ctx, agentruntime.NewSQLStore(a.db), tenantID, auth.Roles, a.decryptAIKey); ok {
 			return provider, nil
 		}
 	}

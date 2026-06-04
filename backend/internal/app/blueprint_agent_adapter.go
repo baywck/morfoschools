@@ -33,7 +33,7 @@ func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID
 }
 
 func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
-	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", sessionID, blueprint.DraftLedgerScopeKey(examID))
+	mem := orchestrator.LoadSessionMemory(ctx, agentruntime.NewSQLStore(s.app.db), "", sessionID, blueprint.DraftLedgerScopeKey(examID))
 	return blueprint.EnsureDraftLedgerVersion(mem.BlueprintDraftLedger), nil
 }
 
@@ -75,7 +75,7 @@ func (s blueprintAgentStoreAdapter) SaveDraftEntry(ctx context.Context, entry bl
 		return nil
 	}
 	scopeKey := blueprint.DraftLedgerScopeKey(entry.ExamID)
-	mem := orchestrator.LoadSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey)
+	mem := orchestrator.LoadSessionMemory(ctx, agentruntime.NewSQLStore(s.app.db), "", entry.SessionID, scopeKey)
 	mem.BlueprintDraftLedger = blueprint.AppendDraftEntryWithDefaultLimit(mem.BlueprintDraftLedger, entry)
 	orchestrator.SaveSessionMemory(ctx, s.app.db, "", entry.SessionID, scopeKey, mem)
 	return nil
