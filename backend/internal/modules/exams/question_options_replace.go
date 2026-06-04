@@ -9,6 +9,14 @@ type OptionReplacement struct {
 	PointsWeight *float64
 }
 
+func OptionReplacementsFromQuestionOptions(options []QuestionOption) []OptionReplacement {
+	out := make([]OptionReplacement, 0, len(options))
+	for _, opt := range options {
+		out = append(out, OptionReplacement{Content: opt.Content, IsCorrect: opt.IsCorrect, SortOrder: opt.SortOrder, PointsWeight: opt.PointsWeight})
+	}
+	return out
+}
+
 func ReplaceQuestionOptions(ctx context.Context, tx Execer, tenantID, questionID string, options []OptionReplacement) error {
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM exam_question_options WHERE question_id = $1 AND tenant_id = $2`,

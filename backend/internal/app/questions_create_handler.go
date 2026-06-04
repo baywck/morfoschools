@@ -252,7 +252,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if err := examsmodule.InsertQuestionOptions(r.Context(), tx, tenantID, id, toOptionReplacements(req.Options)); err != nil {
+		if err := examsmodule.InsertQuestionOptions(r.Context(), tx, tenantID, id, examsmodule.OptionReplacementsFromQuestionOptions(req.Options)); err != nil {
 			return examsmodule.CreateQuestionTxResult{}, err
 		}
 		return examsmodule.CreateQuestionTxResult{QuestionID: id, SlotID: slotIDForInsert}, nil

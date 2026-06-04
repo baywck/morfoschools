@@ -12,19 +12,6 @@ import (
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
-func toOptionReplacements(options []questionOption) []examsmodule.OptionReplacement {
-	out := make([]examsmodule.OptionReplacement, 0, len(options))
-	for _, opt := range options {
-		out = append(out, examsmodule.OptionReplacement{
-			Content:      opt.Content,
-			IsCorrect:    opt.IsCorrect,
-			SortOrder:    opt.SortOrder,
-			PointsWeight: opt.PointsWeight,
-		})
-	}
-	return out
-}
-
 func hashContentValue(content *string) string {
 	if content == nil {
 		return ""
@@ -318,7 +305,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 			return examsmodule.UpdateQuestionTxResult{}, err
 		}
 		if req.Options != nil {
-			if err := examsmodule.ReplaceQuestionOptions(r.Context(), tx, tenantID, qid, toOptionReplacements(*req.Options)); err != nil {
+			if err := examsmodule.ReplaceQuestionOptions(r.Context(), tx, tenantID, qid, examsmodule.OptionReplacementsFromQuestionOptions(*req.Options)); err != nil {
 				return examsmodule.UpdateQuestionTxResult{}, err
 			}
 		}
