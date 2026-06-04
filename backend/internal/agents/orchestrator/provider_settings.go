@@ -1,68 +1,28 @@
 package orchestrator
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
+
+	"morfoschools/backend/internal/platform/ai"
 )
 
-type ModelInfo struct {
-	ID string `json:"id"`
-}
+type ModelInfo = ai.ModelInfo
 
 func ValidateProviderRequest(baseURL, apiKey string) map[string]string {
-	fields := map[string]string{}
-	if strings.TrimSpace(baseURL) == "" {
-		fields["baseUrl"] = "AI Base URL is required"
-	}
-	if strings.TrimSpace(apiKey) == "" {
-		fields["apiKey"] = "API Key is required"
-	}
-	if strings.TrimSpace(baseURL) != "" && !(strings.HasPrefix(baseURL, "http://") || strings.HasPrefix(baseURL, "https://")) {
-		fields["baseUrl"] = "Base URL must start with http:// or https://"
-	}
-	return fields
+	return ai.ValidateProviderRequest(baseURL, apiKey)
 }
 
 func ParseModels(raw []byte) []ModelInfo {
-	var models []ModelInfo
-	_ = json.Unmarshal(raw, &models)
-	if models == nil {
-		return []ModelInfo{}
-	}
-	return models
+	return ai.ParseModels(raw)
 }
 
 func ChooseDefaultModel(selected string, models []ModelInfo) string {
-	selected = strings.TrimSpace(selected)
-	if selected != "" {
-		for _, m := range models {
-			if m.ID == selected {
-				return selected
-			}
-		}
-	}
-	if len(models) > 0 {
-		return models[0].ID
-	}
-	return selected
+	return ai.ChooseDefaultModel(selected, models)
 }
 
 func FilterModelIDs(ids []string, models []ModelInfo) []ModelInfo {
-	allowed := map[string]bool{}
-	for _, m := range models {
-		allowed[m.ID] = true
-	}
-	out := []ModelInfo{}
-	seen := map[string]bool{}
-	for _, id := range ids {
-		id = strings.TrimSpace(id)
-		if id != "" && allowed[id] && !seen[id] {
-			out = append(out, ModelInfo{ID: id})
-			seen[id] = true
-		}
-	}
-	return out
+	return ai.FilterModelIDs(ids, models)
 }
 
 func SanitizeRoleSlugs(in []string) []string {

@@ -9,8 +9,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 )
 
 type Message struct {
@@ -23,7 +21,7 @@ type Provider struct {
 	BaseURL      string
 	APIKey       string
 	DefaultModel string
-	Models       []orchestrator.ModelInfo
+	Models       []ModelInfo
 }
 
 type Response struct {
@@ -41,7 +39,7 @@ type Response struct {
 	} `json:"usage"`
 }
 
-func FetchModels(ctx context.Context, baseURL, apiKey string) ([]orchestrator.ModelInfo, map[string]string, error) {
+func FetchModels(ctx context.Context, baseURL, apiKey string) ([]ModelInfo, map[string]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(baseURL, "/")+"/models", nil)
@@ -66,10 +64,10 @@ func FetchModels(ctx context.Context, baseURL, apiKey string) ([]orchestrator.Mo
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return nil, map[string]string{"baseUrl": "Provider /models did not return valid JSON"}, nil
 	}
-	models := []orchestrator.ModelInfo{}
+	models := []ModelInfo{}
 	for _, m := range parsed.Data {
 		if strings.TrimSpace(m.ID) != "" {
-			models = append(models, orchestrator.ModelInfo{ID: strings.TrimSpace(m.ID)})
+			models = append(models, ModelInfo{ID: strings.TrimSpace(m.ID)})
 		}
 	}
 	if len(models) == 0 {
@@ -184,5 +182,12 @@ func DoChatRequest(httpReq *http.Request) (*Response, error) {
 			Content string `json:"content"`
 		}{Role: "assistant", Content: content.String()}}}, Usage: usage}, nil
 	}
-	return nil, fmt.Errorf("failed to parse LLM response: %s", string(respBody[:orchestrator.MinInt(len(respBody), 200)]))
+	return nil, fmt.Errorf("failed to parse LLM response: %s", string(respBody[:minInt(len(respBody), 200)]))
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
