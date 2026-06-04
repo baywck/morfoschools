@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
@@ -36,39 +35,29 @@ func (a *App) generateBlueprintSlotEditDraft(ctx context.Context, tenantID, user
 	if err != nil {
 		return slotPayload{}, err
 	}
-	beforeJSON, _ := json.Marshal(before)
-	prompt := orchestrator.BlueprintSlotEditPrompt()
-	user := orchestrator.BlueprintSlotEditUserContext(slotID, string(beforeJSON), instruction)
-	content, err := a.callBlueprintSlotEditLLMJSON(ctx, provider, prompt, user)
+	result, err := blueprint.GenerateSlotEditDraft(ctx, blueprint.GenerateSlotEditDraftInput{SlotID: slotID, Instruction: instruction, Before: toDomainSlotPayload(before)}, func(ctx context.Context, prompt, userMessage string) (string, error) {
+		return a.callBlueprintSlotEditLLMJSON(ctx, provider, prompt, userMessage)
+	})
 	if err != nil {
+		if result.ParseError != nil {
+			a.logger.Error("blueprint slot edit parse failed", "content", result.Content, "error", result.ParseError, "repairError", result.RepairError)
+		}
 		return slotPayload{}, err
 	}
-	parsed, parseErr := blueprint.ParseSlotEditPayload(content)
-	if parseErr == nil {
-		return fromDomainSlotPayload(parsed), nil
-	}
-	repaired, repairErr := a.callBlueprintSlotEditLLMJSON(ctx, provider, orchestrator.BlueprintSlotEditRepairPrompt(prompt), orchestrator.BlueprintSlotEditRepairUserContext(content))
-	if repairErr == nil {
-		parsed, parseErr = blueprint.ParseSlotEditPayload(repaired)
-		if parseErr == nil {
-			return fromDomainSlotPayload(parsed), nil
-		}
-	}
-	a.logger.Error("blueprint slot edit parse failed", "content", content, "error", parseErr, "repairError", repairErr)
-	return slotPayload{}, parseErr
+	return fromDomainSlotPayload(result.Payload), nil
 }
 
 func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider resolvedAIProvider, prompt, userMessage string) (string, error) {
-	resp, err := a.callLLMWithProviderOptions(ctx, provider, []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: userMessage}}, 0.2, 6000, orchestrator.SlotEditResponseFormatOption())
+	resp, err := a.callLLMWithProviderOptions(ctx, provider, []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: userMessage}}, 0.2, 6000, blueprint.SlotEditResponseFormatOption())
 	if err != nil {
 		return "", err
 	}
 	if len(resp.Choices) == 0 {
-		return "", orchestrator.EmptySlotEditResponseError()
+		return "", blueprint.EmptySlotEditResponseError()
 	}
-	content := orchestrator.ExtractSlotEditJSONContent(resp.Choices[0].Message.Content)
+	content := blueprint.ExtractSlotEditJSONContent(resp.Choices[0].Message.Content)
 	if content == "" {
-		return "", orchestrator.EmptySlotEditContentError()
+		return "", blueprint.EmptySlotEditContentError()
 	}
 	return content, nil
 }
