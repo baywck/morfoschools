@@ -44,11 +44,9 @@ func (s blueprintAgentStoreAdapter) LoadSlotsByPosition(ctx context.Context, ten
 	if err != nil {
 		return nil, err
 	}
-	out := make([]blueprint.SlotSummary, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, slotPayloadSummary(row.ID, row.Position, fromDomainSlotPayload(row.Payload)))
-	}
-	return out, nil
+	return blueprint.SlotSummariesFromPayloads(rows, func(row blueprintsmodule.AgentSlotPayloadRow) blueprint.SlotSummary {
+		return slotPayloadSummary(row.ID, row.Position, fromDomainSlotPayload(row.Payload))
+	}), nil
 }
 
 func (s blueprintAgentStoreAdapter) BuildSlotEdits(ctx context.Context, req blueprint.Request, slots []blueprint.SlotSummary) ([]blueprint.SlotEdit, error) {
