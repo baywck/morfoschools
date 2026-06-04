@@ -8,6 +8,7 @@ import (
 	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	identitymodule "morfoschools/backend/internal/modules/identity"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -197,7 +198,7 @@ func TestRequestIDPreserved(t *testing.T) {
 // From archive_helpers_test.go
 func TestArchivedEmailFormat(t *testing.T) {
 	uid := "11111111-2222-3333-4444-555555555555"
-	got := archivedEmailFor(uid)
+	got := identitymodule.ArchivedEmailFor(uid)
 	want := "archived+11111111-2222-3333-4444-555555555555@archived.morfoschools.local"
 	if got != want {
 		t.Errorf("archivedEmailFor(%q) = %q, want %q", uid, got, want)
@@ -208,8 +209,8 @@ func TestArchivedEmailFormat(t *testing.T) {
 }
 
 func TestArchivedEmailUniquePerUser(t *testing.T) {
-	a := archivedEmailFor("uid-aaa")
-	b := archivedEmailFor("uid-bbb")
+	a := identitymodule.ArchivedEmailFor("uid-aaa")
+	b := identitymodule.ArchivedEmailFor("uid-bbb")
 	if a == b {
 		t.Errorf("expected different synthetic emails per user, got %q for both", a)
 	}
@@ -228,7 +229,7 @@ func TestIsArchivedEmail(t *testing.T) {
 		{"", false},
 	}
 	for _, c := range cases {
-		if got := isArchivedEmail(c.in); got != c.want {
+		if got := identitymodule.IsArchivedEmail(c.in); got != c.want {
 			t.Errorf("isArchivedEmail(%q) = %v, want %v", c.in, got, c.want)
 		}
 	}
