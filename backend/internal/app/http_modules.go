@@ -2468,12 +2468,6 @@ type slotPayload struct {
 	IndikatorSoal         *string  `json:"indikatorSoal,omitempty"`
 }
 
-// validateSlot returns a (fields, ok) tuple for slot payloads.
-func validateSlot(p slotPayload, isCreate bool) map[string]string {
-	_ = isCreate // reserved for create-only checks
-	return blueprintsdomain.ValidateMerdekaSlotPayload(toDomainSlotPayload(p))
-}
-
 func toDomainSlotPayload(p slotPayload) blueprintsdomain.SlotPayload {
 	return blueprintsdomain.SlotPayload{
 		Position: p.Position, CompetencyID: p.CompetencyID, CompetencyCode: p.CompetencyCode,
