@@ -110,7 +110,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	}
 	raw, _ := blueprintsmodule.EncodeAgentCreateBlueprintSlotsArgs(moduleArgs)
 	preview := service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, moduleArgs)
-	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(orchestrator.WorkflowCreateBlueprintSlots), Args: raw, Preview: preview})
+	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(req.TenantID, req.UserID, req.SessionID, string(orchestrator.WorkflowCreateBlueprintSlots), raw, preview))
 	if err != nil {
 		return blueprint.ProposalRef{}, err
 	}
@@ -184,7 +184,7 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 		raw, _ = blueprintsmodule.EncodeAgentEditBlueprintSlotsArgs(blueprintsmodule.AgentEditBlueprintSlotsArgs{Items: moduleItems})
 	}
 	preview := blueprint.BuildEditProposalPreview(previews)
-	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.CreateProposalInput{TenantID: req.TenantID, UserID: req.UserID, SessionID: req.SessionID, Workflow: string(workflow), Args: raw, Preview: preview})
+	proposalID, err := agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(req.TenantID, req.UserID, req.SessionID, string(workflow), raw, preview))
 	if err != nil {
 		return blueprint.ProposalRef{}, err
 	}
