@@ -103,10 +103,9 @@ func (a *App) tryConfirmLatestAgentProposalFromChat(w http.ResponseWriter, r *ht
 }
 
 func (a *App) pendingBlueprintCreateSlotsProposalFields(r *http.Request, tenantID, userID string, workflow orchestrator.Workflow, raw json.RawMessage) map[string]string {
-	if !orchestrator.ShouldValidateCreateBlueprintSlotsProposal(workflow) {
-		return nil
-	}
-	return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlotsRaw(r.Context(), tenantID, userID, raw)
+	return orchestrator.ValidatePendingProposalFields(workflow, raw, func(raw []byte) map[string]string {
+		return a.blueprintAgentWorkflowService().ValidateCreateBlueprintSlotsRaw(r.Context(), tenantID, userID, raw)
+	})
 }
 
 func (a *App) blueprintProposalValidationContent(r *http.Request, tenantID, userID string, fields map[string]string) string {
