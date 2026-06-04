@@ -84,17 +84,7 @@ func (a *App) loadAgentBlueprintSlotSummaryByPosition(ctx context.Context, tenan
 	if !ok {
 		return orchestrator.EmptyContextSlotSummary(), false
 	}
-	return orchestrator.ContextSlotSummaryFromSource(orchestrator.ContextSlotSource{
-		Position:            slot.Position,
-		ElemenCP:            slot.ElemenCP,
-		CapaianPembelajaran: slot.CapaianPembelajaran,
-		TujuanPembelajaran:  slot.TujuanPembelajaran,
-		MateriPokok:         slot.MateriPokok,
-		CognitiveLevel:      slot.CognitiveLevel,
-		QuestionType:        slot.QuestionType,
-		IndikatorSoal:       slot.IndikatorSoal,
-		Connected:           slot.Connected,
-	}), true
+	return blueprintsmodule.ContextSlotSummaryFromAgentSlot(slot), true
 }
 
 func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID string) orchestrator.ContextBlueprint {
@@ -117,35 +107,9 @@ func (a *App) loadAgentBlueprintContext(ctx context.Context, tenantID, examID st
 		ByElement:              loaded.ByElement,
 		ByCognitiveLevel:       loaded.ByCognitiveLevel,
 		ByQuestionType:         loaded.ByQuestionType,
-		Slots:                  agentContextSlotSources(loaded.Slots),
+		Slots:                  blueprintsmodule.ContextSlotSummariesFromAgentSlots(loaded.Slots),
 		RecentMaterials:        loaded.RecentMaterials,
 		RecentIndicators:       loaded.RecentIndicators,
 		PotentialDuplicateHint: loaded.PotentialDuplicateHint,
 	})
-}
-
-func agentContextSlotSummary(slot blueprintsmodule.AgentContextSlotSummary) orchestrator.ContextSlotSummary {
-	return agentContextSlotSource(slot)
-}
-
-func agentContextSlotSources(slots []blueprintsmodule.AgentContextSlotSummary) []orchestrator.ContextSlotSummary {
-	out := make([]orchestrator.ContextSlotSummary, 0, len(slots))
-	for _, slot := range slots {
-		out = append(out, agentContextSlotSource(slot))
-	}
-	return out
-}
-
-func agentContextSlotSource(slot blueprintsmodule.AgentContextSlotSummary) orchestrator.BlueprintContextSlotSource {
-	return orchestrator.ContextSlotSummary{
-		Position:            slot.Position,
-		ElemenCP:            slot.ElemenCP,
-		CapaianPembelajaran: slot.CapaianPembelajaran,
-		TujuanPembelajaran:  slot.TujuanPembelajaran,
-		MateriPokok:         slot.MateriPokok,
-		CognitiveLevel:      slot.CognitiveLevel,
-		QuestionType:        slot.QuestionType,
-		IndikatorSoal:       slot.IndikatorSoal,
-		Connected:           slot.Connected,
-	}
 }
