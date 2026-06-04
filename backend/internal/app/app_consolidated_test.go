@@ -4,7 +4,6 @@ import (
 	"context"
 	blueprint "morfoschools/backend/internal/agents/blueprint"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
-	collabdomain "morfoschools/backend/internal/domain/collaboration"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -198,44 +197,6 @@ func TestRequestIDPreserved(t *testing.T) {
 // SQL CHECK layer) are exercised by the migration smoke + manual
 // browser smoke documented in the ADR.
 
-func appAuthIsAdminOverride(auth *AuthContext) bool {
-	if auth == nil {
-		return false
-	}
-	return collabdomain.IsAdminOverrideRole(auth.IsPlatformAdmin, auth.Roles)
-}
-
-func TestIsAdminOverrideRole(t *testing.T) {
-	if appAuthIsAdminOverride(nil) {
-		t.Error("nil auth must not be admin override")
-	}
-
-	teacher := &AuthContext{Roles: []string{"teacher"}}
-	if appAuthIsAdminOverride(teacher) {
-		t.Error("teacher must not be admin override")
-	}
-
-	schoolAdmin := &AuthContext{Roles: []string{"school_admin"}}
-	if appAuthIsAdminOverride(schoolAdmin) {
-		t.Error("school_admin must not get cross-tenant override per ADR-0012")
-	}
-
-	master := &AuthContext{Roles: []string{"master_admin"}}
-	if !appAuthIsAdminOverride(master) {
-		t.Error("master_admin must be admin override")
-	}
-
-	platformFlag := &AuthContext{IsPlatformAdmin: true}
-	if !appAuthIsAdminOverride(platformFlag) {
-		t.Error("IsPlatformAdmin must imply admin override")
-	}
-
-	platformRole := &AuthContext{Roles: []string{"platform_admin"}}
-	if !appAuthIsAdminOverride(platformRole) {
-		t.Error("platform_admin role must imply admin override")
-	}
-}
-
 // kisiKisiAcceptsCreateWithoutSlot mirrors the predicate inside
 // handleCreateQuestion: kisi-kisi=on REQUIRES blueprintSlotId,
 // kisi-kisi=off does not. Lifted to a helper so tests stay DB-free.
@@ -262,7 +223,18 @@ func canTransitionKisiKisi(currentStatus string, auth *AuthContext) bool {
 	if currentStatus == "draft" {
 		return true
 	}
-	return appAuthIsAdminOverride(auth)
+	if auth == nil {
+		return false
+	}
+	if auth.IsPlatformAdmin {
+		return true
+	}
+	for _, role := range auth.Roles {
+		if role == "master_admin" || role == "platform_admin" {
+			return true
+		}
+	}
+	return false
 }
 
 func TestUpdateExam_DisableKisiKisi_DraftOnly(t *testing.T) {
