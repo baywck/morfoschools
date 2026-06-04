@@ -188,10 +188,7 @@ func (a *App) askLLMForErrorMessage(ctx context.Context, tenantID, userID, situa
 	return msg
 }
 
-// From exam_agent_create_workflow.go
-type agentCreateExamArgs = examagent.CreateArgs
-
-func (a *App) validateAgentCreateExamArgs(ctx context.Context, tenantID string, args agentCreateExamArgs) map[string]string {
+func (a *App) validateAgentCreateExamArgs(ctx context.Context, tenantID string, args examagent.CreateArgs) map[string]string {
 	return examagent.ValidateCreateArgs(ctx, a.db, tenantID, args, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
 		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
 	})
@@ -201,12 +198,12 @@ func validAgentExamType(v string) bool {
 	return examagent.ValidExamType(v)
 }
 
-func (a *App) buildAgentCreateExamPreview(args agentCreateExamArgs) string {
+func (a *App) buildAgentCreateExamPreview(args examagent.CreateArgs) string {
 	return examagent.BuildCreatePreview(args)
 }
 
 func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID string, raw json.RawMessage) (orchestrator.WorkflowResult, error) {
-	var args agentCreateExamArgs
+	var args examagent.CreateArgs
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return orchestrator.WorkflowResult{}, err
 	}
@@ -224,25 +221,22 @@ func (a *App) executeAgentCreateExam(ctx context.Context, tenantID, userID strin
 	}}, nil
 }
 
-// From exam_agent_edit_workflow.go
-type agentEditExamArgs = examagent.EditArgs
-
-func (a *App) validateAgentEditExamArgs(ctx context.Context, tenantID, userID string, args agentEditExamArgs) map[string]string {
+func (a *App) validateAgentEditExamArgs(ctx context.Context, tenantID, userID string, args examagent.EditArgs) map[string]string {
 	return examagent.ValidateEditArgs(ctx, a.db, tenantID, userID, args, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
 		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
 	})
 }
 
-func agentEditExamHasChanges(args agentEditExamArgs) bool {
+func agentEditExamHasChanges(args examagent.EditArgs) bool {
 	return examagent.EditHasChanges(args)
 }
 
-func (a *App) buildAgentEditExamPreview(ctx context.Context, tenantID string, args agentEditExamArgs) string {
+func (a *App) buildAgentEditExamPreview(ctx context.Context, tenantID string, args examagent.EditArgs) string {
 	return examagent.BuildEditPreview(ctx, a.db, tenantID, args)
 }
 
 func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string, raw json.RawMessage) (orchestrator.WorkflowResult, error) {
-	var args agentEditExamArgs
+	var args examagent.EditArgs
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return orchestrator.WorkflowResult{}, err
 	}
@@ -253,14 +247,11 @@ func (a *App) executeAgentEditExam(ctx context.Context, tenantID, userID string,
 	return orchestrator.WorkflowResult{Workflow: orchestrator.WorkflowEditExam, Data: map[string]any{"examId": result.ExamID, "status": "updated", "blueprintId": result.BlueprintID}}, nil
 }
 
-// From exam_agent_section_workflow.go
-type agentCreateExamSectionArgs = examagent.CreateSectionArgs
-
-func (a *App) validateAgentCreateExamSectionArgs(ctx context.Context, tenantID, userID string, args agentCreateExamSectionArgs) map[string]string {
+func (a *App) validateAgentCreateExamSectionArgs(ctx context.Context, tenantID, userID string, args examagent.CreateSectionArgs) map[string]string {
 	return examagent.ValidateCreateSectionArgs(ctx, tenantID, userID, args, a.agentCanWriteExam)
 }
 
-func (a *App) buildAgentCreateExamSectionPreview(ctx context.Context, tenantID string, args agentCreateExamSectionArgs) string {
+func (a *App) buildAgentCreateExamSectionPreview(ctx context.Context, tenantID string, args examagent.CreateSectionArgs) string {
 	return examagent.BuildCreateSectionPreview(ctx, a.db, tenantID, args)
 }
 
@@ -271,7 +262,7 @@ func (a *App) agentCanWriteExam(ctx context.Context, tenantID, userID, examID st
 }
 
 func (a *App) executeAgentCreateExamSection(ctx context.Context, tenantID, userID string, raw json.RawMessage) (orchestrator.WorkflowResult, error) {
-	var args agentCreateExamSectionArgs
+	var args examagent.CreateSectionArgs
 	if err := json.Unmarshal(raw, &args); err != nil {
 		return orchestrator.WorkflowResult{}, err
 	}
