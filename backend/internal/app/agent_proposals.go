@@ -10,12 +10,7 @@ import (
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 )
 
-type agentProposalPayload struct {
-	Workflow orchestrator.Workflow `json:"workflow"`
-	Args     json.RawMessage       `json:"args"`
-	Preview  string                `json:"preview"`
-	Result   *json.RawMessage      `json:"result,omitempty"`
-}
+type agentProposalPayload = orchestrator.ProposalPayload
 
 func (a *App) createAgentProposal(r *http.Request, tenantID, userID, sessionID string, workflow orchestrator.Workflow, args json.RawMessage, preview string) (string, error) {
 	return agentruntime.CreateProposal(r.Context(), a.db, agentruntime.CreateProposalInput{TenantID: tenantID, UserID: userID, SessionID: sessionID, Workflow: string(workflow), Args: args, Preview: preview})
