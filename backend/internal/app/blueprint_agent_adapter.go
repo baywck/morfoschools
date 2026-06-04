@@ -93,8 +93,12 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	}
 	topic, confirmable, slots := blueprint.NewCreateSlotsProposalArgs(req.ExamID, plan.Slots, orchestrator.BlueprintSlotDraftsFromAgentSlots)
 	args := agentCreateBlueprintSlotsArgs{ExamID: req.ExamID, Topic: topic, Slots: slots, Confirmable: confirmable}
+	return blueprint.CreateSlotsProposal(ctx, blueprint.CreateSlotsProposalInput[agentCreateBlueprintSlotsArgs]{Request: req, Plan: plan, InitialArgs: args}, s.createSlotsProposalDeps(req))
+}
+
+func (s blueprintAgentStoreAdapter) createSlotsProposalDeps(req blueprint.Request) blueprint.CreateSlotsProposalDeps[agentCreateBlueprintSlotsArgs] {
 	service := s.app.blueprintAgentWorkflowService()
-	return blueprint.CreateSlotsProposal(ctx, blueprint.CreateSlotsProposalInput[agentCreateBlueprintSlotsArgs]{Request: req, Plan: plan, InitialArgs: args}, blueprint.CreateSlotsProposalDeps[agentCreateBlueprintSlotsArgs]{
+	return blueprint.CreateSlotsProposalDeps[agentCreateBlueprintSlotsArgs]{
 		Workflow: string(orchestrator.WorkflowCreateBlueprintSlots),
 		ApplyCurriculum: func(ctx context.Context, args agentCreateBlueprintSlotsArgs) (agentCreateBlueprintSlotsArgs, error) {
 			if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
@@ -119,13 +123,11 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 		Preview: func(ctx context.Context, args agentCreateBlueprintSlotsArgs) string {
 			return service.BuildCreateBlueprintSlotsPreview(ctx, req.TenantID, toBlueprintModuleCreateSlotsArgs(args))
 		},
-		Persist: func(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
-			return agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
-		},
+		Persist: s.persistBlueprintProposal,
 		InvalidFields: func(fields map[string]string) error {
 			return orchestrator.InvalidBlueprintProposalError(orchestrator.MustJSON(fields))
 		},
-	})
+	}
 }
 
 type blueprintAgentLLMAdapter struct {
@@ -198,10 +200,8 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 	})
 }
 
-func (s blueprintAgentStoreAdapter) persistBlueprintProposalRef(ctx context.Context, input blueprint.PersistProposalInput) (blueprint.ProposalRef, error) {
-	return blueprint.PersistProposalRef(ctx, input, func(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
-		return agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
-	})
+func (s blueprintAgentStoreAdapter) persistBlueprintProposal(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
+	return agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
 }
 
 func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
