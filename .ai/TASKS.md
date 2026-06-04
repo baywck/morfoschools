@@ -203,3 +203,19 @@ Patokan:
 - `platform` = infra helpers.
 
 Next BE batches must prioritize deleting wrong-layer app workflow files by extracting real services with ports. Start with Blueprint Agent workflow service extraction, not more tiny app wrapper movement.
+
+## Backend Architecture Refactor Completion Snapshot — 2026-06-04
+
+- [x] App boundary reduced from ~80 Go files to 5 readable HTTP/composition boundary files:
+  - `backend/internal/app/app.go`
+  - `backend/internal/app/http_auth.go`
+  - `backend/internal/app/http_ai.go`
+  - `backend/internal/app/http_modules.go`
+  - `backend/internal/app/app_http_test.go`
+- [x] Final boundary naming established: `http_auth.go`, `http_ai.go`, `http_modules.go`.
+- [x] Over-consolidated 2-file state was corrected back to 5 files for maintainability.
+- [x] Direct app DB seam scan clean: no `QueryRowContext`, `QueryContext`, `ExecContext`, or `BeginTx` in `backend/internal/app`.
+- [x] Reverse import scan clean: `modules`, `agents`, and `domain` do not import `internal/app`.
+- [x] Verification clean after final boundary polish: targeted backend package tests, frontend `npx tsc --noEmit --pretty false`, and `git diff --check`.
+
+Next backend work should not chase lower app file count. Continue only with real ownership extraction from `http_ai.go` / `http_modules.go` into `agents/*`, `modules/*`, `domain/*`, or `platform/*` when ownership is clear.
