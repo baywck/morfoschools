@@ -11,12 +11,6 @@ import (
 	"morfoschools/backend/internal/platform/secretbox"
 )
 
-type aiProviderSettingsResponse = agentruntime.ProviderSettingsResponse
-
-type aiProviderSettingsRequest = agentruntime.ProviderSettingsRequest
-
-type resolvedAIProvider = ai.Provider
-
 func (a *App) registerAIProviderSettingsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/ai/settings", a.handleGetMyAISettings)
 	mux.HandleFunc("PUT /api/v1/ai/settings", a.handleSaveMyAISettings)
@@ -54,7 +48,7 @@ func (a *App) handleSaveMyAISettings(w http.ResponseWriter, r *http.Request) {
 	if !a.RequireCSRF(w, r) {
 		return
 	}
-	var req aiProviderSettingsRequest
+	var req agentruntime.ProviderSettingsRequest
 	if err := readJSON(r, &req); err != nil {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
@@ -132,7 +126,7 @@ func (a *App) handleSaveTenantAISettings(w http.ResponseWriter, r *http.Request)
 		writeErrorJSON(w, http.StatusBadRequest, "tenant_required", "Tenant is required", r)
 		return
 	}
-	var req aiProviderSettingsRequest
+	var req agentruntime.ProviderSettingsRequest
 	if err := readJSON(r, &req); err != nil {
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
@@ -215,15 +209,15 @@ func (a *App) aiSettingsTenantID(r *http.Request) string {
 	return ""
 }
 
-func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProviderSettingsResponse, error) {
+func (a *App) loadUserAISettings(ctx context.Context, userID string) (agentruntime.ProviderSettingsResponse, error) {
 	return agentruntime.LoadUserAISettings(ctx, agentruntime.NewSQLStore(a.db), userID)
 }
 
-func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProviderSettingsResponse, error) {
+func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (agentruntime.ProviderSettingsResponse, error) {
 	return agentruntime.LoadTenantAISettings(ctx, agentruntime.NewSQLStore(a.db), tenantID)
 }
 
-func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
+func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req agentruntime.ProviderSettingsRequest) (agentruntime.ProviderSettingsResponse, map[string]string, error) {
 	tenantID := ""
 	if auth.EffectiveTenantID != nil {
 		tenantID = *auth.EffectiveTenantID
@@ -231,11 +225,11 @@ func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiP
 	return agentruntime.SaveUserAISettings(ctx, agentruntime.NewSQLStore(a.db), agentruntime.SaveUserAISettingsInput{UserID: auth.UserID, EffectiveTenantID: tenantID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
 }
 
-func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenantID string, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
+func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenantID string, req agentruntime.ProviderSettingsRequest) (agentruntime.ProviderSettingsResponse, map[string]string, error) {
 	return agentruntime.SaveTenantAISettings(ctx, agentruntime.NewSQLStore(a.db), agentruntime.SaveTenantAISettingsInput{TenantID: tenantID, UserID: auth.UserID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
 }
 
-func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID string) (resolvedAIProvider, error) {
+func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID string) (ai.Provider, error) {
 	if auth != nil && auth.UserID != "" {
 		if provider, ok := agentruntime.ResolveUserAIProvider(ctx, agentruntime.NewSQLStore(a.db), auth.UserID, a.decryptAIKey); ok {
 			return provider, nil
@@ -249,11 +243,11 @@ func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID
 	return ai.ResolveEnvironmentProvider()
 }
 
-func (a *App) callLLMWithProvider(ctx context.Context, provider resolvedAIProvider, messages []llmMessage) (*llmResponse, error) {
+func (a *App) callLLMWithProvider(ctx context.Context, provider ai.Provider, messages []llmMessage) (*llmResponse, error) {
 	return ai.Chat(ctx, provider, messages)
 }
 
-func (a *App) callLLMWithProviderOptions(ctx context.Context, provider resolvedAIProvider, messages []llmMessage, temperature float64, maxTokens int, extra map[string]any) (*llmResponse, error) {
+func (a *App) callLLMWithProviderOptions(ctx context.Context, provider ai.Provider, messages []llmMessage, temperature float64, maxTokens int, extra map[string]any) (*llmResponse, error) {
 	return ai.ChatWithOptions(ctx, provider, messages, temperature, maxTokens, extra)
 }
 

@@ -9,6 +9,7 @@ import (
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
+	"morfoschools/backend/internal/platform/ai"
 )
 
 func (a *App) registerBlueprintSlotAIRoutes(mux *http.ServeMux) {
@@ -126,7 +127,7 @@ func (a *App) generateBlueprintSlotEditDraft(ctx context.Context, tenantID, user
 	return fromDomainSlotPayload(result.Payload), nil
 }
 
-func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider resolvedAIProvider, prompt, userMessage string) (string, error) {
+func (a *App) callBlueprintSlotEditLLMJSON(ctx context.Context, provider ai.Provider, prompt, userMessage string) (string, error) {
 	resp, err := a.callLLMWithProviderOptions(ctx, provider, []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: userMessage}}, 0.2, 6000, blueprint.SlotEditResponseFormatOption())
 	if err != nil {
 		return "", err
