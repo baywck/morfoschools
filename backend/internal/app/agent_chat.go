@@ -6,6 +6,7 @@ import (
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
+	"morfoschools/backend/internal/platform/ai"
 )
 
 func (a *App) registerAIChatRoutes(mux *http.ServeMux) {
@@ -26,10 +27,7 @@ type aiChatRequest struct {
 	} `json:"shadow"`
 }
 
-type llmMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content,omitempty"`
-}
+type llmMessage = ai.Message
 
 func (a *App) resolveOrCreateSession(ctx context.Context, suppliedID, tenantID, userID, scopeKey string) (string, error) {
 	// If the client does not supply a session id, always start a fresh
@@ -144,20 +142,7 @@ func (a *App) discussionSystemPrompt(ctx context.Context, tenantID string, activ
 	return orchestrator.BuildDiscussionSystemPrompt(input)
 }
 
-type llmResponse struct {
-	Choices []struct {
-		Message struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"message"`
-		FinishReason string `json:"finish_reason"`
-	} `json:"choices"`
-	Usage struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-		TotalTokens      int `json:"total_tokens"`
-	} `json:"usage"`
-}
+type llmResponse = ai.Response
 
 func (a *App) callLLM(ctx context.Context, messages []llmMessage) (*llmResponse, error) {
 	provider, err := a.resolveAIProvider(ctx, nil, "")
