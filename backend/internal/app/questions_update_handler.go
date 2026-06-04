@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
@@ -310,7 +311,7 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		slotPatch := slotPayload{CPElementID: req.CPElementID, CapaianPembelajaran: req.CapaianPembelajaran, ElemenCP: req.ElemenCP, TujuanPembelajaran: req.TujuanPembelajaran, MateriPokok: req.MateriPokok, Kelas: req.Kelas, Semester: req.Semester, IndikatorSoal: req.IndikatorSoal, CognitiveLevel: req.CognitiveLevel, Difficulty: req.Difficulty}
-		if slotPayloadHasMeta(slotPatch) {
+		if blueprintsdomain.HasSlotPayloadMetadata(toDomainSlotPayload(slotPatch)) {
 			effectiveSlotID := examsmodule.ResolveQuestionSlotID(r.Context(), tx, tenantID, qid, req.BlueprintSlotID)
 			if effectiveSlotID != "" {
 				updated, err := blueprintsmodule.UpdateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, toDomainSlotPayload(slotPatch))

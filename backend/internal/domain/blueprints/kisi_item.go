@@ -135,6 +135,21 @@ type SlotMetadata struct {
 	Difficulty          *string
 }
 
+func HasSlotPayloadMetadata(p SlotPayload) bool {
+	return HasSlotMetadata(SlotMetadata{
+		CPElementID:         p.CPElementID,
+		CapaianPembelajaran: p.CapaianPembelajaran,
+		ElemenCP:            p.ElemenCP,
+		TujuanPembelajaran:  p.TujuanPembelajaran,
+		MateriPokok:         p.MateriPokok,
+		Kelas:               p.Kelas,
+		Semester:            p.Semester,
+		IndikatorSoal:       p.IndikatorSoal,
+		CognitiveLevel:      p.CognitiveLevel,
+		Difficulty:          p.Difficulty,
+	})
+}
+
 func HasSlotMetadata(p SlotMetadata) bool {
 	if p.CPElementID != nil || p.CapaianPembelajaran != nil || p.ElemenCP != nil || p.TujuanPembelajaran != nil {
 		return true

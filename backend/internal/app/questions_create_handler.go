@@ -245,7 +245,7 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 
 		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
 			inlinePatch := slotPayload{CPElementID: req.CPElementID, CapaianPembelajaran: req.CapaianPembelajaran, ElemenCP: req.ElemenCP, TujuanPembelajaran: req.TujuanPembelajaran, MateriPokok: req.MateriPokok, Kelas: req.Kelas, Semester: req.Semester, IndikatorSoal: req.IndikatorSoal, CognitiveLevel: req.CognitiveLevel, Difficulty: req.Difficulty}
-			if slotPayloadHasMeta(inlinePatch) {
+			if blueprintsdomain.HasSlotPayloadMetadata(toDomainSlotPayload(inlinePatch)) {
 				if _, err := blueprintsmodule.UpdateExamBlueprintSlot(r.Context(), tx, *req.BlueprintSlotID, toDomainSlotPayload(inlinePatch)); err != nil {
 					return examsmodule.CreateQuestionTxResult{}, err
 				}
@@ -275,24 +275,6 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 }
 
 // --- Update question ---
-
-// slotPayloadHasMeta reports whether the inline kisi-kisi fields on a
-// slot payload are non-empty. Used to decide whether handleUpdate /
-// handleCreate question handlers should write through to the slot.
-func slotPayloadHasMeta(p slotPayload) bool {
-	return blueprintsdomain.HasSlotMetadata(blueprintsdomain.SlotMetadata{
-		CPElementID:         p.CPElementID,
-		CapaianPembelajaran: p.CapaianPembelajaran,
-		ElemenCP:            p.ElemenCP,
-		TujuanPembelajaran:  p.TujuanPembelajaran,
-		MateriPokok:         p.MateriPokok,
-		Kelas:               p.Kelas,
-		Semester:            p.Semester,
-		IndikatorSoal:       p.IndikatorSoal,
-		CognitiveLevel:      p.CognitiveLevel,
-		Difficulty:          p.Difficulty,
-	})
-}
 
 // handleCreateQuestionFromSlot is the slot-first authoring entry point
 // (ADR-0011). It mirrors handleCreateQuestion but the slot's

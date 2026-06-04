@@ -935,15 +935,15 @@ func TestCreateExam_AutoCreatesDefaultSection(t *testing.T) {
 // must short-circuit so an option-only update doesn't issue a noop SQL
 // update against the slot.
 func TestSlotPayloadHasMeta_EmptyShortCircuits(t *testing.T) {
-	if slotPayloadHasMeta(slotPayload{}) {
+	if blueprintdomain.HasSlotPayloadMetadata(toDomainSlotPayload(slotPayload{})) {
 		t.Errorf("empty slotPayload must report no metadata to write")
 	}
 	one := "C2"
-	if !slotPayloadHasMeta(slotPayload{CognitiveLevel: &one}) {
+	if !blueprintdomain.HasSlotPayloadMetadata(toDomainSlotPayload(slotPayload{CognitiveLevel: &one})) {
 		t.Errorf("setting cognitive level alone must trigger slot writeback")
 	}
 	tp := "Peserta didik mampu menganalisis fenomena sosial dengan data aktual."
-	if !slotPayloadHasMeta(slotPayload{TujuanPembelajaran: &tp}) {
+	if !blueprintdomain.HasSlotPayloadMetadata(toDomainSlotPayload(slotPayload{TujuanPembelajaran: &tp})) {
 		t.Errorf("setting TP alone must trigger slot writeback")
 	}
 }
