@@ -8,7 +8,6 @@ import (
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
-	"morfoschools/backend/internal/platform/sqldb"
 	"morfoschools/backend/internal/platform/textutil"
 )
 
@@ -16,7 +15,7 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 	deps := orchestrator.ContextPackBuilderDeps{
 		LoadScopedExam: a.examIDFromAgentSessionScope,
 		LoadMemory: func(ctx context.Context, scopeKey string) orchestrator.SessionMemory {
-			return orchestrator.LoadSessionMemory(ctx, sqldb.New(a.db), tenantID, sessionID, scopeKey)
+			return orchestrator.LoadSessionMemory(ctx, agentruntime.NewSQLStore(a.db), tenantID, sessionID, scopeKey)
 		},
 		LoadRecent: func(ctx context.Context, sessionID string) []orchestrator.ContextMessage {
 			return a.loadAgentRecentMessages(ctx, sessionID, 50, 8000)
@@ -40,7 +39,7 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 	if a.db == nil || orchestrator.EmptyScopedSession(sessionID) {
 		return "", ""
 	}
-	scopeKey, err := agentruntime.LoadSessionScopeKey(ctx, sqldb.New(a.db), sessionID)
+	scopeKey, err := agentruntime.LoadSessionScopeKey(ctx, agentruntime.NewSQLStore(a.db), sessionID)
 	if err != nil {
 		return "", ""
 	}
@@ -55,7 +54,7 @@ func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, lim
 	if !orchestrator.HasSessionStore(sessionID, a.db != nil) {
 		return nil
 	}
-	messages, err := agentruntime.LoadRecentMessages(ctx, sqldb.New(a.db), sessionID, limit)
+	messages, err := agentruntime.LoadRecentMessages(ctx, agentruntime.NewSQLStore(a.db), sessionID, limit)
 	if err != nil {
 		return nil
 	}
