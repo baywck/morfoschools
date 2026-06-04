@@ -140,10 +140,11 @@ func (l blueprintAgentLLMAdapter) Complete(ctx context.Context, req blueprint.LL
 	if err != nil {
 		return blueprint.LLMResponse{}, err
 	}
-	if len(resp.Choices) == 0 {
+	llmResp, ok := blueprint.LLMResponseFromAI(resp)
+	if !ok {
 		return blueprint.LLMResponse{}, orchestrator.EmptyLLMResponseError()
 	}
-	return blueprint.LLMResponse{Content: resp.Choices[0].Message.Content, Tokens: resp.Usage.TotalTokens}, nil
+	return llmResp, nil
 }
 
 func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprint.LLMRequest, out any) error {
@@ -156,10 +157,10 @@ func (l blueprintAgentLLMAdapter) CompleteJSON(ctx context.Context, req blueprin
 	if err != nil {
 		return err
 	}
-	if len(resp.Choices) == 0 {
+	content, ok := blueprint.LLMJSONContentFromAI(resp)
+	if !ok {
 		return orchestrator.EmptyLLMResponseError()
 	}
-	content := ai.ExtractJSONObjectContent(resp.Choices[0].Message.Content)
 	return json.Unmarshal([]byte(content), out)
 }
 
