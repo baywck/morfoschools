@@ -11,7 +11,6 @@ import (
 	blueprintdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
-	"morfoschools/backend/internal/platform/ai"
 	"morfoschools/backend/internal/platform/textutil"
 )
 
@@ -93,19 +92,15 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	if plan.Workflow != blueprint.WorkflowCreateBlueprintSlots {
 		return blueprint.ProposalRef{}, orchestrator.UnwiredBlueprintProposalWorkflowError(plan.Workflow)
 	}
-	args := agentCreateBlueprintSlotsArgs{
-		ExamID:      req.ExamID,
-		Topic:       "Draft kisi-kisi yang sudah disetujui",
-		Slots:       orchestrator.BlueprintSlotDraftsFromAgentSlots(plan.Slots),
-		Confirmable: true,
-	}
+	topic, confirmable, slots := blueprint.NewCreateSlotsProposalArgs(req.ExamID, plan.Slots, orchestrator.BlueprintSlotDraftsFromAgentSlots)
+	args := agentCreateBlueprintSlotsArgs{ExamID: req.ExamID, Topic: topic, Slots: slots, Confirmable: confirmable}
 	if curr, err := s.app.ensureExamCurriculumContext(ctx, req.TenantID, req.ExamID); err == nil {
 		args.Warnings = append(args.Warnings, curr.Warnings...)
 		args.CPStatus = curr.Status
 		args.CPSource = curr.Source
 		args.Slots = blueprint.RepairLegacySlotDrafts(args.Slots, orchestrator.BlueprintCurriculumFromExamCurriculum(orchestrator.ExamCurriculumInputFromModule(curr)))
-		if curr.Status != "ready" {
-			args.Warnings = append(args.Warnings, "CP resmi belum siap; kisi-kisi wajib diverifikasi manual sebelum dipakai.")
+		if blueprint.ShouldWarnOfficialCPNotReady(curr.Status) {
+			args.Warnings = append(args.Warnings, blueprint.OfficialCPNotReadyWarning())
 		}
 	}
 	service := s.app.blueprintAgentWorkflowService()
