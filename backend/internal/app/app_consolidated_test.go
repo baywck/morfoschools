@@ -10,17 +10,6 @@ import (
 
 // From agent_context_helpers_test.go
 // From agent_context_pack_test.go
-func TestAgentContextPackCanUseSessionScopeWhenActiveExamMissing(t *testing.T) {
-	app := &App{}
-	// Unit-level guard for the exact scope format used by exam-scoped AI sessions.
-	scopeKey := "exam:148ba6ec-a7ef-4c41-8a31-a4652e36b506"
-	examID := strings.TrimSpace(strings.TrimPrefix(scopeKey, "exam:"))
-	if examID != "148ba6ec-a7ef-4c41-8a31-a4652e36b506" {
-		t.Fatalf("unexpected exam id: %q", examID)
-	}
-	_ = app
-}
-
 func TestDiscussionPromptRequiresExistingSlotContextUse(t *testing.T) {
 	prompt := (&App{}).discussionSystemPrompt(context.Background(), "", map[string]string{"examId": "exam-1"})
 	for _, want := range []string{"AgentContextPack.blueprint.slots", "nomor/nomer/no slot", "Jangan pernah berkata 'saya tidak memiliki akses langsung'", "tampilkan dulu slot"} {
