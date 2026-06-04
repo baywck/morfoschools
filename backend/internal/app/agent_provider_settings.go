@@ -216,11 +216,11 @@ func (a *App) aiSettingsTenantID(r *http.Request) string {
 }
 
 func (a *App) loadUserAISettings(ctx context.Context, userID string) (aiProviderSettingsResponse, error) {
-	return agentruntime.LoadUserAISettings(ctx, a.db, userID)
+	return agentruntime.LoadUserAISettings(ctx, agentruntime.NewSQLStore(a.db), userID)
 }
 
 func (a *App) loadTenantAISettings(ctx context.Context, tenantID string) (aiProviderSettingsResponse, error) {
-	return agentruntime.LoadTenantAISettings(ctx, a.db, tenantID)
+	return agentruntime.LoadTenantAISettings(ctx, agentruntime.NewSQLStore(a.db), tenantID)
 }
 
 func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
@@ -228,11 +228,11 @@ func (a *App) saveUserAISettings(ctx context.Context, auth *AuthContext, req aiP
 	if auth.EffectiveTenantID != nil {
 		tenantID = *auth.EffectiveTenantID
 	}
-	return agentruntime.SaveUserAISettings(ctx, a.db, agentruntime.SaveUserAISettingsInput{UserID: auth.UserID, EffectiveTenantID: tenantID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
+	return agentruntime.SaveUserAISettings(ctx, agentruntime.NewSQLStore(a.db), agentruntime.SaveUserAISettingsInput{UserID: auth.UserID, EffectiveTenantID: tenantID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
 }
 
 func (a *App) saveTenantAISettings(ctx context.Context, auth *AuthContext, tenantID string, req aiProviderSettingsRequest) (aiProviderSettingsResponse, map[string]string, error) {
-	return agentruntime.SaveTenantAISettings(ctx, a.db, agentruntime.SaveTenantAISettingsInput{TenantID: tenantID, UserID: auth.UserID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
+	return agentruntime.SaveTenantAISettings(ctx, agentruntime.NewSQLStore(a.db), agentruntime.SaveTenantAISettingsInput{TenantID: tenantID, UserID: auth.UserID, Request: req, Encrypt: a.encryptAIKey, Decrypt: a.decryptAIKey, FetchModels: ai.FetchModels})
 }
 
 func (a *App) resolveAIProvider(ctx context.Context, auth *AuthContext, tenantID string) (resolvedAIProvider, error) {

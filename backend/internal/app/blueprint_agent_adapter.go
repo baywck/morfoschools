@@ -203,7 +203,7 @@ func (s blueprintAgentStoreAdapter) editSlotsProposalDeps() blueprint.EditSlotsP
 }
 
 func (s blueprintAgentStoreAdapter) persistBlueprintProposal(ctx context.Context, input blueprint.PersistProposalInput) (string, error) {
-	return agentruntime.CreateProposal(ctx, s.app.db, agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
+	return agentruntime.CreateProposal(ctx, agentruntime.NewSQLStore(s.app.db), agentruntime.NewCreateProposalInput(input.TenantID, input.UserID, input.SessionID, input.Workflow, input.Args, input.Preview))
 }
 
 func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
