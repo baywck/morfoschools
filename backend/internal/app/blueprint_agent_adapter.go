@@ -132,7 +132,7 @@ func (s blueprintAgentStoreAdapter) CreateProposal(ctx context.Context, req blue
 	if err != nil {
 		return blueprint.ProposalRef{}, err
 	}
-	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(orchestrator.WorkflowCreateBlueprintSlots), ToolName: string(orchestrator.WorkflowCreateBlueprintSlots), Preview: preview, ConfirmationText: preview}, nil
+	return blueprint.NewProposalRef(proposalID, string(orchestrator.WorkflowCreateBlueprintSlots), preview), nil
 }
 
 type blueprintAgentLLMAdapter struct {
@@ -210,7 +210,7 @@ func (s blueprintAgentStoreAdapter) createEditBlueprintSlotsProposal(ctx context
 	if err != nil {
 		return blueprint.ProposalRef{}, err
 	}
-	return blueprint.ProposalRef{ID: proposalID, ProposalID: proposalID, Workflow: string(workflow), ToolName: string(workflow), Preview: preview, ConfirmationText: preview}, nil
+	return blueprint.NewProposalRef(proposalID, string(workflow), preview), nil
 }
 
 func slotPayloadFromDraft(slot blueprint.SlotDraft) slotPayload {
