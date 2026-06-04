@@ -13,9 +13,7 @@ import (
 	subjectsmodule "morfoschools/backend/internal/modules/subjects"
 )
 
-type agentIntentResponse = orchestrator.IntentResponse
-
-func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) (agentIntentResponse, error) {
+func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) (orchestrator.IntentResponse, error) {
 	prompt := orchestrator.BuildIntentExtractorPrompt(orchestrator.IntentExtractorPromptInput{
 		SubjectsJSON:     a.agentSubjectCatalog(ctx, tenantID),
 		ActiveEntities:   req.Shadow.ActiveEntities,
@@ -24,19 +22,19 @@ func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, r
 	messages := []llmMessage{{Role: "system", Content: prompt}, {Role: "user", Content: req.Message}}
 	provider, providerErr := a.resolveAIProvider(ctx, &AuthContext{UserID: userID, Roles: roles, EffectiveTenantID: &tenantID}, tenantID)
 	if providerErr != nil {
-		return agentIntentResponse{}, providerErr
+		return orchestrator.IntentResponse{}, providerErr
 	}
 	resp, err := a.callLLMWithProvider(ctx, provider, messages)
 	if err != nil {
-		return agentIntentResponse{}, err
+		return orchestrator.IntentResponse{}, err
 	}
 	if len(resp.Choices) == 0 {
-		return agentIntentResponse{}, orchestrator.EmptyIntentResponseError()
+		return orchestrator.IntentResponse{}, orchestrator.EmptyIntentResponseError()
 	}
 	content := orchestrator.ExtractJSONObject(resp.Choices[0].Message.Content)
-	var out agentIntentResponse
+	var out orchestrator.IntentResponse
 	if err := orchestrator.DecodeJSONBytes([]byte(content), &out); err != nil {
-		return agentIntentResponse{}, err
+		return orchestrator.IntentResponse{}, err
 	}
 	if orchestrator.EmptyJSONArgsNeeded(out.Args) {
 		out.Args = orchestrator.EmptyJSONArgs()
@@ -118,7 +116,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	return a.createAgentProposalFromIntentResponse(w, r, tenantID, userID, sessionID, req, intent)
 }
 
-func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, intent agentIntentResponse) bool {
+func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, intent orchestrator.IntentResponse) bool {
 	workflow := orchestrator.WorkflowFromIntent(intent.Intent, intent.Workflow)
 	if !orchestrator.IsExamProposalWorkflow(workflow) {
 		return false
@@ -182,7 +180,7 @@ func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *ht
 	return true
 }
 
-func (a *App) genericAgentCreateExamIntent(intent agentIntentResponse) bool {
+func (a *App) genericAgentCreateExamIntent(intent orchestrator.IntentResponse) bool {
 	if intent.Intent != string(orchestrator.WorkflowCreateExam) && intent.Workflow != string(orchestrator.WorkflowCreateExam) {
 		return false
 	}
