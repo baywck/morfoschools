@@ -12,12 +12,7 @@ import (
 	examsmodule "morfoschools/backend/internal/modules/exams"
 )
 
-type agentIntentResponse struct {
-	Intent        string          `json:"intent"`
-	Workflow      string          `json:"workflow,omitempty"`
-	Args          json.RawMessage `json:"args"`
-	MissingFields []string        `json:"missingFields"`
-}
+type agentIntentResponse = orchestrator.IntentResponse
 
 func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest) bool {
 	lower := orchestrator.LowerMessage(req.Message)
@@ -64,7 +59,7 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 	} else if orchestrator.Workflow(classification.Workflow) == orchestrator.WorkflowCreateBlueprintSlots {
 		return false
 	} else if orchestrator.HasClassifierArgs(classification.Args) {
-		intent := agentIntentResponseFromOrchestrator(orchestrator.IntentFromClassification(classification.Workflow, classification.Args))
+		intent := orchestrator.IntentFromClassification(classification.Workflow, classification.Args)
 		return a.createAgentProposalFromIntentResponse(w, r, tenantID, userID, sessionID, req, intent)
 	}
 	intent, err := a.extractAgentIntent(r.Context(), tenantID, userID, roles, sessionID, req)
@@ -73,20 +68,16 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 			return false
 		}
 		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
-			intent = agentIntentResponseFromOrchestrator(orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs))
+			intent = orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs)
 		} else {
 			return false
 		}
 	} else if orchestrator.ShouldReplaceDiscussionWithFallback(orchestrator.IntentResponseFromRaw(intent.Intent, intent.Workflow, intent.Args), lower, a.genericAgentCreateExamIntent(intent)) {
 		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), a.db, a.db, examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
-			intent = agentIntentResponseFromOrchestrator(orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs))
+			intent = orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs)
 		}
 	}
 	return a.createAgentProposalFromIntentResponse(w, r, tenantID, userID, sessionID, req, intent)
-}
-
-func agentIntentResponseFromOrchestrator(intent orchestrator.IntentResponse) agentIntentResponse {
-	return agentIntentResponse{Intent: intent.Intent, Workflow: intent.Workflow, Args: intent.Args, MissingFields: intent.MissingFields}
 }
 
 func (a *App) createAgentProposalFromIntentResponse(w http.ResponseWriter, r *http.Request, tenantID, userID, sessionID string, req aiChatRequest, intent agentIntentResponse) bool {
