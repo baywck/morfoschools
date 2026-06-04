@@ -92,13 +92,12 @@ func (a *App) handlePatchMyAISettings(w http.ResponseWriter, r *http.Request) {
 		writeValidationError(w, map[string]string{"enabled": "Enabled is required"}, r)
 		return
 	}
-	err := agentruntime.SetUserProviderEnabled(r.Context(), a.db, auth.UserID, *req.Enabled)
+	settings, err := agentruntime.PatchUserAISettingsEnabled(r.Context(), a.db, auth.UserID, *req.Enabled)
 	if err != nil {
 		a.logger.Error("patch user ai settings failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "ai_settings_failed", "Could not update AI settings", r)
 		return
 	}
-	settings, _ := a.loadUserAISettings(r.Context(), auth.UserID)
 	writeJSON(w, http.StatusOK, settings)
 }
 
@@ -175,13 +174,12 @@ func (a *App) handlePatchTenantAISettings(w http.ResponseWriter, r *http.Request
 		writeValidationError(w, map[string]string{"enabled": "Enabled is required"}, r)
 		return
 	}
-	err := agentruntime.SetTenantProviderEnabled(r.Context(), a.db, tenantID, auth.UserID, *req.Enabled)
+	settings, err := agentruntime.PatchTenantAISettingsEnabled(r.Context(), a.db, tenantID, auth.UserID, *req.Enabled)
 	if err != nil {
 		a.logger.Error("patch tenant ai settings failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "ai_settings_failed", "Could not update tenant AI settings", r)
 		return
 	}
-	settings, _ := a.loadTenantAISettings(r.Context(), tenantID)
 	writeJSON(w, http.StatusOK, settings)
 }
 
