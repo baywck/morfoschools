@@ -6,6 +6,7 @@ import (
 
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	subjectsmodule "morfoschools/backend/internal/modules/subjects"
+	"morfoschools/backend/internal/platform/sqldb"
 )
 
 func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, roles []string, sessionID string, req aiChatRequest) (agentIntentResponse, error) {
@@ -38,7 +39,7 @@ func (a *App) extractAgentIntent(ctx context.Context, tenantID, userID string, r
 }
 
 func (a *App) agentSubjectCatalog(ctx context.Context, tenantID string) string {
-	rows, err := subjectsmodule.ListSubjectNames(ctx, a.db, tenantID, 50)
+	rows, err := subjectsmodule.ListSubjectNames(ctx, sqldb.New(a.db), tenantID, 50)
 	if err != nil {
 		return orchestrator.EmptySubjectCatalogJSON()
 	}
