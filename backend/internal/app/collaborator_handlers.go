@@ -66,7 +66,7 @@ type resourceSpec struct {
 	collabTable           string // exam_collaborators, ...
 	parentFKColumn        string // exam_id, course_id, template_id
 	auditPrefix           string // "exams", "courses", "blueprint_templates"
-	requireAccess         func(w http.ResponseWriter, r *http.Request, parentID string, action AccessAction) bool
+	requireAccess         func(w http.ResponseWriter, r *http.Request, parentID string, action collabdomain.AccessAction) bool
 	moduleSpec            collabmodule.ResourceSpec
 	resolveAccessByCollab func(ctx context.Context, collabID string) (parentID string, tenantID string, err error)
 }
@@ -117,8 +117,6 @@ func (a *App) blueprintSpec() resourceSpec {
 }
 
 // --- Generic implementations ---
-
-type collabRow = collabmodule.CollaboratorRow
 
 func (a *App) listCollaborators(w http.ResponseWriter, r *http.Request, spec resourceSpec) {
 	parentID := r.PathValue("id")
@@ -453,8 +451,6 @@ func (a *App) handleTransferBlueprintOwnership(w http.ResponseWriter, r *http.Re
 	a.transferOwnership(w, r, a.blueprintSpec())
 }
 
-type AccessAction = collabdomain.AccessAction
-
 const (
 	ActionRead   = collabdomain.ActionRead
 	ActionWrite  = collabdomain.ActionWrite
@@ -463,8 +459,6 @@ const (
 )
 
 // CollabRole is the granted role on a resource.
-type CollabRole = collabdomain.Role
-
 const (
 	RoleOwner           = collabdomain.RoleOwner
 	RoleEditor          = collabdomain.RoleEditor
@@ -488,11 +482,9 @@ func isTenantAdmin(auth *AuthContext) bool {
 // ResourceAccess describes the highest-priority role the caller has on
 // a given resource, plus a boolean per action it implies. Returned by
 // the resolver functions and consumed by the require* helpers.
-type ResourceAccess = collabdomain.ResourceAccess
-
 // roleAccess maps a role to its action set. Centralized here so the
 // access matrix stays in one place.
-func roleAccess(role CollabRole) ResourceAccess {
+func roleAccess(role collabdomain.Role) collabdomain.ResourceAccess {
 	return collabdomain.RoleAccess(role)
 }
 
@@ -504,9 +496,9 @@ func roleAccess(role CollabRole) ResourceAccess {
 // not exist; the caller maps that to 404.
 func (a *App) resolveExamAccess(
 	ctx context.Context, tenantID string, auth *AuthContext, examID string,
-) (ResourceAccess, error) {
+) (collabdomain.ResourceAccess, error) {
 	if tenantID == "" || examID == "" || auth == nil || auth.UserID == "" {
-		return ResourceAccess{}, nil
+		return collabdomain.ResourceAccess{}, nil
 	}
 
 	return collabmodule.ResolveExamAccess(ctx, a.db, tenantID, collabmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}, examID)
@@ -515,9 +507,9 @@ func (a *App) resolveExamAccess(
 // resolveCourseAccess: same shape as exam, no subject fallback.
 func (a *App) resolveCourseAccess(
 	ctx context.Context, tenantID string, auth *AuthContext, courseID string,
-) (ResourceAccess, error) {
+) (collabdomain.ResourceAccess, error) {
 	if tenantID == "" || courseID == "" || auth == nil || auth.UserID == "" {
-		return ResourceAccess{}, nil
+		return collabdomain.ResourceAccess{}, nil
 	}
 	return collabmodule.ResolveCourseAccess(ctx, a.db, tenantID, collabmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}, courseID)
 }
@@ -526,9 +518,9 @@ func (a *App) resolveCourseAccess(
 // inherit access from their parent exam — see resolveExamAccess.
 func (a *App) resolveBlueprintAccess(
 	ctx context.Context, tenantID string, auth *AuthContext, templateID string,
-) (ResourceAccess, error) {
+) (collabdomain.ResourceAccess, error) {
 	if tenantID == "" || templateID == "" || auth == nil || auth.UserID == "" {
-		return ResourceAccess{}, nil
+		return collabdomain.ResourceAccess{}, nil
 	}
 	return collabmodule.ResolveBlueprintTemplateAccess(ctx, a.db, tenantID, collabmodule.AuthContext{UserID: auth.UserID, Roles: auth.Roles}, templateID)
 }
@@ -540,7 +532,7 @@ func (a *App) resolveBlueprintAccess(
 //
 // Returns true when the action is allowed.
 func (a *App) requireExamAccess(
-	w http.ResponseWriter, r *http.Request, examID string, action AccessAction,
+	w http.ResponseWriter, r *http.Request, examID string, action collabdomain.AccessAction,
 ) bool {
 	tenantID := a.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
@@ -558,7 +550,7 @@ func (a *App) requireExamAccess(
 }
 
 func (a *App) requireCourseAccess(
-	w http.ResponseWriter, r *http.Request, courseID string, action AccessAction,
+	w http.ResponseWriter, r *http.Request, courseID string, action collabdomain.AccessAction,
 ) bool {
 	tenantID := a.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
@@ -576,7 +568,7 @@ func (a *App) requireCourseAccess(
 }
 
 func (a *App) requireBlueprintAccess(
-	w http.ResponseWriter, r *http.Request, templateID string, action AccessAction,
+	w http.ResponseWriter, r *http.Request, templateID string, action collabdomain.AccessAction,
 ) bool {
 	tenantID := a.RequireEffectiveTenant(w, r)
 	if tenantID == "" {
@@ -601,7 +593,7 @@ func (a *App) requireBlueprintAccess(
 //   - Has the action → return true silently.
 func enforceAccess(
 	w http.ResponseWriter, r *http.Request,
-	access ResourceAccess, action AccessAction, resourceLabel string,
+	access collabdomain.ResourceAccess, action collabdomain.AccessAction, resourceLabel string,
 ) bool {
 	if access.Allows(action) {
 		return true
@@ -633,8 +625,8 @@ func (a *App) canAccessExamReadBatch(
 
 func (a *App) examAccessBatch(
 	ctx context.Context, tenantID string, auth *AuthContext, examIDs []string,
-) map[string]ResourceAccess {
-	out := make(map[string]ResourceAccess, len(examIDs))
+) map[string]collabdomain.ResourceAccess {
+	out := make(map[string]collabdomain.ResourceAccess, len(examIDs))
 	if len(examIDs) == 0 || auth == nil || auth.UserID == "" {
 		return out
 	}
