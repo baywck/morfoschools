@@ -11,6 +11,17 @@ func HasPermission(permissions []string, permission string) bool {
 	return false
 }
 
+func HasAnyRole(roles []string, allowed ...string) bool {
+	for _, have := range roles {
+		for _, want := range allowed {
+			if have == want {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func LoadRolesAndPermissions(ctx context.Context, db Queryer, userID string, tenantID *string) ([]string, []string, error) {
 	var roles []string
 	var perms []string

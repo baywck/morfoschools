@@ -446,24 +446,10 @@ func (a *App) requirePlatformCPWrite(w http.ResponseWriter, r *http.Request) boo
 		writeErrorJSON(w, http.StatusUnauthorized, "unauthenticated", "Not authenticated", r)
 		return false
 	}
-	if auth.IsPlatformAdmin || hasAnyRole(auth, "master_admin", "platform_admin") {
+	if auth.IsPlatformAdmin || identitymodule.HasAnyRole(auth.Roles, "master_admin", "platform_admin") {
 		return true
 	}
 	writeErrorJSON(w, http.StatusForbidden, "forbidden", "Only platform admins can modify official CP master data", r)
-	return false
-}
-
-func hasAnyRole(auth *AuthContext, roles ...string) bool {
-	if auth == nil {
-		return false
-	}
-	for _, have := range auth.Roles {
-		for _, want := range roles {
-			if have == want {
-				return true
-			}
-		}
-	}
 	return false
 }
 
