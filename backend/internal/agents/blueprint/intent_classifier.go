@@ -99,6 +99,10 @@ func classifyFallback(req Request, state TurnState) Mode {
 	return Classify(req)
 }
 
+func IsDraftAcceptanceMessage(message string) bool {
+	return isShortAcceptance(strings.ToLower(message))
+}
+
 func isShortAcceptance(lower string) bool {
 	clean := strings.TrimSpace(strings.Trim(lower, ".!?,;: "))
 	if clean == "" || len([]rune(clean)) > 24 {

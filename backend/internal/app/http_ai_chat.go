@@ -114,9 +114,11 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	}
 	req.SessionID = sessionID
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleUser(), req.Message, orchestrator.ZeroTokenUsage())
-	if a.tryConfirmLatestAgentProposalFromChat(w, r, tenantID, auth.UserID, sessionID, req.Message) {
-		_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, auth.UserID)
-		return
+	if !(orchestrator.ActiveExamID(req.Shadow.ActiveEntities) != "" && blueprint.IsDraftAcceptanceMessage(req.Message)) {
+		if a.tryConfirmLatestAgentProposalFromChat(w, r, tenantID, auth.UserID, sessionID, req.Message) {
+			_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, auth.UserID)
+			return
+		}
 	}
 	if a.tryHandleBlueprintAgentDiscussion(w, r, tenantID, auth.UserID, auth.Roles, sessionID, req) {
 		return
