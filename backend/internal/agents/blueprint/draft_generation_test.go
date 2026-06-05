@@ -36,7 +36,12 @@ func (l draftTestLLM) Complete(ctx context.Context, req LLMRequest) (LLMResponse
 	return LLMResponse{}, nil
 }
 func (l draftTestLLM) CompleteJSON(ctx context.Context, req LLMRequest, out any) error {
-	*out.(*SlotDraftJSONOutput) = SlotDraftJSONOutput{Topic: "Teks editorial", Slots: []SlotDraft{{Position: 1, CapaianPembelajaran: "CP resmi Membaca", ElemenCP: "Membaca", TujuanPembelajaran: "Peserta didik dapat menganalisis struktur teks editorial berdasarkan kriteria struktur teks dengan tepat.", MateriPokok: "Struktur teks editorial", CognitiveLevel: "C4", IndikatorSoal: "Disajikan teks editorial, peserta didik dapat menganalisis struktur teks dengan tepat.", QuestionType: "multiple_choice", Points: 1}}}
+	switch v := out.(type) {
+	case *TurnIntentJSONOutput:
+		*v = TurnIntentJSONOutput{Intent: IntentDraftBlueprintSlots, Confidence: 0.95}
+	case *SlotDraftJSONOutput:
+		*v = SlotDraftJSONOutput{Topic: "Teks editorial", Slots: []SlotDraft{{Position: 1, CapaianPembelajaran: "CP resmi Membaca", ElemenCP: "Membaca", TujuanPembelajaran: "Peserta didik dapat menganalisis struktur teks editorial berdasarkan kriteria struktur teks dengan tepat.", MateriPokok: "Struktur teks editorial", CognitiveLevel: "C4", IndikatorSoal: "Disajikan teks editorial, peserta didik dapat menganalisis struktur teks dengan tepat.", QuestionType: "multiple_choice", Points: 1}}}
+	}
 	return nil
 }
 

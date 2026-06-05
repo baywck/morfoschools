@@ -30,7 +30,6 @@ func (a *Agent) CanHandle(req Request) bool {
 }
 
 func (a *Agent) Handle(ctx context.Context, req Request) (Response, error) {
-	mode := Classify(req)
 	if a.store == nil || a.llm == nil {
 		return Response{}, fmt.Errorf("blueprint agent dependencies are not configured")
 	}
@@ -38,6 +37,12 @@ func (a *Agent) Handle(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
+	ledger, err := a.store.LoadDraftLedger(ctx, req.TenantID, req.SessionID, req.ExamID)
+	if err != nil {
+		return Response{}, err
+	}
+	bpCtx.Drafts = EnsureDraftLedgerVersion(ledger)
+	mode := a.classifyTurn(ctx, req, bpCtx)
 	if mode == ModeAudit {
 		audit, err := a.store.LoadAuditFacts(ctx, req.TenantID, req.ExamID)
 		if err != nil {
