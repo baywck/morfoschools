@@ -34,6 +34,8 @@ interface StimulusPickerProps {
   examId?: string;
   /** Called when user picks an existing or newly-created stimulus. */
   onSelect: (stimulus: Stimulus) => void;
+  /** Called as the inline draft changes, so parent save can persist it with the question. */
+  onDraftChange?: (draft: { title: string; body: string; hasText: boolean }) => void;
   /** Called when user clears selection. */
   onClear?: () => void;
   /** Optional title shown at the top. */
@@ -44,6 +46,7 @@ export function StimulusPicker({
   value,
   examId,
   onSelect,
+  onDraftChange,
   onClear,
   title,
 }: StimulusPickerProps) {
@@ -91,6 +94,10 @@ export function StimulusPicker({
   const newBodyHasText =
     newBody.replace(/<[^>]+>/g, "").replace(/\s+/g, "").length > 0;
 
+  useEffect(() => {
+    onDraftChange?.({ title: newTitle, body: newBody, hasText: newTitle.trim().length > 0 || newBodyHasText });
+  }, [newTitle, newBody, newBodyHasText, onDraftChange]);
+
   async function handleCreate() {
     if (!newTitle.trim() || !newBodyHasText) {
       toast({
@@ -135,6 +142,7 @@ export function StimulusPicker({
     onSelect(created);
     setNewTitle("");
     setNewBody("");
+    onDraftChange?.({ title: "", body: "", hasText: false });
     setTab("new");
     toast({ tone: "success", title: "Stimulus disimpan" });
   }
@@ -267,6 +275,7 @@ export function StimulusPicker({
               onClick={() => {
                 setNewTitle("");
                 setNewBody("");
+                onDraftChange?.({ title: "", body: "", hasText: false });
               }}
               disabled={creating}
               className="h-8 rounded-md px-2.5 text-[11px] font-medium text-[var(--muted-foreground)] hover:bg-[var(--muted)] disabled:opacity-50 transition-colors"

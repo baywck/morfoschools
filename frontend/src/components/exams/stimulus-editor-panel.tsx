@@ -27,6 +27,7 @@ export interface StimulusEditorPanelProps {
   onDelete: () => void;
   deleteLabel?: string;
   onSelect: (stimulus: Stimulus) => void;
+  onDraftChange?: (draft: { title: string; body: string; hasText: boolean }) => void;
   onClear: () => void;
   onOpenLibrary: () => void;
   onCloseLibrary: () => void;
@@ -51,6 +52,7 @@ export function StimulusEditorPanel({
   onDelete,
   deleteLabel = "Hapus stimulus",
   onSelect,
+  onDraftChange,
   onClear,
   onOpenLibrary,
   onCloseLibrary,
@@ -194,7 +196,7 @@ export function StimulusEditorPanel({
             </>
           ) : (
             <div className="px-3 pb-3 pt-3">
-              <StimulusPicker value={stimulusId} examId={examId} onSelect={onSelect} onClear={onClear} />
+              <StimulusPicker value={stimulusId} examId={examId} onSelect={onSelect} onDraftChange={onDraftChange} onClear={onClear} />
             </div>
           )}
         </div>

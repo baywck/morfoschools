@@ -40,6 +40,7 @@ import {
   archiveStimulus,
   createQuestion,
   createQuestionFromSlot,
+  createStimulus,
   getStimulus,
   promoteStimulus,
   updateQuestion,
@@ -178,6 +179,7 @@ export function QuestionAccordion({
     question?.stimulus?.title ?? null,
   );
   const [stimulusBody, setStimulusBody] = useState("");
+  const [stimulusDraft, setStimulusDraft] = useState({ title: "", body: "", hasText: false });
   const [savingStimulus, setSavingStimulus] = useState(false);
   const [showStimulusLibrary, setShowStimulusLibrary] = useState(false);
   const [saveStimulusToLibrary, setSaveStimulusToLibrary] = useState(false);
@@ -254,6 +256,7 @@ export function QuestionAccordion({
     setStimulusId(question?.stimulus?.id ?? null);
     setStimulusTitle(question?.stimulus?.title ?? null);
     setStimulusBody("");
+    setStimulusDraft({ title: "", body: "", hasText: false });
     const meta = slot ?? question?.slot ?? null;
     setKkCP(meta?.capaianPembelajaran ?? "");
     setKkElemen(meta?.elemenCp ?? "");
@@ -412,6 +415,33 @@ export function QuestionAccordion({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stimulusId, isInsideGroup]);
 
+  async function ensureDraftStimulusSelected() {
+    if (isInsideGroup || stimulusId || !stimulusDraft.hasText) return true;
+    const title = stimulusDraft.title.trim();
+    const bodyHasText = stimulusDraft.body.replace(/<[^>]+>/g, "").replace(/\s+/g, "").length > 0;
+    if (!title || !bodyHasText) {
+      setErrors({ stimulusId: "Lengkapi judul dan isi stimulus, lalu simpan soal lagi." });
+      return false;
+    }
+    setSavingStimulus(true);
+    const res = await createStimulus({
+      title,
+      content: stimulusDraft.body,
+      lifecycle: "exam_scoped",
+      parentExamId: examId,
+    });
+    setSavingStimulus(false);
+    if (res.error || !res.data) {
+      setErrors({ stimulusId: res.error?.message ?? "Stimulus gagal dibuat" });
+      return false;
+    }
+    setStimulusId(res.data.id);
+    setStimulusTitle(title);
+    setStimulusBody(stimulusDraft.body);
+    setStimulusDraft({ title: "", body: "", hasText: false });
+    return res.data.id;
+  }
+
   async function handleSave() {
     if (!content.trim()) {
       setErrors({ content: "Konten soal tidak boleh kosong" });
@@ -431,6 +461,9 @@ export function QuestionAccordion({
         return;
       }
     }
+    const ensuredStimulusID = await ensureDraftStimulusSelected();
+    if (!ensuredStimulusID) return;
+
     setErrors({});
     setSaving(true);
 
@@ -461,8 +494,9 @@ export function QuestionAccordion({
         if (stimulusId !== initial) {
           payload.stimulusId = stimulusId ?? "";
         }
-      } else if (stimulusId) {
-        payload.stimulusId = stimulusId;
+      } else {
+        const selectedStimulusID = typeof ensuredStimulusID === "string" ? ensuredStimulusID : stimulusId;
+        if (selectedStimulusID) payload.stimulusId = selectedStimulusID;
       }
     }
 
@@ -710,32 +744,41 @@ export function QuestionAccordion({
 
           {/* 2. Stimulus subsection (per-question only) */}
           {!isInsideGroup && (
-            <StimulusEditorPanel
-              canEdit={canEdit}
-              open={stimulusOpen}
-              examId={examId}
-              stimulusId={stimulusId}
-              title={stimulusTitle}
-              body={stimulusBody}
-              saving={savingStimulus}
-              saveToLibrary={saveStimulusToLibrary}
-              showLibrary={showStimulusLibrary}
-              onToggle={handleOpenStimulusEditor}
-              onTitleChange={setStimulusTitle}
-              onBodyChange={setStimulusBody}
-              onSaveToLibraryChange={setSaveStimulusToLibrary}
-              onSave={handleSaveStimulusSnapshot}
-              onDelete={handleDeleteStimulus}
-              onSelect={handleSelectStimulus}
-              onClear={() => {
-                setStimulusId(null);
-                setStimulusTitle(null);
-                setStimulusBody("");
-              }}
-              onOpenLibrary={() => setShowStimulusLibrary(true)}
-              onCloseLibrary={() => setShowStimulusLibrary(false)}
-              onSelectLibrary={handleUseLibraryStimulus}
-            />
+            <div className="space-y-1.5">
+              <StimulusEditorPanel
+                canEdit={canEdit}
+                open={stimulusOpen}
+                examId={examId}
+                stimulusId={stimulusId}
+                title={stimulusTitle}
+                body={stimulusBody}
+                saving={savingStimulus}
+                saveToLibrary={saveStimulusToLibrary}
+                showLibrary={showStimulusLibrary}
+                onToggle={handleOpenStimulusEditor}
+                onTitleChange={setStimulusTitle}
+                onBodyChange={setStimulusBody}
+                onSaveToLibraryChange={setSaveStimulusToLibrary}
+                onDraftChange={setStimulusDraft}
+                onSave={handleSaveStimulusSnapshot}
+                onDelete={handleDeleteStimulus}
+                onSelect={handleSelectStimulus}
+                onClear={() => {
+                  setStimulusId(null);
+                  setStimulusTitle(null);
+                  setStimulusBody("");
+                  setStimulusDraft({ title: "", body: "", hasText: false });
+                }}
+                onOpenLibrary={() => setShowStimulusLibrary(true)}
+                onCloseLibrary={() => setShowStimulusLibrary(false)}
+                onSelectLibrary={handleUseLibraryStimulus}
+              />
+              {errors.stimulusId && (
+                <p className="text-[11px] font-medium text-[var(--danger)]" role="alert">
+                  {errors.stimulusId}
+                </p>
+              )}
+            </div>
           )}
 
           {/* 3. Konten Soal — rich text editor with LaTeX */}
