@@ -43,6 +43,9 @@ func (a *Agent) classifyTurn(ctx context.Context, req Request, bpCtx Context) Mo
 	state := turnStateFromContext(req, bpCtx)
 	prompt := IntentClassifierPrompt()
 	var out TurnIntentJSONOutput
+	if state.HasActiveDraft && isShortAcceptance(strings.ToLower(req.Message)) {
+		return ModeCreateProposal
+	}
 	if err := a.llm.CompleteJSON(ctx, LLMRequest{SystemPrompt: prompt, UserPrompt: req.Message, Context: contextWithTurnState(bpCtx, state), Mode: ModeDiscuss}, &out); err == nil {
 		if mode, ok := modeFromTurnIntent(out.Intent, state); ok {
 			return mode
