@@ -118,6 +118,26 @@ def main() -> int:
         section_id = first_id(sections)
     print("PASS create exam + default section")
 
+    users = c.request("GET", "/api/v1/users?search=teacher%40morfoschools.local")
+    teacher_id = ""
+    for row in users.get("data", []):
+        if row.get("email") == "teacher@morfoschools.local":
+            teacher_id = str(row["id"])
+            break
+    if not teacher_id:
+        raise AssertionError(f"teacher demo user not found in /users response: {users}")
+    collab = c.request("POST", f"/api/v1/exams/{exam_id}/collaborators", {
+        "userId": teacher_id,
+        "role": "viewer",
+    }, expect=(201,))
+    collab_id = data_id(collab)
+    c.request("PATCH", f"/api/v1/exam-collaborators/{collab_id}", {"role": "editor"}, expect=(200,))
+    listed_collabs = c.request("GET", f"/api/v1/exams/{exam_id}/collaborators")
+    if not any((row.get("userId") or row.get("UserID")) == teacher_id and (row.get("role") or row.get("Role")) == "editor" for row in listed_collabs.get("collaborators", [])):
+        raise AssertionError(f"updated collaborator not found: {listed_collabs}")
+    c.request("DELETE", f"/api/v1/exam-collaborators/{collab_id}", expect=(200,))
+    print("PASS collaborator invite/update/list/remove")
+
     stimulus = c.request("POST", "/api/v1/stimuli", {
         "title": f"E2E Stimulus {run_id}",
         "content": "Bacalah teks pendek ini untuk menjawab soal.",
