@@ -775,7 +775,7 @@ export function QuestionAccordion({
                   {errors.options}
                   {type === "multiple_choice" && (
                     <span className="mt-0.5 block text-[10.5px] font-normal opacity-90">
-                      Pilihan ganda boleh memakai 2–10 opsi. Default saat membuat soal adalah 4 opsi.
+                      Pilihan ganda boleh memakai 2–10 opsi. Default saat membuat soal adalah 5 opsi.
                     </span>
                   )}
                 </div>
@@ -953,6 +953,7 @@ export function QuestionAccordion({
 function seedOptions(t: QuestionType): QuestionOption[] {
   if (t === "multiple_choice") {
     return [
+      { content: "", isCorrect: false },
       { content: "", isCorrect: false },
       { content: "", isCorrect: false },
       { content: "", isCorrect: false },
