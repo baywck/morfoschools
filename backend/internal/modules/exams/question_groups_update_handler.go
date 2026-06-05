@@ -1,10 +1,8 @@
 package exams
 
 import (
-	"database/sql"
 	"net/http"
 	"strconv"
-	"strings"
 )
 
 func (h *Handler) HandleUpdateQuestionGroup(w http.ResponseWriter, r *http.Request) {
@@ -166,46 +164,17 @@ func (h *Handler) HandleUpdateQuestionGroup(w http.ResponseWriter, r *http.Reque
 	// instead of duplicating.
 	var libraryStimulusID *string
 	if req.SaveToLibrary {
-		var curTitle, curBody string
-		var curStimulusID sql.NullString
-		var curLifecycle sql.NullString
-		_ = h.deps.DB.QueryRowContext(r.Context(), `
-			SELECT COALESCE(g.stimulus_title_snapshot,''), COALESCE(g.stimulus_body_snapshot,''), g.stimulus_id, s.lifecycle
-			  FROM exam_question_groups g
-			  LEFT JOIN stimuli s ON s.id = g.stimulus_id
-			 WHERE g.id = $1 AND g.tenant_id = $2`,
-			groupID, tenantID,
-		).Scan(&curTitle, &curBody, &curStimulusID, &curLifecycle)
-		if strings.TrimSpace(curTitle) == "" || strings.TrimSpace(curBody) == "" {
-			h.deps.WriteError(w, http.StatusBadRequest, "invalid_request",
-				"Stimulus title + body harus diisi sebelum dimasukkan ke library", r)
+		promotedID, fields, err := h.promoteQuestionGroupSnapshotToLibrary(r, tenantID, groupID, auth.UserID)
+		if len(fields) > 0 {
+			h.deps.WriteValidation(w, fields, r)
 			return
 		}
-		if curStimulusID.Valid && curLifecycle.String == "shared" {
-			// Already in library — update master row in place.
-			_, _ = h.deps.DB.ExecContext(r.Context(),
-				`UPDATE stimuli SET title=$1, content=$2, updated_at=now() WHERE id=$3 AND tenant_id=$4`,
-				curTitle, curBody, curStimulusID.String, tenantID)
-			libraryStimulusID = &curStimulusID.String
-		} else {
-			// Create new shared stimulus + relink group.
-			var newStimID string
-			if err := h.deps.DB.QueryRowContext(r.Context(), `
-				INSERT INTO stimuli (tenant_id, owner_user_id, type, title, content, lifecycle)
-				VALUES ($1, $2, 'text', $3, $4, 'shared')
-				RETURNING id::text`,
-				tenantID, auth.UserID, curTitle, curBody,
-			).Scan(&newStimID); err != nil {
-				h.deps.WriteError(w, http.StatusInternalServerError, "library_promote_failed",
-					"Could not create shared stimulus", r)
-				return
-			}
-			_, _ = h.deps.DB.ExecContext(r.Context(),
-				`UPDATE exam_question_groups SET stimulus_id = $1, group_type = 'stimulus', updated_at = now()
-				 WHERE id = $2 AND tenant_id = $3`,
-				newStimID, groupID, tenantID)
-			libraryStimulusID = &newStimID
+		if err != nil {
+			h.deps.WriteError(w, http.StatusInternalServerError, "library_promote_failed",
+				"Could not save stimulus to library", r)
+			return
 		}
+		libraryStimulusID = promotedID
 	}
 
 	h.deps.Audit(r, &tenantID, auth.UserID, "groups.update", "exam_question_group", groupID)

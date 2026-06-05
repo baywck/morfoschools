@@ -45,6 +45,11 @@ type DBTX interface {
 	Execer
 }
 
+type QueryExecer interface {
+	Queryer
+	Execer
+}
+
 type AuthContext struct {
 	UserID string
 	Roles  []string
