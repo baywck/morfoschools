@@ -1,8 +1,9 @@
 package exams
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
-	"strconv"
 )
 
 // Question moves + question groups (ADR-0012).
@@ -93,56 +94,23 @@ func (h *Handler) HandleMoveQuestion(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Single transaction: section, group, sortOrder. Slot binding is
-	// preserved by omission (we never touch blueprint_slot_id here).
-	tx, err := h.deps.DB.BeginTx(r.Context(), nil)
+	result, err := MoveQuestion(r.Context(), h.deps.DB, MoveQuestionInput{
+		TenantID:   tenantID,
+		QuestionID: req.QuestionID,
+		SectionID:  req.SectionID,
+		GroupID:    req.GroupID,
+		SortOrder:  req.SortOrder,
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Question not found", r)
+		return
+	}
 	if err != nil {
 		h.deps.WriteError(w, http.StatusInternalServerError, "move_failed", "Could not move question", r)
 		return
 	}
-	defer tx.Rollback()
-
-	parts := []string{"updated_at = now()"}
-	args := []any{}
-	idx := 1
-	add := func(col string, val any) {
-		parts = append(parts, col+" = $"+strconv.Itoa(idx))
-		args = append(args, val)
-		idx++
-	}
-	if req.SectionID != nil {
-		if *req.SectionID == "" {
-			parts = append(parts, "section_id = NULL")
-		} else {
-			add("section_id", *req.SectionID)
-		}
-	}
-	if req.GroupID != nil {
-		if *req.GroupID == "" {
-			parts = append(parts, "group_id = NULL")
-		} else {
-			add("group_id", *req.GroupID)
-		}
-	}
-	if req.SortOrder != nil {
-		add("sort_order", *req.SortOrder)
-	}
-	if len(args) == 0 && req.SectionID == nil && req.GroupID == nil && req.SortOrder == nil {
+	if !result.Changed {
 		h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": req.QuestionID, "status": "no_change"})
-		return
-	}
-
-	q := "UPDATE exam_questions SET " + joinComma(parts) +
-		" WHERE id = $" + strconv.Itoa(idx) +
-		" AND tenant_id = $" + strconv.Itoa(idx+1)
-	args = append(args, req.QuestionID, tenantID)
-	if _, err := tx.ExecContext(r.Context(), q, args...); err != nil {
-		h.deps.WriteError(w, http.StatusInternalServerError, "move_failed", "Could not move question", r)
-		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		h.deps.WriteError(w, http.StatusInternalServerError, "move_failed", "Could not finalize move", r)
 		return
 	}
 
