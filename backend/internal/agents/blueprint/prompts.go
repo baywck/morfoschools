@@ -40,10 +40,15 @@ func DraftPrompt(policy Policy) string {
 - Use compact card format, not markdown tables.
 
 Required draft slot format:
-1. Elemen · Cx · Bentuk
+1. Elemen · Cx · Bentuk · points N
 Materi: ...
 TP: ...
-Indikator: ...`, policy.MaxDraftSlots, policy.MaxProposalSlots))
+Indikator: ...
+
+Important:
+- You, the LLM, must choose every pedagogical value from the user's context and official curriculum context.
+- Backend will not invent missing CP/TP/materi/indikator/questionType/points.
+- If context is insufficient, ask follow-up questions instead of fabricating.`, policy.MaxDraftSlots, policy.MaxProposalSlots))
 }
 
 func AuditPrompt(policy Policy) string {
@@ -75,7 +80,8 @@ Output shape exactly:
 {"topic":"...","slots":[{"position":1,"capaianPembelajaran":"...","elemenCp":"...","tujuanPembelajaran":"...","materiPokok":"...","cognitiveLevel":"C4","indikatorSoal":"Disajikan ... peserta didik dapat ...","questionType":"multiple_choice","points":1}]}
 
 QuestionType values: multiple_choice, true_false, short_answer, essay.
-Default questionType: multiple_choice.
-Default points: 1.
+Points must be a positive number chosen by you from user intent/context.
+Do not rely on backend defaults. Backend must not invent missing pedagogical values.
+If the user's context is insufficient to produce valid Kurikulum Merdeka slots, return {"topic":"...","slots":[]} rather than fabricating.
 Do not write prose outside JSON.`)
 }

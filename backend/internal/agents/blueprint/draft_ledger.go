@@ -68,12 +68,6 @@ func normalizeDraftSlots(slots []SlotDraft, now time.Time) []SlotDraft {
 		if slot.Position <= 0 {
 			slot.Position = i + 1
 		}
-		if slot.QuestionType == "" {
-			slot.QuestionType = "multiple_choice"
-		}
-		if slot.Points <= 0 {
-			slot.Points = 1
-		}
 		if slot.CreatedAt.IsZero() {
 			slot.CreatedAt = now
 		}

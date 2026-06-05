@@ -19,15 +19,15 @@ func TestDraftLedgerLatestAndSelectSlots(t *testing.T) {
 	}
 }
 
-func TestNewDraftEntryNormalizesDefaults(t *testing.T) {
+func TestNewDraftEntryNormalizesPositionOnly(t *testing.T) {
 	entry := NewDraftEntry("session-1", "exam-1", []SlotDraft{{}}, DraftSourceAssistant, time.Now().UTC())
 	if entry.Slots[0].Position != 1 {
 		t.Fatalf("position = %d, want 1", entry.Slots[0].Position)
 	}
-	if entry.Slots[0].QuestionType != "multiple_choice" {
-		t.Fatalf("questionType = %q", entry.Slots[0].QuestionType)
+	if entry.Slots[0].QuestionType != "" {
+		t.Fatalf("backend must not invent questionType, got %q", entry.Slots[0].QuestionType)
 	}
-	if entry.Slots[0].Points != 1 {
-		t.Fatalf("points = %v", entry.Slots[0].Points)
+	if entry.Slots[0].Points != 0 {
+		t.Fatalf("backend must not invent points, got %v", entry.Slots[0].Points)
 	}
 }
