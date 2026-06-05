@@ -43,7 +43,7 @@ func (a *Agent) classifyTurn(ctx context.Context, req Request, bpCtx Context) Mo
 	state := turnStateFromContext(req, bpCtx)
 	prompt := IntentClassifierPrompt()
 	var out TurnIntentJSONOutput
-	if state.HasActiveDraft && isShortAcceptance(strings.ToLower(req.Message)) {
+	if state.HasActiveDraft && isDraftProposalAcceptance(req.Message) {
 		return ModeCreateProposal
 	}
 	if err := a.llm.CompleteJSON(ctx, LLMRequest{SystemPrompt: prompt, UserPrompt: req.Message, Context: contextWithTurnState(bpCtx, state), Mode: ModeDiscuss}, &out); err == nil {
@@ -100,7 +100,24 @@ func classifyFallback(req Request, state TurnState) Mode {
 }
 
 func IsDraftAcceptanceMessage(message string) bool {
-	return isShortAcceptance(strings.ToLower(message))
+	return isDraftProposalAcceptance(message)
+}
+
+func isDraftProposalAcceptance(message string) bool {
+	lower := strings.ToLower(strings.TrimSpace(message))
+	if lower == "" || containsDraftRevisionOrNegation(lower) {
+		return false
+	}
+	if isShortAcceptance(lower) {
+		return true
+	}
+	acceptancePhrases := []string{"simpan", "save", "ajukan", "proposal", "masukkan", "masukin", "pakai", "gunakan", "jadikan", "lanjut", "lanjutkan", "gas", "setuju"}
+	return containsAny(lower, acceptancePhrases)
+}
+
+func containsDraftRevisionOrNegation(lower string) bool {
+	blockers := []string{"jangan", "tidak", "nggak", "ga ", "gak", "belum", "nanti", "tunggu", "revisi", "perbaiki", "ubah", "ganti", "edit", "kurang"}
+	return containsAny(lower, blockers)
 }
 
 func isShortAcceptance(lower string) bool {
