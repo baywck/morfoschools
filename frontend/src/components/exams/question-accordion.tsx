@@ -713,6 +713,7 @@ export function QuestionAccordion({
             <StimulusEditorPanel
               canEdit={canEdit}
               open={stimulusOpen}
+              examId={examId}
               stimulusId={stimulusId}
               title={stimulusTitle}
               body={stimulusBody}

@@ -30,6 +30,8 @@ import { cn } from "@/lib/cn";
 interface StimulusPickerProps {
   /** Currently selected stimulusId, if any. */
   value: string | null;
+  /** Exam context for fresh per-exam stimuli. Without this, new stimuli are saved to shared library. */
+  examId?: string;
   /** Called when user picks an existing or newly-created stimulus. */
   onSelect: (stimulus: Stimulus) => void;
   /** Called when user clears selection. */
@@ -40,6 +42,7 @@ interface StimulusPickerProps {
 
 export function StimulusPicker({
   value,
+  examId,
   onSelect,
   onClear,
   title,
@@ -98,10 +101,12 @@ export function StimulusPicker({
       return;
     }
     setCreating(true);
+    const lifecycle = examId ? "exam_scoped" : "shared";
     const res = await createStimulus({
       title: newTitle.trim(),
       content: newBody,
-      lifecycle: "shared",
+      lifecycle,
+      parentExamId: examId,
     });
     setCreating(false);
     if (res.error || !res.data) {
@@ -112,13 +117,22 @@ export function StimulusPicker({
       });
       return;
     }
-    // Re-fetch so the new entry surfaces in the library tab too.
-    const list = await listStimuli({ lifecycle: "shared" });
-    if (list.data) setItems(list.data.data);
-    const created = list.data?.data.find((s) => s.id === res.data!.id);
-    if (created) {
-      onSelect(created);
-    }
+    const created: Stimulus = {
+      id: res.data.id,
+      ownerUserId: "",
+      ownerName: "",
+      type: "text",
+      title: newTitle.trim(),
+      content: newBody,
+      source: null,
+      lifecycle: res.data.lifecycle,
+      parentExamId: examId ?? "",
+      usageCount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setItems((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
+    onSelect(created);
     setNewTitle("");
     setNewBody("");
     setTab("new");

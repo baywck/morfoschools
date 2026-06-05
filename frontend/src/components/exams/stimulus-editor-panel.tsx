@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 export interface StimulusEditorPanelProps {
   canEdit: boolean;
   open: boolean;
+  examId?: string;
   stimulusId: string | null;
   title: string | null;
   body: string;
@@ -35,6 +36,7 @@ export interface StimulusEditorPanelProps {
 export function StimulusEditorPanel({
   canEdit,
   open,
+  examId,
   stimulusId,
   title,
   body,
@@ -192,7 +194,7 @@ export function StimulusEditorPanel({
             </>
           ) : (
             <div className="px-3 pb-3 pt-3">
-              <StimulusPicker value={stimulusId} onSelect={onSelect} onClear={onClear} />
+              <StimulusPicker value={stimulusId} examId={examId} onSelect={onSelect} onClear={onClear} />
             </div>
           )}
         </div>
