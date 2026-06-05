@@ -6,7 +6,7 @@ import (
 )
 
 func (a *Agent) handleCreateProposal(ctx context.Context, req Request) (Response, error) {
-	ledger, err := a.store.LoadDraftLedger(ctx, req.SessionID, req.ExamID)
+	ledger, err := a.store.LoadDraftLedger(ctx, req.TenantID, req.SessionID, req.ExamID)
 	if err != nil {
 		return Response{}, err
 	}

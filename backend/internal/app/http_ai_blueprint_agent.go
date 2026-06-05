@@ -45,8 +45,8 @@ func (s blueprintAgentStoreAdapter) LoadAuditFacts(ctx context.Context, tenantID
 	return orchestrator.BlueprintAuditFactsFromContext(s.app.auditAgentBlueprintSlots(ctx, tenantID, examID)), nil
 }
 
-func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, sessionID, examID string) (blueprint.DraftLedger, error) {
-	return s.loadDraftLedger(ctx, "", sessionID, examID), nil
+func (s blueprintAgentStoreAdapter) LoadDraftLedger(ctx context.Context, tenantID, sessionID, examID string) (blueprint.DraftLedger, error) {
+	return s.loadDraftLedger(ctx, tenantID, sessionID, examID), nil
 }
 
 func (s blueprintAgentStoreAdapter) loadDraftLedger(ctx context.Context, tenantID, sessionID, examID string) blueprint.DraftLedger {

@@ -13,7 +13,7 @@ func (s *draftTestStore) LoadContext(ctx context.Context, req Request) (Context,
 func (s *draftTestStore) LoadAuditFacts(ctx context.Context, tenantID, examID string) (AuditFacts, error) {
 	return AuditFacts{}, nil
 }
-func (s *draftTestStore) LoadDraftLedger(ctx context.Context, sessionID, examID string) (DraftLedger, error) {
+func (s *draftTestStore) LoadDraftLedger(ctx context.Context, tenantID, sessionID, examID string) (DraftLedger, error) {
 	return DraftLedger{}, nil
 }
 func (s *draftTestStore) LoadSlotsByPosition(ctx context.Context, tenantID, examID string, positions []int) ([]SlotSummary, error) {
