@@ -133,7 +133,7 @@ def main() -> int:
     collab_id = data_id(collab)
     c.request("PATCH", f"/api/v1/exam-collaborators/{collab_id}", {"role": "editor"}, expect=(200,))
     listed_collabs = c.request("GET", f"/api/v1/exams/{exam_id}/collaborators")
-    if not any((row.get("userId") or row.get("UserID")) == teacher_id and (row.get("role") or row.get("Role")) == "editor" for row in listed_collabs.get("collaborators", [])):
+    if not any(row.get("userId") == teacher_id and row.get("role") == "editor" for row in listed_collabs.get("collaborators", [])):
         raise AssertionError(f"updated collaborator not found: {listed_collabs}")
     c.request("DELETE", f"/api/v1/exam-collaborators/{collab_id}", expect=(200,))
     print("PASS collaborator invite/update/list/remove")

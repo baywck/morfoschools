@@ -28,25 +28,25 @@ func (s ResourceSpec) validate() error {
 }
 
 type CollaboratorRow struct {
-	ID          string
-	UserID      string
-	DisplayName string
-	Email       string
-	Role        string
-	InvitedBy   string
-	InvitedAt   string
+	ID          string `json:"id"`
+	UserID      string `json:"userId"`
+	DisplayName string `json:"displayName"`
+	Email       string `json:"email"`
+	Role        string `json:"role"`
+	InvitedBy   string `json:"invitedBy"`
+	InvitedAt   string `json:"invitedAt"`
 }
 
 type OwnerRow struct {
-	ID          string
-	UserID      string
-	DisplayName string
-	Email       string
+	ID          string `json:"id"`
+	UserID      string `json:"userId"`
+	DisplayName string `json:"displayName"`
+	Email       string `json:"email"`
 }
 
 type CollaboratorList struct {
-	Owner         *OwnerRow
-	Collaborators []CollaboratorRow
+	Owner         *OwnerRow         `json:"owner"`
+	Collaborators []CollaboratorRow `json:"collaborators"`
 }
 
 type InviteCollaboratorInput struct {
