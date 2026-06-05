@@ -24,6 +24,8 @@ from typing import Any
 BASE_URL = os.environ.get("BASE_URL", "http://localhost:18080").rstrip("/")
 EMAIL = os.environ.get("E2E_EMAIL", "admin@morfoschools.local")
 PASSWORD = os.environ.get("E2E_PASSWORD", "admin123")
+TEACHER_EMAIL = os.environ.get("E2E_TEACHER_EMAIL", "teacher@morfoschools.local")
+TEACHER_PASSWORD = os.environ.get("E2E_TEACHER_PASSWORD", "teacher123")
 
 
 class APIError(Exception):
@@ -67,8 +69,8 @@ class Client:
         except json.JSONDecodeError:
             return raw
 
-    def login(self) -> None:
-        body = self.request("POST", "/api/v1/auth/login", {"email": EMAIL, "password": PASSWORD}, csrf=False, expect=(200,))
+    def login(self, email: str = EMAIL, password: str = PASSWORD) -> None:
+        body = self.request("POST", "/api/v1/auth/login", {"email": email, "password": password}, csrf=False, expect=(200,))
         token = body.get("csrfToken") or body.get("data", {}).get("csrfToken")
         if not token:
             raise AssertionError(f"login response did not contain csrfToken: {body}")
@@ -135,8 +137,13 @@ def main() -> int:
     listed_collabs = c.request("GET", f"/api/v1/exams/{exam_id}/collaborators")
     if not any(row.get("userId") == teacher_id and row.get("role") == "editor" for row in listed_collabs.get("collaborators", [])):
         raise AssertionError(f"updated collaborator not found: {listed_collabs}")
+    teacher = Client(BASE_URL)
+    teacher.login(TEACHER_EMAIL, TEACHER_PASSWORD)
+    teacher.request("GET", f"/api/v1/exams/{exam_id}", expect=(200,))
+    teacher.request("GET", "/api/v1/users?search=admin", expect=(403,))
     c.request("DELETE", f"/api/v1/exam-collaborators/{collab_id}", expect=(200,))
-    print("PASS collaborator invite/update/list/remove")
+    teacher.request("GET", f"/api/v1/exams/{exam_id}", expect=(403, 404))
+    print("PASS collaborator invite/update/list/remove + role access")
 
     stimulus = c.request("POST", "/api/v1/stimuli", {
         "title": f"E2E Stimulus {run_id}",
