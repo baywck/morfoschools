@@ -7,9 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { getCsrfToken } from "@/lib/api-client";
+import { getAPIBaseURL } from "@/lib/api-base";
 import { listAIModels } from "@/lib/modules-api";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
 
 type AgentWorkflowResult = {
   data?: {
@@ -653,8 +652,9 @@ function ScopeBadge({ scopeKey }: { scopeKey: string }) {
     async function load() {
       const [kind, id] = scopeKey.split(":");
       let endpoint = "";
-      if (kind === "exam") endpoint = `${API_BASE}/api/v1/exams/${id}`;
-      else if (kind === "blueprint") endpoint = `${API_BASE}/api/v1/blueprint-templates/${id}`;
+      const apiBase = getAPIBaseURL();
+      if (kind === "exam") endpoint = `${apiBase}/api/v1/exams/${id}`;
+      else if (kind === "blueprint") endpoint = `${apiBase}/api/v1/blueprint-templates/${id}`;
       if (!endpoint) return;
       try {
         const res = await fetch(endpoint, { credentials: "include" });
@@ -888,7 +888,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     let cancelled = false;
     async function restore() {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/ai/sessions/${sessionId}/messages`, { credentials: "include" });
+        const res = await fetch(`${getAPIBaseURL()}/api/v1/ai/sessions/${sessionId}/messages`, { credentials: "include" });
         if (!res.ok) {
           if (!cancelled) {
             setSessionId(null);
@@ -958,7 +958,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
         setSessionId((curr) => curr); // no-op state set still triggers fetch in dev; fall back to direct refetch
         void (async () => {
           try {
-            const res = await fetch(`${API_BASE}/api/v1/ai/sessions/${detail.sessionId}/messages`, { credentials: "include" });
+            const res = await fetch(`${getAPIBaseURL()}/api/v1/ai/sessions/${detail.sessionId}/messages`, { credentials: "include" });
             if (!res.ok) return;
             const data = await res.json();
             if (data?.data?.length > 0) {
@@ -1031,12 +1031,13 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
       });
 
       let response: Response;
+      const apiBase = getAPIBaseURL();
       try {
-        response = await fetchAIChat(API_BASE);
+        response = await fetchAIChat(apiBase);
       } catch (err) {
         const msg = err instanceof DOMException && err.name === "AbortError"
           ? "AI agent terlalu lama merespons atau koneksi request dibatalkan. Coba lagi dengan permintaan lebih kecil."
-          : `Request AI gagal terkirim ke ${API_BASE}. Cek koneksi/browser console; backend belum tentu mati.`;
+          : `Request AI gagal terkirim ke ${apiBase}. Cek koneksi/browser console; backend belum tentu mati.`;
         throw new Error(msg);
       } finally {
         window.clearTimeout(timeoutId);
@@ -1100,7 +1101,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     try {
       const csrfToken = getCsrfToken() || "";
 
-      const response = await fetch(`${API_BASE}/api/v1/ai/confirm`, {
+      const response = await fetch(`${getAPIBaseURL()}/api/v1/ai/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
         credentials: "include",
@@ -1132,7 +1133,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     try {
       const csrfToken = getCsrfToken() || "";
 
-      await fetch(`${API_BASE}/api/v1/ai/cancel`, {
+      await fetch(`${getAPIBaseURL()}/api/v1/ai/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
         credentials: "include",
@@ -1163,7 +1164,7 @@ export function AiChatPanel({ open, onClose }: AiChatPanelProps) {
     setClearingHistory(true);
     try {
       const csrfToken = getCsrfToken() || "";
-      const res = await fetch(`${API_BASE}/api/v1/ai/sessions/${sessionId}`, {
+      const res = await fetch(`${getAPIBaseURL()}/api/v1/ai/sessions/${sessionId}`, {
         method: "DELETE",
         headers: { "X-CSRF-Token": csrfToken },
         credentials: "include",

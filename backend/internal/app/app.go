@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -243,11 +245,33 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+func developmentCORSOriginAllowed(origin string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "http" {
+		return false
+	}
+	port := u.Port()
+	if port != "1666" && port != "3000" && port != "3001" {
+		return false
+	}
+	host := u.Hostname()
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	// Non-production browser access from LAN/Tailscale should work without
+	// hardcoding each developer device IP. Production remains explicit-only.
+	return ip.IsLoopback() || ip.IsPrivate() || strings.HasPrefix(host, "100.")
+}
+
 func (a *App) corsMiddleware(next http.Handler) http.Handler {
 	allowed := allowedCORSOrigins(a.cfg)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if allowed[origin] {
+		if allowed[origin] || (!strings.EqualFold(a.cfg.AppEnv, "production") && developmentCORSOriginAllowed(origin)) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Add("Vary", "Origin")

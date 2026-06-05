@@ -1,4 +1,4 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+import { getAPIBaseURL } from "./api-base";
 
 // In-memory CSRF token to avoid cross-port cookie read issues.
 // Set on login, cleared on logout. Persisted in sessionStorage for page refreshes.
@@ -28,7 +28,7 @@ async function request<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
-  const url = `${API_BASE}${path}`;
+  const url = `${getAPIBaseURL()}${path}`;
 
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers: Record<string, string> = {

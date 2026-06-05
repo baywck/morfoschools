@@ -26,8 +26,7 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Sparkles, Loader2, X, Wand2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
+import { getAPIBaseURL } from "@/lib/api-base";
 
 type EntityKind = "question" | "group" | "slot" | "draft" | "exam";
 
@@ -408,7 +407,7 @@ export function InlineMagicPopover({
         }
       }
 
-      const res = await fetch(`${API_BASE}/api/v1/ai/chat`, {
+      const res = await fetch(`${getAPIBaseURL()}/api/v1/ai/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
         credentials: "include",
