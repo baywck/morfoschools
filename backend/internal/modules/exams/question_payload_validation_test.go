@@ -2,10 +2,10 @@ package exams
 
 import "testing"
 
-func TestValidateQuestionPayloadRequiresFiveMCQOptionsAndOneCorrect(t *testing.T) {
+func TestValidateQuestionPayloadAllowsFourMCQOptionsAndRequiresOneCorrect(t *testing.T) {
 	four := []QuestionOption{{Content: "A", IsCorrect: true}, {Content: "B"}, {Content: "C"}, {Content: "D"}}
-	if errs := ValidateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", four); errs["options"] == "" {
-		t.Fatalf("expected five-option validation error, got %#v", errs)
+	if errs := ValidateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", four); len(errs) > 0 {
+		t.Fatalf("expected four-option MCQ to be valid, got %#v", errs)
 	}
 	fiveTwoCorrect := append(four, QuestionOption{Content: "E", IsCorrect: true})
 	if errs := ValidateQuestionPayload("multiple_choice", "Disajikan konteks yang cukup panjang. Peserta didik memilih jawaban.", "", fiveTwoCorrect); errs["options"] == "" {
@@ -20,7 +20,8 @@ func TestValidateQuestionPayload_MultipleChoice(t *testing.T) {
 		mode    string
 		wantErr string
 	}{
-		{"valid mcq with one correct", []QuestionOption{{Content: "A", IsCorrect: true}, {Content: "B"}, {Content: "C"}, {Content: "D"}, {Content: "E"}}, "correct_all", ""},
+		{"valid four-option mcq with one correct", []QuestionOption{{Content: "A", IsCorrect: true}, {Content: "B"}, {Content: "C"}, {Content: "D"}}, "correct_all", ""},
+		{"valid five-option mcq with one correct", []QuestionOption{{Content: "A", IsCorrect: true}, {Content: "B"}, {Content: "C"}, {Content: "D"}, {Content: "E"}}, "correct_all", ""},
 		{"multiple correct is invalid", []QuestionOption{{Content: "A", IsCorrect: true}, {Content: "B", IsCorrect: true}, {Content: "C"}, {Content: "D"}, {Content: "E"}}, "percentage", "options"},
 		{"too few options", []QuestionOption{{Content: "Only one", IsCorrect: true}}, "", "options"},
 		{"no correct option", []QuestionOption{{Content: "A"}, {Content: "B"}, {Content: "C"}, {Content: "D"}, {Content: "E"}}, "", "options"},

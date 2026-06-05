@@ -770,10 +770,23 @@ export function QuestionAccordion({
                   </button>
                 )}
               </div>
+              {errors.options && (
+                <div className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-2.5 py-2 text-[11px] font-medium text-[var(--danger)]" role="alert">
+                  {errors.options}
+                  {type === "multiple_choice" && (
+                    <span className="mt-0.5 block text-[10.5px] font-normal opacity-90">
+                      Pilihan ganda boleh memakai 2–10 opsi. Default saat membuat soal adalah 4 opsi.
+                    </span>
+                  )}
+                </div>
+              )}
               {options.map((opt, i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1.5"
+                  className={cn(
+                    "flex items-center gap-2 rounded-md border bg-[var(--card)] px-2 py-1.5",
+                    errors.options ? "border-[var(--danger)]/40" : "border-[var(--border)]",
+                  )}
                 >
                   <button
                     type="button"
@@ -812,11 +825,6 @@ export function QuestionAccordion({
                   )}
                 </div>
               ))}
-              {errors.options && (
-                <p className="text-[11px] font-medium text-[var(--danger)]">
-                  {errors.options}
-                </p>
-              )}
               {type === "multiple_choice" && (
                 <SelectField
                   label="Mode skoring"
