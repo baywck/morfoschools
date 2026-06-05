@@ -42,6 +42,11 @@ func (a *Agent) Handle(ctx context.Context, req Request) (Response, error) {
 		return Response{}, err
 	}
 	bpCtx.Drafts = EnsureDraftLedgerVersion(ledger)
+	if IsDraftAcceptanceMessage(req.Message) {
+		if _, ok := LatestActiveDraft(bpCtx.Drafts); ok {
+			return a.handleCreateProposal(ctx, req)
+		}
+	}
 	mode := a.classifyTurn(ctx, req, bpCtx)
 	if mode == ModeAudit {
 		audit, err := a.store.LoadAuditFacts(ctx, req.TenantID, req.ExamID)
