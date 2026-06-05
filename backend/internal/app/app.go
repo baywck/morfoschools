@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -264,7 +265,16 @@ func developmentCORSOriginAllowed(origin string) bool {
 	}
 	// Non-production browser access from LAN/Tailscale should work without
 	// hardcoding each developer device IP. Production remains explicit-only.
-	return ip.IsLoopback() || ip.IsPrivate() || strings.HasPrefix(host, "100.")
+	return ip.IsLoopback() || ip.IsPrivate() || isTailscaleCGNATIP(host)
+}
+
+func isTailscaleCGNATIP(host string) bool {
+	addr, err := netip.ParseAddr(host)
+	if err != nil || !addr.Is4() {
+		return false
+	}
+	prefix, _ := netip.ParsePrefix("100.64.0.0/10")
+	return prefix.Contains(addr)
 }
 
 func (a *App) corsMiddleware(next http.Handler) http.Handler {

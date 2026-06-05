@@ -85,7 +85,14 @@ func TestProductionCORSAllowsConfiguredOrigin(t *testing.T) {
 }
 
 func TestCORSPreflight(t *testing.T) {
-	for _, origin := range []string{"http://localhost:1666", "http://localhost:3000", "http://localhost:3001"} {
+	for _, origin := range []string{
+		"http://localhost:1666",
+		"http://localhost:3000",
+		"http://localhost:3001",
+		"http://127.0.0.1:1666",
+		"http://192.168.1.25:1666",
+		"http://100.64.10.20:1666",
+	} {
 		a := newTestApp()
 		req := httptest.NewRequest(http.MethodOptions, "/api/v1/anything", nil)
 		req.Header.Set("Origin", origin)
@@ -103,15 +110,22 @@ func TestCORSPreflight(t *testing.T) {
 }
 
 func TestCORSRejectsUnknownOrigin(t *testing.T) {
-	a := newTestApp()
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-	req.Header.Set("Origin", "http://evil.com")
-	w := httptest.NewRecorder()
+	for _, origin := range []string{
+		"http://evil.com",
+		"https://100.64.10.20:1666",
+		"http://100.64.10.20:9999",
+		"http://example.test:1666",
+	} {
+		a := newTestApp()
+		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		req.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
 
-	a.Handler().ServeHTTP(w, req)
+		a.Handler().ServeHTTP(w, req)
 
-	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "" {
-		t.Errorf("expected no CORS header for unknown origin, got %q", got)
+		if got := w.Header().Get("Access-Control-Allow-Origin"); got != "" {
+			t.Errorf("%s: expected no CORS header for unknown origin, got %q", origin, got)
+		}
 	}
 }
 
