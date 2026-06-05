@@ -1,0 +1,598 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	orchestrator "morfoschools/backend/internal/agents/orchestrator"
+	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
+	tenancymodule "morfoschools/backend/internal/modules/tenancy"
+	"net/http"
+	"strconv"
+)
+
+func (a *App) registerBlueprintSlotRoutes(mux *http.ServeMux) {
+	// Template slots
+	mux.HandleFunc("GET /api/v1/blueprint-templates/{id}/slots", a.handleListTemplateSlots)
+	mux.HandleFunc("POST /api/v1/blueprint-templates/{id}/slots", a.handleCreateTemplateSlot)
+	mux.HandleFunc("POST /api/v1/blueprint-templates/{id}/slots/bulk", a.handleBulkAddTemplateSlots)
+	mux.HandleFunc("PATCH /api/v1/blueprint-template-slots/{slotId}", a.handleUpdateTemplateSlot)
+	mux.HandleFunc("DELETE /api/v1/blueprint-template-slots/{slotId}", a.handleDeleteTemplateSlot)
+
+	// Exam blueprint slots (mutate the cloned snapshot inside an exam)
+	mux.HandleFunc("GET /api/v1/exams/{id}/blueprint", a.handleGetExamBlueprint)
+	mux.HandleFunc("GET /api/v1/exams/{id}/blueprint/slots", a.handleListExamBlueprintSlots)
+	mux.HandleFunc("GET /api/v1/exams/{id}/slots-with-questions", a.handleListSlotsWithQuestions)
+	mux.HandleFunc("POST /api/v1/exams/{id}/blueprint/slots", a.handleCreateExamBlueprintSlot)
+	mux.HandleFunc("PATCH /api/v1/exam-blueprint-slots/{slotId}", a.handleUpdateExamBlueprintSlot)
+	mux.HandleFunc("DELETE /api/v1/exam-blueprint-slots/{slotId}", a.handleDeleteExamBlueprintSlot)
+	mux.HandleFunc("PATCH /api/v1/exam-blueprint-slots/{slotId}/assign-question", a.handleAssignQuestionToSlot)
+}
+
+func slotPayloadComparableInputFromApp(p slotPayload) orchestrator.SlotPayloadComparableInput {
+	return orchestrator.SlotPayloadComparableInputFromPointers(p.CapaianPembelajaran, p.ElemenCP, p.TujuanPembelajaran, p.MateriPokok, p.CognitiveLevel, p.Difficulty, p.IndikatorSoal, p.QuestionType)
+}
+
+type slotPayload struct {
+	Position              *int     `json:"position,omitempty"`
+	CompetencyID          *string  `json:"competencyId,omitempty"`
+	CompetencyCode        *string  `json:"competencyCode,omitempty"`
+	CompetencyDescription *string  `json:"competencyDescription,omitempty"`
+	Materi                *string  `json:"materi,omitempty"`
+	Indikator             *string  `json:"indikator,omitempty"`
+	CognitiveLevel        *string  `json:"cognitiveLevel,omitempty"`
+	Difficulty            *string  `json:"difficulty,omitempty"`
+	QuestionType          *string  `json:"questionType,omitempty"`
+	Points                *float64 `json:"points,omitempty"`
+	StimulusID            *string  `json:"stimulusId,omitempty"`
+	CPElementID           *string  `json:"cpElementId,omitempty"`
+	CapaianPembelajaran   *string  `json:"capaianPembelajaran,omitempty"`
+	ElemenCP              *string  `json:"elemenCp,omitempty"`
+	TujuanPembelajaran    *string  `json:"tujuanPembelajaran,omitempty"`
+	MateriPokok           *string  `json:"materiPokok,omitempty"`
+	Kelas                 *string  `json:"kelas,omitempty"`
+	Semester              *string  `json:"semester,omitempty"`
+	IndikatorSoal         *string  `json:"indikatorSoal,omitempty"`
+}
+
+func toDomainSlotPayload(p slotPayload) blueprintsdomain.SlotPayload {
+	return blueprintsdomain.SlotPayload{
+		Position: p.Position, CompetencyID: p.CompetencyID, CompetencyCode: p.CompetencyCode,
+		CompetencyDescription: p.CompetencyDescription, Materi: p.Materi, Indikator: p.Indikator,
+		CognitiveLevel: p.CognitiveLevel, Difficulty: p.Difficulty, QuestionType: p.QuestionType, Points: p.Points,
+		StimulusID: p.StimulusID, CPElementID: p.CPElementID, CapaianPembelajaran: p.CapaianPembelajaran,
+		ElemenCP: p.ElemenCP, TujuanPembelajaran: p.TujuanPembelajaran, MateriPokok: p.MateriPokok,
+		Kelas: p.Kelas, Semester: p.Semester, IndikatorSoal: p.IndikatorSoal,
+	}
+}
+
+func fromDomainSlotPayload(p blueprintsdomain.SlotPayload) slotPayload {
+	return slotPayload{
+		Position: p.Position, CompetencyID: p.CompetencyID, CompetencyCode: p.CompetencyCode,
+		CompetencyDescription: p.CompetencyDescription, Materi: p.Materi, Indikator: p.Indikator,
+		CognitiveLevel: p.CognitiveLevel, Difficulty: p.Difficulty, QuestionType: p.QuestionType, Points: p.Points,
+		StimulusID: p.StimulusID, CPElementID: p.CPElementID, CapaianPembelajaran: p.CapaianPembelajaran,
+		ElemenCP: p.ElemenCP, TujuanPembelajaran: p.TujuanPembelajaran, MateriPokok: p.MateriPokok,
+		Kelas: p.Kelas, Semester: p.Semester, IndikatorSoal: p.IndikatorSoal,
+	}
+}
+
+// =========================================================================
+// Template slot handlers
+// =========================================================================
+
+func (a *App) handleListTemplateSlots(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:read") {
+		return
+	}
+	templateID := r.PathValue("id")
+	if !a.requireBlueprintAccess(w, r, templateID, ActionRead) {
+		return
+	}
+	out, err := blueprintsmodule.ListTemplateSlots(r.Context(), a.db, templateID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
+			"Could not load slots", r)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": out})
+}
+
+func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	templateID := r.PathValue("id")
+	if !a.requireBlueprintAccess(w, r, templateID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+	tenantID := a.RequireEffectiveTenant(w, r)
+
+	var p slotPayload
+	if err := readJSON(r, &p); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+		return
+	}
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, toDomainSlotPayload(p)); len(errs) > 0 {
+		writeValidationError(w, errs, r)
+		return
+	}
+
+	pos := orchestrator.DefaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID))
+	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID, pos, toDomainSlotPayload(p))
+	if err != nil {
+		a.logger.Error("create template slot failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
+			"Could not create slot", r)
+		return
+	}
+
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
+		"template_id", templateID)
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &tenantID, auth.UserID,
+		"blueprint_templates.slot_added", "blueprint_template_slot", id, r)
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "position": pos})
+}
+
+func (a *App) handleBulkAddTemplateSlots(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	templateID := r.PathValue("id")
+	if !a.requireBlueprintAccess(w, r, templateID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+	tenantID := a.RequireEffectiveTenant(w, r)
+
+	var req struct {
+		Slots []slotPayload `json:"slots"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+		return
+	}
+	if len(req.Slots) == 0 {
+		writeValidationError(w, map[string]string{"slots": "At least one slot is required"}, r)
+		return
+	}
+	if len(req.Slots) > 200 {
+		writeValidationError(w, map[string]string{"slots": "Maximum 200 slots per bulk request"}, r)
+		return
+	}
+
+	// Validate every payload first so we don't leave a half-inserted set.
+	for i, p := range req.Slots {
+		if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+			return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+		}, tenantID, toDomainSlotPayload(p)); len(errs) > 0 {
+			fields := map[string]string{"slots": "Invalid slot at index " + strconv.Itoa(i) + ": see field errors"}
+			for k, v := range errs {
+				fields["slots."+strconv.Itoa(i)+"."+k] = v
+			}
+			writeValidationError(w, fields, r)
+			return
+		}
+	}
+
+	domainSlots := make([]blueprintsdomain.SlotPayload, 0, len(req.Slots))
+	for _, p := range req.Slots {
+		domainSlots = append(domainSlots, toDomainSlotPayload(p))
+	}
+	result, err := blueprintsmodule.BulkInsertSlots(r.Context(), a.db, blueprintsmodule.BulkInsertSlotsInput{Table: "blueprint_template_slots", ParentCol: "template_id", ParentID: templateID, Slots: domainSlots})
+	if err != nil {
+		a.logger.Error("bulk slot insert failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not insert slots", r)
+		return
+	}
+	ids := result.IDs
+
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
+		"template_id", templateID)
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &tenantID, auth.UserID,
+		"blueprint_templates.slots_bulk_added", "blueprint_template", templateID, r)
+	writeJSON(w, http.StatusCreated, map[string]any{"ids": ids, "count": len(ids)})
+}
+
+func (a *App) handleUpdateTemplateSlot(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	slotID := r.PathValue("slotId")
+
+	// Resolve parent template + tenant for access check
+	parent, err := blueprintsmodule.ResolveTemplateSlotParent(r.Context(), a.db, slotID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
+		return
+	}
+	if !a.requireBlueprintAccess(w, r, parent.TemplateID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+
+	var p slotPayload
+	if err := readJSON(r, &p); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+		return
+	}
+	currentPayload, err := blueprintsmodule.LoadSlotPayload(r.Context(), a.db, "blueprint_template_slots", slotID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
+		return
+	}
+	current := fromDomainSlotPayload(currentPayload)
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, parent.TenantID, blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p))); len(errs) > 0 {
+		writeValidationError(w, errs, r)
+		return
+	}
+
+	updated, err := blueprintsmodule.UpdateSlot(r.Context(), a.db, "blueprint_template_slots", slotID, toDomainSlotPayload(p))
+	if err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
+			"Could not update slot", r)
+		return
+	}
+	if !updated {
+		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
+		return
+	}
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
+		"template_id", parent.TemplateID)
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &parent.TenantID, auth.UserID,
+		"blueprint_templates.slot_updated", "blueprint_template_slot", slotID, r)
+	writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "updated"})
+}
+
+func (a *App) handleDeleteTemplateSlot(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	slotID := r.PathValue("slotId")
+
+	parent, err := blueprintsmodule.ResolveTemplateSlotParent(r.Context(), a.db, slotID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
+		return
+	}
+	if !a.requireBlueprintAccess(w, r, parent.TemplateID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+
+	if err := blueprintsmodule.DeleteTemplateSlot(r.Context(), a.db, slotID); err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed",
+			"Could not delete slot", r)
+		return
+	}
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "blueprint_templates", "blueprint_template_slots",
+		"template_id", parent.TemplateID)
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &parent.TenantID, auth.UserID,
+		"blueprint_templates.slot_deleted", "blueprint_template_slot", slotID, r)
+	writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "deleted"})
+}
+
+// handleListSlotsWithQuestions powers the slot-first canvas (ADR-0012).
+// Returns every slot for an exam plus the linked question's content +
+// type + points + stimulus/group summaries, ordered by slot position.
+// Questions that have no blueprint binding are returned in the
+// `unlinked` array so the canvas can render an "Unlinked Questions"
+// section at the bottom.
+//
+// Response also carries the blueprint header (curriculum, blueprint
+// type) so the frontend can render AKM-aware labels without a separate
+// blueprint fetch.
+//
+// Response shape:
+//
+//	{
+//	  "blueprintType": "reguler" | null,
+//	  "slots": [{ slot fields..., question: {...} | null }],
+//	  "unlinked": [{ id, content, questionType, points, sortOrder,
+//	                 stimulus?, group? }],
+//	  "coverage": { filled, total }
+//	}
+func (a *App) handleListSlotsWithQuestions(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "exams:read") {
+		return
+	}
+	examID := r.PathValue("id")
+	if !a.requireExamAccess(w, r, examID, ActionRead) {
+		return
+	}
+	tenantID := a.RequireEffectiveTenant(w, r)
+
+	result, err := blueprintsmodule.ListSlotsWithQuestions(r.Context(), a.db, examID, tenantID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
+			"Could not load slots with questions", r)
+		return
+	}
+	resp := map[string]any{
+		"slots":    result.Slots,
+		"unlinked": result.Unlinked,
+		"coverage": map[string]int{
+			"filled": result.Filled,
+			"total":  len(result.Slots),
+		},
+	}
+	if result.SourceTemplateID != nil {
+		resp["sourceTemplateId"] = *result.SourceTemplateID
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// =========================================================================
+// Exam blueprint slot handlers
+// =========================================================================
+
+func (a *App) handleGetExamBlueprint(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:read") {
+		return
+	}
+	examID := r.PathValue("id")
+	if !a.requireExamAccess(w, r, examID, ActionRead) {
+		return
+	}
+	tenantID := a.RequireEffectiveTenant(w, r)
+
+	bp, err := blueprintsmodule.LoadExamBlueprint(r.Context(), a.db, examID, tenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeJSON(w, http.StatusOK, map[string]any{"blueprint": nil})
+		return
+	}
+	if err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
+			"Could not load exam blueprint", r)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"blueprint": bp})
+}
+
+func (a *App) handleListExamBlueprintSlots(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:read") {
+		return
+	}
+	examID := r.PathValue("id")
+	if !a.requireExamAccess(w, r, examID, ActionRead) {
+		return
+	}
+
+	out, err := blueprintsmodule.ListExamBlueprintSlots(r.Context(), a.db, examID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
+			"Could not load slots", r)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": out})
+}
+
+func (a *App) handleCreateExamBlueprintSlot(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	examID := r.PathValue("id")
+	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+	tenantID := a.RequireEffectiveTenant(w, r)
+
+	ref, err := blueprintsmodule.ResolveExamBlueprint(r.Context(), a.db, examID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusNotFound, "not_found",
+			"Exam has no blueprint. Create or clone one first.", r)
+		return
+	}
+	if ref.Status == "locked" {
+		writeErrorJSON(w, http.StatusConflict, "invalid_state",
+			"Blueprint is locked (parent exam is published)", r)
+		return
+	}
+
+	var p slotPayload
+	if err := readJSON(r, &p); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+		return
+	}
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, toDomainSlotPayload(p)); len(errs) > 0 {
+		writeValidationError(w, errs, r)
+		return
+	}
+	pos := orchestrator.DefaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
+	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID, pos, toDomainSlotPayload(p))
+	if err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",
+			"Could not create slot", r)
+		return
+	}
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "exam_blueprints", "exam_blueprint_slots",
+		"exam_blueprint_id", ref.BlueprintID)
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &tenantID, auth.UserID,
+		"exam_blueprints.slot_added", "exam_blueprint_slot", id, r)
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "position": pos})
+}
+
+func (a *App) handleUpdateExamBlueprintSlot(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	slotID := r.PathValue("slotId")
+	examID, blueprintID, blueprintStatus, tenantID, ok := a.resolveExamSlotParent(w, r, slotID)
+	if !ok {
+		return
+	}
+	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+	if blueprintStatus == "locked" {
+		writeErrorJSON(w, http.StatusConflict, "invalid_state",
+			"Blueprint is locked (parent exam is published)", r)
+		return
+	}
+
+	var p slotPayload
+	if err := readJSON(r, &p); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+		return
+	}
+	currentPayload, err := blueprintsmodule.LoadSlotPayload(r.Context(), a.db, "exam_blueprint_slots", slotID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
+		return
+	}
+	current := fromDomainSlotPayload(currentPayload)
+	if errs := blueprintsmodule.ValidateTenantKisiKisiPayload(r.Context(), a.db, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+		return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+	}, tenantID, blueprintsdomain.MergeSlotPayload(toDomainSlotPayload(current), toDomainSlotPayload(p))); len(errs) > 0 {
+		writeValidationError(w, errs, r)
+		return
+	}
+	updated, err := blueprintsmodule.UpdateSlot(r.Context(), a.db, "exam_blueprint_slots", slotID, toDomainSlotPayload(p))
+	if err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
+			"Could not update slot", r)
+		return
+	}
+	if !updated {
+		writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "no_change"})
+		return
+	}
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "exam_blueprints", "exam_blueprint_slots",
+		"exam_blueprint_id", blueprintID)
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &tenantID, auth.UserID,
+		"exam_blueprints.slot_updated", "exam_blueprint_slot", slotID, r)
+	writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "updated"})
+}
+
+func (a *App) handleDeleteExamBlueprintSlot(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	slotID := r.PathValue("slotId")
+	examID, blueprintID, blueprintStatus, tenantID, ok := a.resolveExamSlotParent(w, r, slotID)
+	if !ok {
+		return
+	}
+	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+	if blueprintStatus == "locked" {
+		writeErrorJSON(w, http.StatusConflict, "invalid_state",
+			"Blueprint is locked", r)
+		return
+	}
+	if err := blueprintsmodule.DeleteExamBlueprintSlot(r.Context(), a.db, slotID); err != nil {
+		writeErrorJSON(w, http.StatusInternalServerError, "delete_failed",
+			"Could not delete slot", r)
+		return
+	}
+	_ = blueprintsmodule.RecomputeBlueprintTotals(r.Context(), a.db, "exam_blueprints", "exam_blueprint_slots",
+		"exam_blueprint_id", blueprintID)
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &tenantID, auth.UserID,
+		"exam_blueprints.slot_deleted", "exam_blueprint_slot", slotID, r)
+	writeJSON(w, http.StatusOK, map[string]any{"id": slotID, "status": "deleted"})
+}
+
+// handleAssignQuestionToSlot atomically links a question to a slot,
+// unlinking any prior question from the same slot. Per ADR-0010 atomic
+// slot-question swap.
+//
+// Body: { "questionId": "uuid" | null }
+//   - questionId provided → unlink any existing question on this slot,
+//     then link the new question. Both must belong to the same exam.
+//   - questionId null → just clear the link.
+func (a *App) handleAssignQuestionToSlot(w http.ResponseWriter, r *http.Request) {
+	if !a.RequirePermission(w, r, "blueprints:write") {
+		return
+	}
+	slotID := r.PathValue("slotId")
+	examID, _, blueprintStatus, tenantID, ok := a.resolveExamSlotParent(w, r, slotID)
+	if !ok {
+		return
+	}
+	if !a.requireExamAccess(w, r, examID, ActionWrite) {
+		return
+	}
+	if !a.RequireCSRF(w, r) {
+		return
+	}
+	if blueprintStatus == "locked" {
+		writeErrorJSON(w, http.StatusConflict, "invalid_state",
+			"Blueprint is locked", r)
+		return
+	}
+
+	var req struct {
+		QuestionID *string `json:"questionId"`
+	}
+	if err := readJSON(r, &req); err != nil {
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Invalid body", r)
+		return
+	}
+
+	if err := blueprintsmodule.AssignQuestionToSlotTransaction(r.Context(), a.db, examID, slotID, req.QuestionID); err != nil {
+		switch {
+		case errors.Is(err, blueprintsmodule.ErrQuestionNotFound):
+			writeErrorJSON(w, http.StatusNotFound, "not_found", "Question not found", r)
+		case errors.Is(err, blueprintsmodule.ErrQuestionDifferentExam):
+			writeErrorJSON(w, http.StatusBadRequest, "invalid_request", "Question belongs to a different exam", r)
+		default:
+			writeErrorJSON(w, http.StatusInternalServerError, "assign_failed", "Could not assign question to slot", r)
+		}
+		return
+	}
+	auth := AuthFromContext(r.Context())
+	a.audit(r.Context(), &tenantID, auth.UserID,
+		"exam_blueprints.slot_assigned", "exam_blueprint_slot", slotID, r)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"slotId":     slotID,
+		"questionId": req.QuestionID,
+		"status":     "assigned",
+	})
+}
+
+// resolveExamSlotParent returns (examID, blueprintID, blueprintStatus,
+// tenantID, ok) for an exam_blueprint_slot lookup. Writes the response
+// and returns ok=false on error.
+func (a *App) resolveExamSlotParent(
+	w http.ResponseWriter, r *http.Request, slotID string,
+) (examID, blueprintID, blueprintStatus, tenantID string, ok bool) {
+	parent, err := blueprintsmodule.ResolveExamSlotParent(r.Context(), a.db, slotID)
+	if err != nil {
+		writeErrorJSON(w, http.StatusNotFound, "not_found", "Slot not found", r)
+		return "", "", "", "", false
+	}
+	return parent.ExamID, parent.BlueprintID, parent.BlueprintStatus, parent.TenantID, true
+}
