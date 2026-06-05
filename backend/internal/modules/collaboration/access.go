@@ -43,7 +43,7 @@ func ResolveExamAccess(ctx context.Context, db Queryer, tenantID string, auth Au
 		return collabdomain.RoleAccess(collabdomain.RoleOwner), nil
 	}
 	var role string
-	err = db.QueryRowContext(ctx, `SELECT role FROM exam_collaborators WHERE exam_id = $1 AND user_id = $2`, examID, auth.UserID).Scan(&role)
+	err = db.QueryRowContext(ctx, `SELECT role FROM exam_collaborators WHERE exam_id = $1 AND user_id = $2 AND tenant_id = $3`, examID, auth.UserID, tenantID).Scan(&role)
 	switch {
 	case err == nil:
 		return collabdomain.RoleAccess(collabdomain.Role(role)), nil
@@ -85,7 +85,7 @@ func ResolveCourseAccess(ctx context.Context, db Queryer, tenantID string, auth 
 		return collabdomain.RoleAccess(collabdomain.RoleOwner), nil
 	}
 	var role string
-	err = db.QueryRowContext(ctx, `SELECT role FROM course_collaborators WHERE course_id = $1 AND user_id = $2`, courseID, auth.UserID).Scan(&role)
+	err = db.QueryRowContext(ctx, `SELECT role FROM course_collaborators WHERE course_id = $1 AND user_id = $2 AND tenant_id = $3`, courseID, auth.UserID, tenantID).Scan(&role)
 	if err == nil {
 		return collabdomain.RoleAccess(collabdomain.Role(role)), nil
 	}
@@ -114,7 +114,7 @@ func ResolveBlueprintTemplateAccess(ctx context.Context, db Queryer, tenantID st
 		return collabdomain.RoleAccess(collabdomain.RoleOwner), nil
 	}
 	var role string
-	err = db.QueryRowContext(ctx, `SELECT role FROM blueprint_template_collaborators WHERE template_id = $1 AND user_id = $2`, templateID, auth.UserID).Scan(&role)
+	err = db.QueryRowContext(ctx, `SELECT role FROM blueprint_template_collaborators WHERE template_id = $1 AND user_id = $2 AND tenant_id = $3`, templateID, auth.UserID, tenantID).Scan(&role)
 	if err == nil {
 		return collabdomain.RoleAccess(collabdomain.Role(role)), nil
 	}
@@ -153,7 +153,7 @@ func ExamAccessBatch(ctx context.Context, db Queryer, tenantID string, auth Auth
 		       END AS role
 		  FROM ids i
 		  JOIN exams e ON e.id = i.exam_id AND e.tenant_id = $2
-		  LEFT JOIN exam_collaborators c ON c.exam_id = e.id AND c.user_id = $1`, auth.UserID, tenantID, pgUUIDArray(examIDs))
+		  LEFT JOIN exam_collaborators c ON c.exam_id = e.id AND c.user_id = $1 AND c.tenant_id = $2`, auth.UserID, tenantID, pgUUIDArray(examIDs))
 	if err != nil {
 		return out, err
 	}
