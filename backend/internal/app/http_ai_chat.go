@@ -44,6 +44,34 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 	if !blueprint.CanHandle(bpReq) {
 		return false
 	}
+	if blueprint.IsDraftAcceptanceMessage(req.Message) {
+		store := blueprintAgentStoreAdapter{app: a}
+		ledger, err := store.LoadDraftLedger(r.Context(), tenantID, sessionID, examID)
+		if err != nil {
+			a.logger.Error("load blueprint draft ledger failed", "error", err)
+			writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load blueprint draft", r)
+			return true
+		}
+		if _, ok := blueprint.LatestActiveDraft(ledger); ok {
+			plan, err := blueprint.BuildCreateProposalPlanFromDraft(ledger, req.Message, blueprint.DefaultPolicy)
+			if err != nil {
+				content := "Belum bisa membuat proposal kisi-kisi: " + err.Error()
+				writeJSON(w, http.StatusOK, orchestrator.DiscussionChatResponse(content, sessionID, orchestrator.ZeroTokenUsage(), nil))
+				return true
+			}
+			proposal, err := store.CreateProposal(r.Context(), bpReq, plan)
+			if err != nil {
+				a.logger.Error("create blueprint proposal from accepted draft failed", "error", err)
+				writeErrorJSON(w, http.StatusInternalServerError, "proposal_failed", "Could not create blueprint proposal", r)
+				return true
+			}
+			content := proposal.Preview
+			_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
+			_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, userID)
+			writeJSON(w, http.StatusOK, orchestrator.DiscussionChatResponse(content, sessionID, orchestrator.ZeroTokenUsage(), nil))
+			return true
+		}
+	}
 	agent := blueprint.New(blueprint.Deps{
 		Policy: blueprint.DefaultPolicy,
 		Store:  blueprintAgentStoreAdapter{app: a},
