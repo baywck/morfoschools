@@ -31,6 +31,20 @@ func TestValidateProviderBaseURLAllowsHTTPSPublicHostname(t *testing.T) {
 	}
 }
 
+func TestValidateProviderBaseURLAllowsExplicitHTTPProxyOrigin(t *testing.T) {
+	t.Setenv("AI_PROVIDER_ALLOWED_HTTP_ORIGINS", "http://43.156.68.104:20128")
+	if err := ValidateProviderBaseURL("http://43.156.68.104:20128/v1"); err != nil {
+		t.Fatalf("expected allowlisted HTTP provider URL to be allowed: %v", err)
+	}
+}
+
+func TestValidateProviderBaseURLRejectsUnlistedHTTPProxyOrigin(t *testing.T) {
+	t.Setenv("AI_PROVIDER_ALLOWED_HTTP_ORIGINS", "http://43.156.68.104:20128")
+	if err := ValidateProviderBaseURL("http://43.156.68.104:9999/v1"); err == nil {
+		t.Fatal("expected unlisted HTTP provider origin to be rejected")
+	}
+}
+
 func TestResolveProviderBaseURLHostRejectsDNSResolvingToPrivateIP(t *testing.T) {
 	err := ResolveProviderBaseURLHost("https://provider.example/v1", func(host string) ([]net.IP, error) {
 		if host != "provider.example" {

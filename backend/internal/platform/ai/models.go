@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"os"
 	"strings"
 )
 
@@ -14,7 +15,7 @@ func (e providerBaseURLError) Error() string { return string(e) }
 
 const (
 	errProviderBaseURLInvalid = providerBaseURLError("Base URL must be a valid URL")
-	errProviderBaseURLScheme  = providerBaseURLError("Base URL must use https://")
+	errProviderBaseURLScheme  = providerBaseURLError("Base URL must use https:// or an explicitly allowlisted HTTP origin")
 	errProviderBaseURLPrivate = providerBaseURLError("Base URL must not target localhost or private networks")
 )
 
@@ -44,7 +45,7 @@ func ValidateProviderBaseURL(raw string) error {
 	if err != nil || u == nil || u.Host == "" {
 		return errProviderBaseURLInvalid
 	}
-	if u.Scheme != "https" {
+	if u.Scheme != "https" && !providerHTTPOriginAllowed(u) {
 		return errProviderBaseURLScheme
 	}
 	host := strings.TrimSuffix(u.Hostname(), ".")
@@ -58,6 +59,21 @@ func ValidateProviderBaseURL(raw string) error {
 		return errProviderBaseURLPrivate
 	}
 	return nil
+}
+
+func providerHTTPOriginAllowed(u *url.URL) bool {
+	if u == nil || u.Scheme != "http" || u.Host == "" {
+		return false
+	}
+	allowed := strings.Split(os.Getenv("AI_PROVIDER_ALLOWED_HTTP_ORIGINS"), ",")
+	origin := "http://" + strings.ToLower(strings.TrimSpace(u.Host))
+	for _, item := range allowed {
+		item = strings.TrimRight(strings.ToLower(strings.TrimSpace(item)), "/")
+		if item == origin {
+			return true
+		}
+	}
+	return false
 }
 
 func isBlockedProviderIP(ip netip.Addr) bool {
