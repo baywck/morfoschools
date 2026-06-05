@@ -17,7 +17,7 @@ func (a *Agent) handleDraft(ctx context.Context, req Request, bpCtx Context) (Re
 	if issues := ValidateDraftSlots(slots, bpCtx); len(issues) > 0 {
 		return Response{Message: Message{Role: "assistant", Content: DraftValidationMessage(issues)}}, nil
 	}
-	entry := NewDraftEntry(req.SessionID, req.ExamID, slots, DraftSourceAssistant, time.Now().UTC())
+	entry := NewTenantDraftEntry(req.TenantID, req.SessionID, req.ExamID, slots, DraftSourceAssistant, time.Now().UTC())
 	if err := a.store.SaveDraftEntry(ctx, entry); err != nil {
 		return Response{}, err
 	}

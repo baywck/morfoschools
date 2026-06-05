@@ -6,12 +6,17 @@ import (
 )
 
 func NewDraftEntry(sessionID, examID string, slots []SlotDraft, source DraftSource, now time.Time) DraftEntry {
+	return NewTenantDraftEntry("", sessionID, examID, slots, source, now)
+}
+
+func NewTenantDraftEntry(tenantID, sessionID, examID string, slots []SlotDraft, source DraftSource, now time.Time) DraftEntry {
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
 	return DraftEntry{
 		ID:        "draft_" + int64String(now.UnixNano(), 36),
 		SessionID: sessionID,
+		TenantID:  tenantID,
 		ExamID:    examID,
 		Status:    DraftStatusActive,
 		Source:    source,

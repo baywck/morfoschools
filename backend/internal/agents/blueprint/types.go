@@ -119,6 +119,7 @@ type DraftLedger struct {
 type DraftEntry struct {
 	ID              string      `json:"id"`
 	SessionID       string      `json:"sessionId"`
+	TenantID        string      `json:"tenantId,omitempty"`
 	ExamID          string      `json:"examId"`
 	Status          DraftStatus `json:"status"`
 	Source          DraftSource `json:"source"`
