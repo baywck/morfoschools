@@ -40,6 +40,9 @@ type Response struct {
 }
 
 func FetchModels(ctx context.Context, baseURL, apiKey string) ([]ModelInfo, map[string]string, error) {
+	if err := ResolveProviderBaseURLHost(baseURL, nil); err != nil {
+		return nil, map[string]string{"baseUrl": err.Error()}, nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(baseURL, "/")+"/models", nil)
@@ -81,6 +84,9 @@ func Chat(ctx context.Context, provider Provider, messages []Message) (*Response
 }
 
 func ChatWithOptions(ctx context.Context, provider Provider, messages []Message, temperature float64, maxTokens int, extra map[string]any) (*Response, error) {
+	if err := ResolveProviderBaseURLHost(provider.BaseURL, nil); err != nil {
+		return nil, err
+	}
 	model := provider.DefaultModel
 	if model == "" && len(provider.Models) > 0 {
 		model = provider.Models[0].ID

@@ -2,7 +2,20 @@ package ai
 
 import (
 	"encoding/json"
+	"net"
+	"net/netip"
+	"net/url"
 	"strings"
+)
+
+type providerBaseURLError string
+
+func (e providerBaseURLError) Error() string { return string(e) }
+
+const (
+	errProviderBaseURLInvalid = providerBaseURLError("Base URL must be a valid URL")
+	errProviderBaseURLScheme  = providerBaseURLError("Base URL must use https://")
+	errProviderBaseURLPrivate = providerBaseURLError("Base URL must not target localhost or private networks")
 )
 
 type ModelInfo struct {
@@ -11,16 +24,96 @@ type ModelInfo struct {
 
 func ValidateProviderRequest(baseURL, apiKey string) map[string]string {
 	fields := map[string]string{}
-	if strings.TrimSpace(baseURL) == "" {
+	baseURL = strings.TrimSpace(baseURL)
+	if baseURL == "" {
 		fields["baseUrl"] = "AI Base URL is required"
 	}
 	if strings.TrimSpace(apiKey) == "" {
 		fields["apiKey"] = "API Key is required"
 	}
-	if strings.TrimSpace(baseURL) != "" && !(strings.HasPrefix(baseURL, "http://") || strings.HasPrefix(baseURL, "https://")) {
-		fields["baseUrl"] = "Base URL must start with http:// or https://"
+	if baseURL != "" {
+		if err := ValidateProviderBaseURL(baseURL); err != nil {
+			fields["baseUrl"] = err.Error()
+		}
 	}
 	return fields
+}
+
+func ValidateProviderBaseURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u == nil || u.Host == "" {
+		return errProviderBaseURLInvalid
+	}
+	if u.Scheme != "https" {
+		return errProviderBaseURLScheme
+	}
+	host := strings.TrimSuffix(u.Hostname(), ".")
+	if host == "" {
+		return errProviderBaseURLInvalid
+	}
+	if strings.EqualFold(host, "localhost") {
+		return errProviderBaseURLPrivate
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && isBlockedProviderIP(ip) {
+		return errProviderBaseURLPrivate
+	}
+	return nil
+}
+
+func isBlockedProviderIP(ip netip.Addr) bool {
+	if ip.Is4In6() {
+		ip = ip.Unmap()
+	}
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
+		return true
+	}
+	blocked := []netip.Prefix{
+		netip.MustParsePrefix("0.0.0.0/8"),
+		netip.MustParsePrefix("100.64.0.0/10"),
+		netip.MustParsePrefix("169.254.0.0/16"),
+		netip.MustParsePrefix("192.0.0.0/24"),
+		netip.MustParsePrefix("192.0.2.0/24"),
+		netip.MustParsePrefix("198.18.0.0/15"),
+		netip.MustParsePrefix("198.51.100.0/24"),
+		netip.MustParsePrefix("203.0.113.0/24"),
+		netip.MustParsePrefix("240.0.0.0/4"),
+		netip.MustParsePrefix("::/128"),
+		netip.MustParsePrefix("::1/128"),
+		netip.MustParsePrefix("64:ff9b::/96"),
+		netip.MustParsePrefix("100::/64"),
+		netip.MustParsePrefix("2001::/23"),
+		netip.MustParsePrefix("2001:db8::/32"),
+		netip.MustParsePrefix("fc00::/7"),
+		netip.MustParsePrefix("fe80::/10"),
+		// Cloud instance metadata service.
+		netip.MustParsePrefix("169.254.169.254/32"),
+	}
+	for _, prefix := range blocked {
+		if prefix.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func ResolveProviderBaseURLHost(raw string, lookup func(string) ([]net.IP, error)) error {
+	if err := ValidateProviderBaseURL(raw); err != nil {
+		return err
+	}
+	if lookup == nil {
+		lookup = net.LookupIP
+	}
+	u, _ := url.Parse(strings.TrimSpace(raw))
+	ips, err := lookup(u.Hostname())
+	if err != nil {
+		return err
+	}
+	for _, ip := range ips {
+		if addr, ok := netip.AddrFromSlice(ip); ok && isBlockedProviderIP(addr) {
+			return errProviderBaseURLPrivate
+		}
+	}
+	return nil
 }
 
 func ParseModels(raw []byte) []ModelInfo {
