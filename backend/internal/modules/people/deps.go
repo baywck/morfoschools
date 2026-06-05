@@ -31,7 +31,7 @@ type Deps struct {
 	CascadeArchiveUserIfOrphan func(context.Context, DBExecer, string) (bool, error)
 	RestoreProfile             func(context.Context, DBExecer, string, string, string) error
 	RestoreUser                func(context.Context, DBExecer, string, string) (string, bool, error)
-	HashPassword               func(string) string
+	HashPassword               func(string) (string, error)
 }
 
 type Handler struct{ deps Deps }

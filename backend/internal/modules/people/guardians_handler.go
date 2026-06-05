@@ -158,9 +158,13 @@ func (h *Handler) handleCreateGuardian(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		hash := h.deps.HashPassword(req.Password)
+		hash, err := h.deps.HashPassword(req.Password)
+		if err != nil {
+			h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create guardian account", r)
+			return
+		}
 		var newUserID string
-		err := h.deps.DB.QueryRowContext(r.Context(),
+		err = h.deps.DB.QueryRowContext(r.Context(),
 			`INSERT INTO users (email, display_name, status) VALUES ($1, $2, 'active') RETURNING id`,
 			req.Email, req.Name,
 		).Scan(&newUserID)

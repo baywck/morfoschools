@@ -953,7 +953,12 @@ func (a *App) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 
 	// Create user
 	auth := AuthFromContext(r.Context())
-	hash := hashPassword(req.Password)
+	hash, err := hashPassword(req.Password)
+	if err != nil {
+		a.logger.Error("hash password failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "create_failed", "Could not create user", r)
+		return
+	}
 
 	userID, err := identitymodule.CreateUser(r.Context(), a.db, identitymodule.CreateUserInput{TenantID: tenantID, Email: req.Email, DisplayName: req.DisplayName, PasswordHash: hash, RoleSlug: req.RoleSlug})
 	if err != nil {
@@ -1033,7 +1038,12 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			writeValidationError(w, map[string]string{"password": "Password must be at least 6 characters"}, r)
 			return
 		}
-		hash := hashPassword(password)
+		hash, err := hashPassword(password)
+		if err != nil {
+			a.logger.Error("hash password failed", "error", err)
+			writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update user", r)
+			return
+		}
 		passwordHash = &hash
 	}
 	if err := identitymodule.UpdateUser(r.Context(), a.db, identitymodule.UpdateUserInput{UserID: userID, Email: req.Email, DisplayName: req.DisplayName, PasswordHash: passwordHash, Status: req.Status}); err != nil {

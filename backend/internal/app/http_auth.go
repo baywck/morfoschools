@@ -116,7 +116,12 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Create session
-	token := generateSessionToken()
+	token, err := generateSessionToken()
+	if err != nil {
+		a.logger.Error("generate session token failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "login_failed", "Login failed", r)
+		return
+	}
 	tokenHash := hashSessionToken(token)
 	expiresAt := time.Now().Add(24 * time.Hour)
 
@@ -128,7 +133,12 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate CSRF token
-	csrfToken := generateCSRFToken()
+	csrfToken, err := generateCSRFToken()
+	if err != nil {
+		a.logger.Error("generate csrf token failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "login_failed", "Login failed", r)
+		return
+	}
 
 	// Set cookies
 	http.SetCookie(w, &http.Cookie{
@@ -347,10 +357,12 @@ func isPublicPath(path string) bool {
 	return strings.HasPrefix(path, "/assets/") || strings.HasPrefix(path, "/uploads/")
 }
 
-func generateSessionToken() string {
+func generateSessionToken() (string, error) {
 	b := make([]byte, 32)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 func hashSessionToken(token string) string {
@@ -358,10 +370,12 @@ func hashSessionToken(token string) string {
 	return hex.EncodeToString(h[:])
 }
 
-func generateCSRFToken() string {
+func generateCSRFToken() (string, error) {
 	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 func verifyPassword(password, hash string) bool {
@@ -387,14 +401,16 @@ func verifyPassword(password, hash string) bool {
 	return subtle.ConstantTimeCompare(computed, expectedHash) == 1
 }
 
-func hashPassword(password string) string {
+func hashPassword(password string) (string, error) {
 	salt := make([]byte, 16)
-	_, _ = rand.Read(salt)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
 	hash := argon2.IDKey([]byte(password), salt, 1, 64*1024, 4, 32)
 	return fmt.Sprintf("$argon2id$v=19$m=65536,t=1,p=4$%s$%s",
 		hex.EncodeToString(salt),
 		hex.EncodeToString(hash),
-	)
+	), nil
 }
 
 func clientIP(r *http.Request) string {

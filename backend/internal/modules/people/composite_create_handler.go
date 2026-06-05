@@ -69,7 +69,11 @@ func (h *Handler) HandleCreateTeacherFull(w http.ResponseWriter, r *http.Request
 	defer tx.Rollback()
 
 	// Create user
-	hash := h.deps.HashPassword(req.Password)
+	hash, err := h.deps.HashPassword(req.Password)
+	if err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create teacher", r)
+		return
+	}
 	var userID string
 	err = tx.QueryRowContext(r.Context(),
 		`INSERT INTO users (email, display_name, status) VALUES ($1, $2, 'active') RETURNING id`,
@@ -198,7 +202,11 @@ func (h *Handler) HandleCreateStudentFull(w http.ResponseWriter, r *http.Request
 	}
 	defer tx.Rollback()
 
-	hash := h.deps.HashPassword(req.Password)
+	hash, err := h.deps.HashPassword(req.Password)
+	if err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create student", r)
+		return
+	}
 	var userID string
 	err = tx.QueryRowContext(r.Context(),
 		`INSERT INTO users (email, display_name, status) VALUES ($1, $2, 'active') RETURNING id`,
@@ -303,7 +311,11 @@ func (h *Handler) HandleCreateStaffFull(w http.ResponseWriter, r *http.Request) 
 	}
 	defer tx.Rollback()
 
-	hash := h.deps.HashPassword(req.Password)
+	hash, err := h.deps.HashPassword(req.Password)
+	if err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "create_failed", "Could not create staff", r)
+		return
+	}
 	var userID string
 	err = tx.QueryRowContext(r.Context(),
 		`INSERT INTO users (email, display_name, status) VALUES ($1, $2, 'active') RETURNING id`,

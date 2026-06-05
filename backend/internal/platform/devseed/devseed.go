@@ -262,7 +262,10 @@ func seedUsers(ctx context.Context, db *sql.DB, tenantID string) error {
 		}
 
 		// Upsert password
-		hash := hashPassword(u.Password)
+		hash, err := hashPassword(u.Password)
+		if err != nil {
+			return fmt.Errorf("hash seed password for %s: %w", u.Email, err)
+		}
 		_, err = db.ExecContext(ctx,
 			`INSERT INTO password_credentials (user_id, password_hash)
 			 VALUES ($1, $2)
@@ -311,14 +314,16 @@ func seedUsers(ctx context.Context, db *sql.DB, tenantID string) error {
 	return nil
 }
 
-func hashPassword(password string) string {
+func hashPassword(password string) (string, error) {
 	salt := make([]byte, 16)
-	_, _ = rand.Read(salt)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
 	hash := argon2.IDKey([]byte(password), salt, 1, 64*1024, 4, 32)
 	return fmt.Sprintf("$argon2id$v=19$m=65536,t=1,p=4$%s$%s",
 		hex.EncodeToString(salt),
 		hex.EncodeToString(hash),
-	)
+	), nil
 }
 
 // curricula seeds the curricula master table. Idempotent.
