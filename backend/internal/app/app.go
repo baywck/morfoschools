@@ -9,21 +9,23 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 )
 
 // Config holds application configuration.
 type Config struct {
-	Port        string
-	AppEnv      string
-	DBUrl       string
-	Valkey      string
-	NatsUrl     string
-	R2Endpoint  string
-	R2AccessKey string
-	R2SecretKey string
-	R2Bucket    string
-	R2PublicURL string
+	Port               string
+	AppEnv             string
+	DBUrl              string
+	Valkey             string
+	NatsUrl            string
+	R2Endpoint         string
+	R2AccessKey        string
+	R2SecretKey        string
+	R2Bucket           string
+	R2PublicURL        string
+	CORSAllowedOrigins string
 }
 
 // App is the main application container.
@@ -161,7 +163,7 @@ func (a *App) applyMiddleware(next http.Handler) http.Handler {
 	return requestIDMiddleware(
 		recoveryMiddleware(a.logger)(
 			securityHeadersMiddleware(
-				corsMiddleware(
+				a.corsMiddleware(
 					a.csrfMiddleware(
 						a.authMiddleware(next),
 					),
@@ -205,6 +207,32 @@ func recoveryMiddleware(logger *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+func allowedCORSOrigins(cfg Config) map[string]bool {
+	allowed := map[string]bool{}
+	for _, origin := range strings.Split(cfg.CORSAllowedOrigins, ",") {
+		origin = strings.TrimSpace(origin)
+		if origin != "" {
+			allowed[origin] = true
+		}
+	}
+	if strings.EqualFold(cfg.AppEnv, "production") {
+		return allowed
+	}
+	for _, origin := range []string{
+		"http://localhost:1666",
+		"http://127.0.0.1:1666",
+		// Development fallback ports. Next.js can auto-select these when 1666 is already in use;
+		// allowing them prevents browser-level CORS failures that look like backend outages.
+		"http://localhost:3000",
+		"http://127.0.0.1:3000",
+		"http://localhost:3001",
+		"http://127.0.0.1:3001",
+	} {
+		allowed[origin] = true
+	}
+	return allowed
+}
+
 func securityHeadersMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -215,17 +243,8 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func corsMiddleware(next http.Handler) http.Handler {
-	allowed := map[string]bool{
-		"http://localhost:1666": true,
-		"http://127.0.0.1:1666": true,
-		// Development fallback ports. Next.js can auto-select these when 1666 is already in use;
-		// allowing them prevents browser-level CORS failures that look like backend outages.
-		"http://localhost:3000": true,
-		"http://127.0.0.1:3000": true,
-		"http://localhost:3001": true,
-		"http://127.0.0.1:3001": true,
-	}
+func (a *App) corsMiddleware(next http.Handler) http.Handler {
+	allowed := allowedCORSOrigins(a.cfg)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
 		if allowed[origin] {

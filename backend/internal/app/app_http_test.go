@@ -58,6 +58,32 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 }
 
+func TestProductionCORSRequiresConfiguredOrigin(t *testing.T) {
+	a, _ := New(Config{Port: "8080", AppEnv: "production"}, nil, nil)
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Header.Set("Origin", "http://localhost:1666")
+	w := httptest.NewRecorder()
+
+	a.Handler().ServeHTTP(w, req)
+
+	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("expected production to reject unconfigured dev origin, got %q", got)
+	}
+}
+
+func TestProductionCORSAllowsConfiguredOrigin(t *testing.T) {
+	a, _ := New(Config{Port: "8080", AppEnv: "production", CORSAllowedOrigins: "https://app.example.com, https://admin.example.com"}, nil, nil)
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req.Header.Set("Origin", "https://admin.example.com")
+	w := httptest.NewRecorder()
+
+	a.Handler().ServeHTTP(w, req)
+
+	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "https://admin.example.com" {
+		t.Fatalf("expected configured production origin, got %q", got)
+	}
+}
+
 func TestCORSPreflight(t *testing.T) {
 	for _, origin := range []string{"http://localhost:1666", "http://localhost:3000", "http://localhost:3001"} {
 		a := newTestApp()
