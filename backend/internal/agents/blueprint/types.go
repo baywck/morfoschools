@@ -74,6 +74,7 @@ type Context struct {
 	Curriculum CurriculumContext
 	Blueprint  BlueprintContext
 	Drafts     DraftLedger
+	TurnState  *TurnState `json:"turnState,omitempty"`
 	Audit      *AuditFacts
 }
 

@@ -44,10 +44,6 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 	if !blueprint.CanHandle(bpReq) {
 		return false
 	}
-	mode := blueprint.Classify(bpReq)
-	if mode == blueprint.ModeConfirm {
-		return false
-	}
 	agent := blueprint.New(blueprint.Deps{
 		Policy: blueprint.DefaultPolicy,
 		Store:  blueprintAgentStoreAdapter{app: a},

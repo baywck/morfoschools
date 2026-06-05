@@ -10,8 +10,10 @@ func CanHandle(req Request) bool {
 	if strings.Contains(lower, "elemen cp") || strings.Contains(lower, "capaian pembelajaran") || strings.Contains(lower, "indikator soal") {
 		return true
 	}
-	if req.ExamID != "" && strings.Contains(lower, "slot") {
-		return true
+	if req.ExamID != "" {
+		if strings.Contains(lower, "slot") || isProposalRequest(strings.ToLower(req.Message)) || isShortAcceptance(strings.ToLower(req.Message)) {
+			return true
+		}
 	}
 	return false
 }

@@ -52,9 +52,7 @@ func (a *Agent) classifyTurn(ctx context.Context, req Request, bpCtx Context) Mo
 }
 
 func contextWithTurnState(bpCtx Context, state TurnState) Context {
-	// The JSON prompt already asks the model to inspect Context.Drafts. This
-	// helper exists as a seam for future typed state expansion without changing
-	// the LLM port contract.
+	bpCtx.TurnState = &state
 	return bpCtx
 }
 
