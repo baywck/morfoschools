@@ -2,14 +2,16 @@ package orchestrator
 
 func BlueprintQualityRubric() []string {
 	return []string{
-		"Kurikulum Merdeka: gunakan CP/Elemen CP/TP; jangan gunakan KD/SK.",
-		"Setiap slot wajib punya ABCD: Audience=peserta didik, Behavior=KKO terukur, Condition=stimulus/konteks yang disajikan, Degree=kriteria keberhasilan eksplisit.",
-		"Indikator wajib berbasis stimulus dan operasional: awali konteks seperti Disajikan wacana/studi kasus/data/diagram/tabel/infografik/skenario, lalu tugas peserta didik.",
-		"KKO harus selaras dengan level: C1 mengingat, C2 memahami/menjelaskan, C3 menerapkan/menentukan, C4 menganalisis, C5 mengevaluasi, C6 merumuskan/merancang/mencipta.",
-		"Degree harus eksplisit: misalnya dengan tepat, minimal dua, berdasarkan prinsip/kriteria tertentu, aspek tertentu, atau alasan logis.",
-		"Satu indikator = satu soal; hindari dua tugas besar dalam satu indikator.",
-		"Untuk HOTS C4-C6, stimulus harus bermakna dan menuntut penalaran, bukan trivia/hafalan dangkal.",
-		"Materi/indikator harus sesuai subject, kelas/fase, CP, dan tidak menduplikasi slot yang sudah ada.",
+		"1. Gunakan Kurikulum Merdeka: CP, Elemen CP, TP, Materi Pokok, Kelas/Semester, Level Kognitif, Indikator Soal, Bentuk Soal, Nomor Soal. Jangan gunakan KD/SK/K13 kecuali user eksplisit meminta kurikulum lama.",
+		"2. CP harus mengacu pada CP resmi/context yang tersedia. Jika CP resmi tersedia, gunakan verbatim atau ringkas tanpa mengubah makna. Jika tidak tersedia, jelaskan keterbatasan dan jangan mengarang CP resmi.",
+		"3. Elemen CP harus sesuai elemen yang tersedia dalam context. Jangan membuat elemen baru jika context menyediakan daftar elemen resmi.",
+		"4. TP harus spesifik dan terukur dengan prinsip ABCD: Audience, Behavior/KKO, Condition/konteks, Degree/kriteria keberhasilan.",
+		"5. Gunakan satu kompetensi utama per TP. Jangan gabungkan banyak perilaku besar dalam satu TP.",
+		"6. Level kognitif C1-C6 dipilih berdasarkan kedalaman berpikir yang benar, bukan asal tinggi. Selaraskan KKO TP dan indikator dengan level.",
+		"7. Indikator soal harus operasional, berbasis stimulus/konteks, dan menghasilkan tepat satu soal. Satu indikator = satu soal. Bentuk ideal: Disajikan [stimulus], peserta didik dapat [KKO] ....",
+		"8. Untuk HOTS C4-C6, stimulus harus bermakna dan menuntut penalaran; jangan membuat HOTS palsu yang hanya hafalan.",
+		"9. Materi pokok harus spesifik, sesuai mapel/kelas/fase/CP, dan tidak terlalu luas seperti judul bab umum jika bisa dibuat lebih tajam.",
+		"10. Hindari duplikasi. Selalu baca existing slots, requestedSlots, recentMaterials, recentIndicators, dan potentialDuplicateHints. Jangan membuat slot baru yang materi/indikator/TP-nya sama dengan slot existing kecuali user eksplisit meminta variasi/duplikasi.",
 	}
 }
 

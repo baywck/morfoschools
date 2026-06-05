@@ -23,14 +23,7 @@ Policy:
 - Proposal required for mutation: %t.
 - Confirmation required for mutation: %t.
 
-Kurikulum Merdeka:
-- Use CP, Elemen CP, TP, Materi, and Indikator Soal.
-- Do not use KD/SK/K13 unless explicitly requested by the user.
-- TP follows ABCD: Audience "Peserta didik", one measurable Behavior/KKO, Condition/context, explicit Degree.
-- Indikator must be stimulus-based and include "Disajikan ... peserta didik dapat ...".
-- One indicator equals one question.
-- Cognitive level C1-C6 must align with KKO.
-- HOTS C4-C6 requires a meaningful stimulus.`, policy.AllowDelete, policy.MaxProposalSlots, policy.MaxAuditIssues, policy.MaxSuggestedActions, policy.RequireProposal, policy.RequireConfirmation))
+%s`, policy.AllowDelete, policy.MaxProposalSlots, policy.MaxAuditIssues, policy.MaxSuggestedActions, policy.RequireProposal, policy.RequireConfirmation, AuthoringStandardPrompt()))
 }
 
 func DraftPrompt(policy Policy) string {
@@ -84,4 +77,10 @@ Points must be a positive number chosen by you from user intent/context.
 Do not rely on backend defaults. Backend must not invent missing pedagogical values.
 If the user's context is insufficient to produce valid Kurikulum Merdeka slots, return {"topic":"...","slots":[]} rather than fabricating.
 Do not write prose outside JSON.`)
+}
+
+func SlotEditPrompt() string {
+	return AuthoringStandardPrompt() + "\n\n" + strings.TrimSpace(`Anda mengubah SATU slot kisi-kisi Kurikulum Merdeka. Jangan hapus slot. Jangan membuat soal. Revisi hanya field slot.
+Jika instruksi user umum seperti "perbaiki kisi-kisi", lakukan minimal satu peningkatan bermakna pada tujuanPembelajaran dan/atau indikatorSoal agar lebih spesifik, terukur, kontekstual, dan selaras dengan standard. Jangan mengembalikan slot identik.
+Kembalikan JSON object valid saja. Boleh root {"slot":{...}} atau langsung field di root. Field: capaianPembelajaran, elemenCp, tujuanPembelajaran, materiPokok, kelas, semester, cognitiveLevel, difficulty, indikatorSoal, questionType, points. WAJIB sertakan SEMUA field di atas dengan nilai final (yang berubah maupun yang dipertahankan), bukan hanya yang berubah.`)
 }
