@@ -89,6 +89,19 @@ func TestCORSRejectsUnknownOrigin(t *testing.T) {
 	}
 }
 
+func TestCSRFMiddlewareRejectsUnsafeRequestWithoutCookie(t *testing.T) {
+	a := newTestApp()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	req.Header.Set("X-CSRF-Token", "header-only-token")
+	w := httptest.NewRecorder()
+
+	a.Handler().ServeHTTP(w, req)
+
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d", w.Code)
+	}
+}
+
 func TestRequestIDGenerated(t *testing.T) {
 	a := newTestApp()
 	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)

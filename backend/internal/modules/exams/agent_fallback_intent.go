@@ -12,6 +12,7 @@ import (
 type AgentFallbackIntentInput struct {
 	TenantID  string
 	SessionID string
+	UserID    string
 	Message   string
 }
 
@@ -30,7 +31,7 @@ type AgentFallbackIntentResult struct {
 }
 
 func BuildAgentFallbackCreateExamIntent(ctx context.Context, messages agentruntime.RowQueryer, subjects subjectsmodule.Queryer, input AgentFallbackIntentInput) (AgentFallbackIntentResult, bool) {
-	recent, err := agentruntime.LoadRecentPlainContext(ctx, messages, input.SessionID, 6)
+	recent, err := agentruntime.LoadRecentPlainContextForUser(ctx, messages, input.SessionID, input.UserID, 6)
 	if err != nil {
 		recent = ""
 	}

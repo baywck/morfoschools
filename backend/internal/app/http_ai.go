@@ -82,7 +82,7 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 	outActions := orchestrator.SuggestedActionsFromSource(sources)
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, resp.Tokens)
-	_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
+	_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, userID)
 	response := orchestrator.BlueprintAgentChatResponse(content, sessionID, resp.Tokens, outActions)
 	if resp.Proposal != nil && resp.Proposal.ProposalID != "" {
 		response["proposalId"] = resp.Proposal.ProposalID
@@ -134,14 +134,14 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	req.SessionID = sessionID
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleUser(), req.Message, orchestrator.ZeroTokenUsage())
 	if a.tryConfirmLatestAgentProposalFromChat(w, r, tenantID, auth.UserID, sessionID, req.Message) {
-		_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
+		_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, auth.UserID)
 		return
 	}
 	if a.tryHandleBlueprintAgentDiscussion(w, r, tenantID, auth.UserID, auth.Roles, sessionID, req) {
 		return
 	}
 	if a.tryCreateAgentProposalFromIntent(w, r, tenantID, auth.UserID, sessionID, req) {
-		_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
+		_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, auth.UserID)
 		return
 	}
 	content, suggestedActions, totalTokens, err := a.callDiscussionLLM(r.Context(), sessionID, tenantID, auth.UserID, auth.Roles, req.Shadow.ActiveEntities, req.Message)
@@ -156,7 +156,7 @@ func (a *App) handleAIChat(w http.ResponseWriter, r *http.Request) {
 	// from silently confirming an unrelated proposal.
 	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
-	_ = agentruntime.TouchSessionForTurn(r.Context(), a.db, sessionID)
+	_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, auth.UserID)
 	writeJSON(w, http.StatusOK, orchestrator.DiscussionChatResponse(content, sessionID, totalTokens, suggestedActions))
 }
 
@@ -278,7 +278,7 @@ func (a *App) handleGetAISessionMessages(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	messages, err := agentruntime.LoadSessionMessages(r.Context(), agentruntime.NewSQLStore(a.db), sessionID)
+	messages, err := agentruntime.LoadSessionMessagesForUser(r.Context(), agentruntime.NewSQLStore(a.db), sessionID, auth.UserID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load messages", r)
 		return
@@ -337,7 +337,7 @@ func (a *App) buildAgentContextPack(ctx context.Context, tenantID, sessionID str
 			return orchestrator.LoadSessionMemory(ctx, agentruntime.NewSQLStore(a.db), tenantID, sessionID, scopeKey)
 		},
 		LoadRecent: func(ctx context.Context, sessionID string) []orchestrator.ContextMessage {
-			return a.loadAgentRecentMessages(ctx, sessionID, 50, 8000)
+			return a.loadAgentRecentMessages(ctx, sessionID, a.agentSessionUserID(ctx, sessionID), 50, 8000)
 		},
 		LoadBlueprint:         a.loadAgentBlueprintContext,
 		LoadBlueprintAudit:    a.auditAgentBlueprintSlots,
@@ -369,11 +369,22 @@ func (a *App) examIDFromAgentSessionScope(ctx context.Context, sessionID string)
 	return examID, orchestrator.ScopeKeyOrGlobal(scopeKey)
 }
 
-func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID string, limit, maxChars int) []orchestrator.ContextMessage {
-	if !orchestrator.HasSessionStore(sessionID, a.db != nil) {
+func (a *App) agentSessionUserID(ctx context.Context, sessionID string) string {
+	if a.db == nil || sessionID == "" {
+		return ""
+	}
+	userID, err := agentruntime.LoadSessionUserID(ctx, agentruntime.NewSQLStore(a.db), sessionID)
+	if err != nil {
+		return ""
+	}
+	return userID
+}
+
+func (a *App) loadAgentRecentMessages(ctx context.Context, sessionID, userID string, limit, maxChars int) []orchestrator.ContextMessage {
+	if !orchestrator.HasSessionStore(sessionID, a.db != nil) || userID == "" {
 		return nil
 	}
-	messages, err := agentruntime.LoadRecentMessages(ctx, agentruntime.NewSQLStore(a.db), sessionID, limit)
+	messages, err := agentruntime.LoadRecentMessagesForUser(ctx, agentruntime.NewSQLStore(a.db), sessionID, userID, limit)
 	if err != nil {
 		return nil
 	}
@@ -679,13 +690,13 @@ func (a *App) tryCreateAgentProposalFromIntent(w http.ResponseWriter, r *http.Re
 		if !orchestrator.ShouldFallbackToExamIntent(err, lower) {
 			return false
 		}
-		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), agentruntime.NewSQLStore(a.db), subjectsmodule.NewSQLQueryer(a.db), examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
+		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), agentruntime.NewSQLStore(a.db), subjectsmodule.NewSQLQueryer(a.db), examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, UserID: userID, Message: req.Message}); ok {
 			intent = orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs)
 		} else {
 			return false
 		}
 	} else if orchestrator.ShouldReplaceDiscussionWithFallback(orchestrator.IntentResponseFromRaw(intent.Intent, intent.Workflow, intent.Args), lower, a.genericAgentCreateExamIntent(intent)) {
-		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), agentruntime.NewSQLStore(a.db), subjectsmodule.NewSQLQueryer(a.db), examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, Message: req.Message}); ok {
+		if fallback, ok := examsmodule.BuildAgentFallbackCreateExamIntent(r.Context(), agentruntime.NewSQLStore(a.db), subjectsmodule.NewSQLQueryer(a.db), examsmodule.AgentFallbackIntentInput{TenantID: tenantID, SessionID: sessionID, UserID: userID, Message: req.Message}); ok {
 			intent = orchestrator.FallbackIntentResponse(fallback.Intent, fallback.Workflow, fallback.RawArgs)
 		}
 	}

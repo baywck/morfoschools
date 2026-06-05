@@ -1295,7 +1295,11 @@ func (a *App) listCollaborators(w http.ResponseWriter, r *http.Request, spec res
 		return
 	}
 
-	list, err := collabmodule.ListCollaborators(r.Context(), a.db, spec.moduleSpec, parentID)
+	tenantID := a.RequireEffectiveTenant(w, r)
+	if tenantID == "" {
+		return
+	}
+	list, err := collabmodule.ListCollaborators(r.Context(), a.db, spec.moduleSpec, tenantID, parentID)
 	if err != nil {
 		a.logger.Error("list collaborators failed", "error", err, "label", spec.label)
 		writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed",
@@ -1373,7 +1377,7 @@ func (a *App) inviteCollaborator(w http.ResponseWriter, r *http.Request, spec re
 	}
 
 	// Cannot invite the owner — they already have full access
-	ownerID, _ := collabmodule.LoadOwnerID(r.Context(), a.db, spec.moduleSpec, parentID)
+	ownerID, _ := collabmodule.LoadOwnerID(r.Context(), a.db, spec.moduleSpec, tenantID, parentID)
 	if ownerID == req.UserID {
 		writeValidationError(w, map[string]string{
 			"userId": "User is already the owner of this resource",
@@ -1425,14 +1429,17 @@ func (a *App) updateCollaborator(w http.ResponseWriter, r *http.Request, spec re
 		writeValidationError(w, map[string]string{"role": "role must be 'editor' or 'viewer'"}, r)
 		return
 	}
-	if err := collabmodule.UpdateCollaboratorRole(r.Context(), a.db, spec.moduleSpec, collabID, req.Role); err != nil {
+	tenantID := a.RequireEffectiveTenant(w, r)
+	if tenantID == "" {
+		return
+	}
+	if err := collabmodule.UpdateCollaboratorRole(r.Context(), a.db, spec.moduleSpec, tenantID, collabID, req.Role); err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed",
 			"Could not update collaborator", r)
 		return
 	}
 
 	auth := AuthFromContext(r.Context())
-	tenantID := a.RequireEffectiveTenant(w, r)
 	a.audit(r.Context(), &tenantID, auth.UserID,
 		spec.auditPrefix+".collaborator_role_changed", spec.label, parentID, r)
 	writeJSON(w, http.StatusOK, map[string]any{"id": collabID, "role": req.Role})
@@ -1461,7 +1468,7 @@ func (a *App) removeCollaborator(w http.ResponseWriter, r *http.Request, spec re
 
 	auth := AuthFromContext(r.Context())
 	// Determine if this is a self-leave or an admin removal
-	collabUserID, _ := collabmodule.LoadCollaboratorUserID(r.Context(), a.db, spec.moduleSpec, collabID)
+	collabUserID, _ := collabmodule.LoadCollaboratorUserID(r.Context(), a.db, spec.moduleSpec, tenantID, collabID)
 
 	isSelfLeave := collabUserID == auth.UserID
 	if !isSelfLeave {
@@ -1473,7 +1480,7 @@ func (a *App) removeCollaborator(w http.ResponseWriter, r *http.Request, spec re
 		return
 	}
 
-	removed, err := collabmodule.RemoveCollaborator(r.Context(), a.db, spec.moduleSpec, collabID)
+	removed, err := collabmodule.RemoveCollaborator(r.Context(), a.db, spec.moduleSpec, tenantID, collabID)
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "remove_failed",
 			"Could not remove collaborator", r)

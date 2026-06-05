@@ -18,8 +18,8 @@ func ResolveOrCreateSession(ctx context.Context, db Queryer, suppliedID, tenantI
 	if suppliedID != "" {
 		var id string
 		err := db.QueryRowContext(ctx,
-			`SELECT id FROM ai_sessions WHERE id=$1 AND user_id=$2 AND scope_key=$3`,
-			suppliedID, userID, scopeKey,
+			`SELECT id FROM ai_sessions WHERE id=$1 AND user_id=$2 AND scope_key=$3 AND COALESCE(tenant_id::text,'')=$4`,
+			suppliedID, userID, scopeKey, tenantID,
 		).Scan(&id)
 		if err == nil && id != "" {
 			return id, nil
@@ -39,6 +39,11 @@ func ResolveOrCreateSession(ctx context.Context, db Queryer, suppliedID, tenantI
 
 func TouchSessionForTurn(ctx context.Context, db Execer, sessionID string) error {
 	_, err := db.ExecContext(ctx, `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
+	return err
+}
+
+func TouchSessionForUser(ctx context.Context, db Execer, sessionID, userID string) error {
+	_, err := db.ExecContext(ctx, `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1 AND user_id=$2`, sessionID, userID)
 	return err
 }
 
@@ -76,7 +81,7 @@ func ListSessions(ctx context.Context, db RowQueryer, userID, scope string) ([]S
 
 func SessionBelongsToUser(ctx context.Context, db Queryer, sessionID, userID string) (bool, error) {
 	var ownerID string
-	err := db.QueryRowContext(ctx, `SELECT user_id FROM ai_sessions WHERE id = $1`, sessionID).Scan(&ownerID)
+	err := db.QueryRowContext(ctx, `SELECT user_id FROM ai_sessions WHERE id = $1 AND user_id = $2`, sessionID, userID).Scan(&ownerID)
 	if err != nil {
 		return false, err
 	}
@@ -96,4 +101,10 @@ func LoadSessionScopeKey(ctx context.Context, db Queryer, sessionID string) (str
 	var scopeKey string
 	err := db.QueryRowContext(ctx, `SELECT scope_key FROM ai_sessions WHERE id=$1`, sessionID).Scan(&scopeKey)
 	return scopeKey, err
+}
+
+func LoadSessionUserID(ctx context.Context, db Queryer, sessionID string) (string, error) {
+	var userID string
+	err := db.QueryRowContext(ctx, `SELECT user_id::text FROM ai_sessions WHERE id=$1`, sessionID).Scan(&userID)
+	return userID, err
 }
