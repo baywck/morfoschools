@@ -40,6 +40,11 @@ type Transactioner interface {
 	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
 }
 
+type TransactionQueryExecer interface {
+	QueryExecer
+	Transactioner
+}
+
 type DBTX interface {
 	Queryer
 	Execer

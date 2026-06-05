@@ -152,19 +152,28 @@ func (h *Handler) HandleUpdateQuestionGroup(w http.ResponseWriter, r *http.Reque
 		" WHERE id = $" + strconv.Itoa(idx) +
 		" AND tenant_id = $" + strconv.Itoa(idx+1)
 	args = append(args, groupID, tenantID)
-	if _, err := h.deps.DB.ExecContext(r.Context(), q, args...); err != nil {
+
+	// Group snapshot update + optional library promotion must commit as one
+	// unit. Otherwise a failed promotion could leave edited snapshots visible
+	// while the API reports an error.
+	tx, err := h.deps.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update group", r)
+		return
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(r.Context(), q, args...); err != nil {
 		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not update group", r)
 		return
 	}
 
-	// Optional library promotion. After snapshot is committed, read it
-	// back, create a shared stimulus row, and link the group to it. This
-	// is the explicit 'masukkan ke library' opt-in path. Idempotent: if
-	// already linked to a shared stimulus we update the master row
-	// instead of duplicating.
+	// Optional library promotion. After snapshot is updated in the same
+	// transaction, read it back, create/update a shared stimulus row, and
+	// link the group to it. This is the explicit 'masukkan ke library'
+	// opt-in path.
 	var libraryStimulusID *string
 	if req.SaveToLibrary {
-		promotedID, fields, err := h.promoteQuestionGroupSnapshotToLibrary(r, tenantID, groupID, auth.UserID)
+		promotedID, fields, err := h.promoteQuestionGroupSnapshotToLibrary(r, tx, tenantID, groupID, auth.UserID)
 		if len(fields) > 0 {
 			h.deps.WriteValidation(w, fields, r)
 			return
@@ -175,6 +184,10 @@ func (h *Handler) HandleUpdateQuestionGroup(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		libraryStimulusID = promotedID
+	}
+	if err := tx.Commit(); err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "update_failed", "Could not finalize group update", r)
+		return
 	}
 
 	h.deps.Audit(r, &tenantID, auth.UserID, "groups.update", "exam_question_group", groupID)

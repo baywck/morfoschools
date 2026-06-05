@@ -56,8 +56,8 @@ func PromoteQuestionGroupSnapshotToLibrary(ctx context.Context, db QueryExecer, 
 	return &newStimID, nil, nil
 }
 
-func (h *Handler) promoteQuestionGroupSnapshotToLibrary(r *http.Request, tenantID, groupID, actorUserID string) (*string, map[string]string, error) {
-	return PromoteQuestionGroupSnapshotToLibrary(r.Context(), h.deps.DB, PromoteQuestionGroupSnapshotInput{
+func (h *Handler) promoteQuestionGroupSnapshotToLibrary(r *http.Request, db QueryExecer, tenantID, groupID, actorUserID string) (*string, map[string]string, error) {
+	return PromoteQuestionGroupSnapshotToLibrary(r.Context(), db, PromoteQuestionGroupSnapshotInput{
 		TenantID:    tenantID,
 		GroupID:     groupID,
 		ActorUserID: actorUserID,
