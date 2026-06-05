@@ -3,8 +3,6 @@ package blueprint
 import (
 	"fmt"
 	"strings"
-
-	"morfoschools/backend/internal/domain/curriculum"
 )
 
 type DraftValidationIssue struct {
@@ -41,19 +39,6 @@ func ValidateDraftSlots(slots []SlotDraft, ctx Context) []DraftValidationIssue {
 		require("questionType", slot.QuestionType)
 		if slot.Points <= 0 {
 			issues = append(issues, DraftValidationIssue{Position: position, Field: "points", Message: fmt.Sprintf("slot %d points wajib diisi oleh LLM dan harus lebih dari 0", position)})
-		}
-		for _, issue := range curriculum.ValidateKurikulumMerdekaBlueprintSlot(curriculum.BlueprintSlot{
-			CapaianPembelajaran: slot.CapaianPembelajaran,
-			ElemenCP:            slot.ElemenCP,
-			TujuanPembelajaran:  slot.TujuanPembelajaran,
-			MateriPokok:         slot.MateriPokok,
-			CognitiveLevel:      slot.CognitiveLevel,
-			IndikatorSoal:       slot.IndikatorSoal,
-			QuestionType:        slot.QuestionType,
-		}) {
-			if issue.Severity == curriculum.IssueError {
-				issues = append(issues, DraftValidationIssue{Position: position, Field: issue.Field, Message: fmt.Sprintf("slot %d %s", position, issue.Message)})
-			}
 		}
 		if len(validElements) > 0 && strings.TrimSpace(slot.ElemenCP) != "" {
 			if _, ok := validElements[strings.ToLower(strings.TrimSpace(slot.ElemenCP))]; !ok {

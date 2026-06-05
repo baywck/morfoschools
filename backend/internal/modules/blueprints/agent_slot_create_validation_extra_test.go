@@ -13,12 +13,9 @@ func TestValidateAgentCreateBlueprintSlotsDoesNotBlockPedagogicalIssues(t *testi
 	}
 }
 
-func TestAppendBlueprintSlotQualityWarningsIncludesFatalCurriculumIssues(t *testing.T) {
+func TestAppendBlueprintSlotQualityWarningsDoesNotJudgePedagogy(t *testing.T) {
 	args := AppendAgentCreateBlueprintSlotQualityWarnings(AgentCreateBlueprintSlotsPreviewInput{Slots: []questionsdomain.BlueprintSlotDraft{{Position: 21, CapaianPembelajaran: "KD 3.1 contoh lama", ElemenCP: "Pancasila", TujuanPembelajaran: "Menganalisis nilai Pancasila", MateriPokok: "Nilai Pancasila", CognitiveLevel: "C4", IndikatorSoal: "Peserta didik dapat menganalisis nilai Pancasila", QuestionType: "multiple_choice"}}})
-	if len(args.Warnings) == 0 {
-		t.Fatalf("expected curriculum issues to be surfaced as warnings")
-	}
-	if args.Warnings[0][:7] != "Slot 21" {
-		t.Fatalf("expected actual slot number in warning, got %#v", args.Warnings)
+	if len(args.Warnings) != 0 {
+		t.Fatalf("backend must not judge pedagogical/curriculum quality as warnings: %#v", args.Warnings)
 	}
 }

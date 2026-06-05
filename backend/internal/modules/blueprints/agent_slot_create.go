@@ -39,9 +39,6 @@ func CreateAgentBlueprintSlots(ctx context.Context, tx DBTX, tenantID, examID st
 			nextPosition++
 		}
 		points := float64(slot.Points)
-		if points <= 0 {
-			points = 1
-		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO exam_blueprint_slots (
 				exam_blueprint_id, position, points, materi, indikator, cognitive_level, difficulty, question_type,

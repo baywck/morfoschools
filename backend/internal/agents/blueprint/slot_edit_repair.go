@@ -7,37 +7,14 @@ import (
 )
 
 func BuildDeterministicCPRepair(instruction string, before blueprintdomain.SlotPayload, curriculum CurriculumContext) (blueprintdomain.SlotPayload, bool) {
-	if !shouldDeterministicCPRepair(instruction, before.CapaianPembelajaran, before.ElemenCP) {
-		return blueprintdomain.SlotPayload{}, false
-	}
-	if before.ElemenCP == nil {
-		return blueprintdomain.SlotPayload{}, false
-	}
-	cp := CPForElement(curriculum, *before.ElemenCP)
-	if !hasText(&cp) {
-		return blueprintdomain.SlotPayload{}, false
-	}
-	after := before
-	after.CapaianPembelajaran = &cp
-	return after, true
+	_ = instruction
+	_ = before
+	_ = curriculum
+	return blueprintdomain.SlotPayload{}, false
 }
 
 func RepairSlotEditPayload(payload blueprintdomain.SlotPayload, elements []CurriculumElement) blueprintdomain.SlotPayload {
-	if !hasText(payload.ElemenCP) {
-		return payload
-	}
-	wanted := normalizeLookupKey(*payload.ElemenCP)
-	for _, el := range elements {
-		if normalizeLookupKey(el.Name) == wanted {
-			name := strings.TrimSpace(el.Name)
-			payload.ElemenCP = &name
-			if strings.TrimSpace(el.Content) != "" {
-				content := strings.TrimSpace(el.Content)
-				payload.CapaianPembelajaran = &content
-			}
-			return payload
-		}
-	}
+	_ = elements
 	return payload
 }
 

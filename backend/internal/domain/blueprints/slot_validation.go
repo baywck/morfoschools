@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"morfoschools/backend/internal/domain/curriculum"
 	"morfoschools/backend/internal/domain/questions"
 )
 
@@ -44,6 +43,15 @@ func ValidateCreateSlots(args CreateSlotsArgs, existingPositions map[int]bool) m
 		if strings.TrimSpace(slot.IndikatorSoal) == "" {
 			fields[fmt.Sprintf("slots.%d.indikatorSoal", n)] = "Indikator soal wajib terisi"
 		}
+		if strings.TrimSpace(slot.CognitiveLevel) == "" {
+			fields[fmt.Sprintf("slots.%d.cognitiveLevel", n)] = "Level kognitif wajib terisi"
+		}
+		if strings.TrimSpace(slot.QuestionType) == "" {
+			fields[fmt.Sprintf("slots.%d.questionType", n)] = "Bentuk soal wajib terisi"
+		}
+		if slot.Points <= 0 {
+			fields[fmt.Sprintf("slots.%d.points", n)] = "Poin wajib lebih dari 0"
+		}
 	}
 	return fields
 }
@@ -74,12 +82,6 @@ func ValidateMerdekaSlotPayload(p SlotPayload) map[string]string {
 	if p.Points != nil && *p.Points < 0 {
 		errs["points"] = "Must be non-negative"
 	}
-	if p.IndikatorSoal != nil {
-		v := strings.TrimSpace(*p.IndikatorSoal)
-		if v != "" && !strings.HasPrefix(strings.ToLower(v), "disajikan") {
-			errs["indikatorSoal"] = "Indikator Soal harus diawali 'Disajikan ...'"
-		}
-	}
 	if p.Kelas != nil {
 		v := strings.TrimSpace(*p.Kelas)
 		if v != "" && !isValidGradeLevel(v) {
@@ -106,31 +108,5 @@ func isValidGradeLevel(value string) bool {
 }
 
 func QualityWarnings(slots []questions.BlueprintSlotDraft, existing []string) []string {
-	warnings := append([]string{}, existing...)
-	seen := map[string]bool{}
-	for _, warning := range warnings {
-		seen[warning] = true
-	}
-	for i, slot := range slots {
-		slotNumber := slot.Position
-		if slotNumber <= 0 {
-			slotNumber = i + 1
-		}
-		for _, issue := range curriculum.ValidateKurikulumMerdekaBlueprintSlot(curriculum.BlueprintSlot{
-			CapaianPembelajaran: slot.CapaianPembelajaran,
-			ElemenCP:            slot.ElemenCP,
-			TujuanPembelajaran:  slot.TujuanPembelajaran,
-			MateriPokok:         slot.MateriPokok,
-			CognitiveLevel:      slot.CognitiveLevel,
-			IndikatorSoal:       slot.IndikatorSoal,
-			QuestionType:        slot.QuestionType,
-		}) {
-			msg := fmt.Sprintf("Slot %d: %s", slotNumber, issue.Message)
-			if !seen[msg] {
-				warnings = append(warnings, msg)
-				seen[msg] = true
-			}
-		}
-	}
-	return warnings
+	return append([]string{}, existing...)
 }

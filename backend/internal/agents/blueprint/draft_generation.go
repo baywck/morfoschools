@@ -41,7 +41,7 @@ func RenderDraft(topic string, slots []SlotDraft) string {
 		if position <= 0 {
 			position = i + 1
 		}
-		b.WriteString(fmt.Sprintf("%d. %s · %s · %s\n", position, nonEmpty(slot.ElemenCP, "Elemen CP"), nonEmpty(slot.CognitiveLevel, "C?"), nonEmpty(slot.QuestionType, "multiple_choice")))
+		b.WriteString(fmt.Sprintf("%d. %s · %s · %s\n", position, strings.TrimSpace(slot.ElemenCP), strings.TrimSpace(slot.CognitiveLevel), strings.TrimSpace(slot.QuestionType)))
 		b.WriteString("CP: ")
 		b.WriteString(strings.TrimSpace(slot.CapaianPembelajaran))
 		b.WriteString("\n")
@@ -56,12 +56,4 @@ func RenderDraft(topic string, slots []SlotDraft) string {
 		b.WriteString("\n")
 	}
 	return strings.TrimSpace(b.String())
-}
-
-func nonEmpty(value, fallback string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return fallback
-	}
-	return value
 }

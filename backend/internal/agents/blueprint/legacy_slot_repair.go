@@ -13,12 +13,8 @@ func RepairLegacySlotDrafts(slots []questionsdomain.BlueprintSlotDraft, ctx Curr
 		if out[i].Position <= 0 {
 			out[i].Position = i + 1
 		}
-		if strings.TrimSpace(out[i].KelasSemester) == "" {
-			out[i].KelasSemester = "Sesuai exam aktif"
-		}
-		if strings.TrimSpace(out[i].CapaianPembelajaran) == "" {
-			out[i].CapaianPembelajaran = CPForElement(ctx, out[i].ElemenCP)
-		}
+		out[i].KelasSemester = strings.TrimSpace(out[i].KelasSemester)
+		out[i].CapaianPembelajaran = strings.TrimSpace(out[i].CapaianPembelajaran)
 	}
 	return out
 }

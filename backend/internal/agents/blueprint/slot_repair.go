@@ -1,29 +1,21 @@
 package blueprint
 
-import (
-	"strings"
-
-	curriculumdomain "morfoschools/backend/internal/domain/curriculum"
-	questionsdomain "morfoschools/backend/internal/domain/questions"
-)
+import "strings"
 
 func NormalizeProposalDraftSlots(slots []SlotDraft, ctx CurriculumContext) []SlotDraft {
+	_ = ctx
 	out := append([]SlotDraft(nil), slots...)
 	for i := range out {
 		if out[i].Position <= 0 {
 			out[i].Position = i + 1
 		}
-		out[i].CognitiveLevel = curriculumdomain.NormalizeCognitiveLevel(out[i].CognitiveLevel)
-		out[i].QuestionType = questionsdomain.NormalizeQuestionType(out[i].QuestionType)
-		if strings.TrimSpace(out[i].QuestionType) == "" {
-			out[i].QuestionType = "multiple_choice"
-		}
-		if out[i].Points <= 0 {
-			out[i].Points = 1
-		}
-		if strings.TrimSpace(out[i].CapaianPembelajaran) == "" {
-			out[i].CapaianPembelajaran = CPForElement(ctx, out[i].ElemenCP)
-		}
+		out[i].CapaianPembelajaran = strings.TrimSpace(out[i].CapaianPembelajaran)
+		out[i].ElemenCP = strings.TrimSpace(out[i].ElemenCP)
+		out[i].TujuanPembelajaran = strings.TrimSpace(out[i].TujuanPembelajaran)
+		out[i].MateriPokok = strings.TrimSpace(out[i].MateriPokok)
+		out[i].CognitiveLevel = strings.TrimSpace(out[i].CognitiveLevel)
+		out[i].IndikatorSoal = strings.TrimSpace(out[i].IndikatorSoal)
+		out[i].QuestionType = strings.TrimSpace(out[i].QuestionType)
 	}
 	return out
 }
