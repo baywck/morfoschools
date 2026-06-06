@@ -106,7 +106,9 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 		sources = append(sources, orchestrator.SuggestedActionSource{ID: action.ID, Label: action.Label, Type: action.Type, Message: action.Message})
 	}
 	outActions := orchestrator.SuggestedActionsFromSource(sources)
-	_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
+	if resp.Proposal == nil || resp.Proposal.ProposalID == "" {
+		_ = agentruntime.ExpirePendingBySession(r.Context(), a.db, sessionID)
+	}
 	_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, resp.Tokens)
 	_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, userID)
 	response := orchestrator.BlueprintAgentChatResponse(content, sessionID, resp.Tokens, outActions)
