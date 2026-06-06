@@ -15,6 +15,12 @@ func (l intentTestLLM) CompleteJSON(ctx context.Context, req LLMRequest, out any
 	return nil
 }
 
+func TestIsDraftAcceptanceMessageAcceptsNaturalSaveRequest(t *testing.T) {
+	if !IsDraftAcceptanceMessage("simpan kisi-kisi tersebut") {
+		t.Fatal("expected natural save request to be accepted")
+	}
+}
+
 func TestClassifyTurnUsesLLMSemanticAcceptanceForActiveDraft(t *testing.T) {
 	agent := New(Deps{Policy: DefaultPolicy, LLM: intentTestLLM{intent: IntentCreateProposalFromActiveDraft}})
 	ctx := Context{Drafts: DraftLedger{Version: 1, Entries: []DraftEntry{{ID: "draft-1", Status: DraftStatusActive, Slots: []SlotDraft{{Position: 1}}}}}}

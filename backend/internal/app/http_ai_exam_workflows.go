@@ -6,6 +6,7 @@ import (
 	"fmt"
 	examagent "morfoschools/backend/internal/agents/exam"
 	orchestrator "morfoschools/backend/internal/agents/orchestrator"
+	identitymodule "morfoschools/backend/internal/modules/identity"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
 )
 
@@ -69,7 +70,12 @@ func (a *App) buildAgentCreateExamSectionPreview(ctx context.Context, tenantID s
 }
 
 func (a *App) agentCanWriteExam(ctx context.Context, tenantID, userID, examID string) bool {
-	auth := &AuthContext{EffectiveTenantID: &tenantID, UserID: userID}
+	roles, _, err := identitymodule.LoadRolesAndPermissions(ctx, a.db, userID, &tenantID)
+	if err != nil {
+		a.logger.Error("load ai exam write roles failed", "error", err, "tenantID", tenantID, "userID", userID)
+		return false
+	}
+	auth := &AuthContext{EffectiveTenantID: &tenantID, UserID: userID, Roles: roles}
 	access, err := a.resolveExamAccess(ctx, tenantID, auth, examID)
 	return err == nil && access.CanWrite
 }

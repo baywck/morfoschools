@@ -7,6 +7,7 @@ import (
 	agentruntime "morfoschools/backend/internal/agents/runtime"
 	"morfoschools/backend/internal/platform/ai"
 	"net/http"
+	"time"
 )
 
 func (a *App) registerAIChatRoutes(mux *http.ServeMux) {
@@ -41,10 +42,13 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 			ActiveEntities: req.Shadow.ActiveEntities,
 		},
 	}
-	if !blueprint.CanHandle(bpReq) {
+	canHandle := blueprint.CanHandle(bpReq)
+	isDraftAcceptance := blueprint.IsDraftAcceptanceMessage(req.Message)
+	a.logger.Info("blueprint chat route check", "sessionID", sessionID, "tenantID", tenantID, "userID", userID, "examID", examID, "message", req.Message, "canHandle", canHandle, "draftAcceptance", isDraftAcceptance)
+	if !canHandle {
 		return false
 	}
-	if blueprint.IsDraftAcceptanceMessage(req.Message) {
+	if isDraftAcceptance {
 		store := blueprintAgentStoreAdapter{app: a}
 		ledger, err := store.LoadDraftLedger(r.Context(), tenantID, sessionID, examID)
 		if err != nil {
@@ -52,19 +56,32 @@ func (a *App) tryHandleBlueprintAgentDiscussion(w http.ResponseWriter, r *http.R
 			writeErrorJSON(w, http.StatusInternalServerError, "lookup_failed", "Could not load blueprint draft", r)
 			return true
 		}
-		if _, ok := blueprint.LatestActiveDraft(ledger); ok {
+		_, hasActiveDraft := blueprint.LatestActiveDraft(ledger)
+		for attempt := 1; !hasActiveDraft && attempt <= 5; attempt++ {
+			time.Sleep(time.Duration(attempt*50) * time.Millisecond)
+			ledger, err = store.LoadDraftLedger(r.Context(), tenantID, sessionID, examID)
+			if err != nil {
+				a.logger.Error("reload blueprint draft ledger failed", "error", err, "attempt", attempt)
+				break
+			}
+			_, hasActiveDraft = blueprint.LatestActiveDraft(ledger)
+		}
+		a.logger.Info("blueprint accepted draft lookup", "sessionID", sessionID, "tenantID", tenantID, "examID", examID, "entries", len(ledger.Entries), "activeDraft", hasActiveDraft)
+		if hasActiveDraft {
 			plan, err := blueprint.BuildCreateProposalPlanFromDraft(ledger, req.Message, blueprint.DefaultPolicy)
 			if err != nil {
 				content := "Belum bisa membuat proposal kisi-kisi: " + err.Error()
 				writeJSON(w, http.StatusOK, orchestrator.DiscussionChatResponse(content, sessionID, orchestrator.ZeroTokenUsage(), nil))
 				return true
 			}
+			a.logger.Info("blueprint creating proposal from accepted draft", "sessionID", sessionID, "tenantID", tenantID, "examID", examID, "slots", len(plan.Slots))
 			proposal, err := store.CreateProposal(r.Context(), bpReq, plan)
 			if err != nil {
 				a.logger.Error("create blueprint proposal from accepted draft failed", "error", err)
 				writeErrorJSON(w, http.StatusInternalServerError, "proposal_failed", "Could not create blueprint proposal", r)
 				return true
 			}
+			a.logger.Info("blueprint accepted draft proposal created", "sessionID", sessionID, "tenantID", tenantID, "examID", examID, "proposalID", proposal.ProposalID)
 			content := proposal.Preview
 			_ = agentruntime.AppendMessage(r.Context(), a.db, sessionID, orchestrator.ChatMessageRoleAssistant(), content, orchestrator.ZeroTokenUsage())
 			_ = agentruntime.TouchSessionForUser(r.Context(), a.db, sessionID, userID)

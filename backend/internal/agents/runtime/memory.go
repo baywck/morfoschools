@@ -12,7 +12,7 @@ func LoadSessionMemoryJSON(ctx context.Context, db Store, tenantID, sessionID, s
 		  FROM agent_session_memory m
 		  JOIN ai_sessions s ON s.id = m.session_id
 		 WHERE m.session_id=$1
-		   AND m.tenant_id=$2
+		   AND m.tenant_id::text=$2
 		   AND m.scope_key=$3
 		   AND COALESCE(s.tenant_id::text,'')=$2
 		   AND s.scope_key=$3`, sessionID, tenantID, scopeKey).Scan(&raw)
