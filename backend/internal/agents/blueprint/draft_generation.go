@@ -14,6 +14,7 @@ func (a *Agent) handleDraft(ctx context.Context, req Request, bpCtx Context) (Re
 		return Response{}, err
 	}
 	slots := RepairDraftSlots(out.Slots, bpCtx)
+	slots = positionDraftSlotsAfterExisting(slots, bpCtx.Blueprint.ExistingSlotCount)
 	if issues := ValidateDraftSlots(slots, bpCtx); len(issues) > 0 {
 		return Response{Message: Message{Role: "assistant", Content: DraftValidationMessage(issues)}}, nil
 	}
@@ -23,6 +24,17 @@ func (a *Agent) handleDraft(ctx context.Context, req Request, bpCtx Context) (Re
 	}
 	content := RenderDraft(out.Topic, entry.Slots)
 	return Response{Message: Message{Role: "assistant", Content: content}}, nil
+}
+
+func positionDraftSlotsAfterExisting(slots []SlotDraft, existingCount int) []SlotDraft {
+	if existingCount < 0 {
+		existingCount = 0
+	}
+	out := append([]SlotDraft(nil), slots...)
+	for i := range out {
+		out[i].Position = existingCount + i + 1
+	}
+	return out
 }
 
 func RenderDraft(topic string, slots []SlotDraft) string {

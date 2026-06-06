@@ -72,3 +72,10 @@ func TestAgentDraftUsesJSONAndSavesLedger(t *testing.T) {
 		t.Fatalf("unexpected content: %q", resp.Message.Content)
 	}
 }
+
+func TestPositionDraftSlotsAfterExisting(t *testing.T) {
+	slots := positionDraftSlotsAfterExisting([]SlotDraft{{Position: 1}, {Position: 2}}, 5)
+	if slots[0].Position != 6 || slots[1].Position != 7 {
+		t.Fatalf("positions = %#v", slots)
+	}
+}
