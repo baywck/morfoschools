@@ -58,6 +58,9 @@ func (a *Agent) Handle(ctx context.Context, req Request) (Response, error) {
 	if mode == ModeDraft {
 		return a.handleDraft(ctx, req, bpCtx)
 	}
+	if mode == ModeReviseDraft {
+		return a.handleReviseDraft(ctx, req, bpCtx)
+	}
 	if mode == ModeCreateProposal {
 		return a.handleCreateProposal(ctx, req)
 	}

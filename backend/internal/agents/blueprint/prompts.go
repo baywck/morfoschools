@@ -79,6 +79,18 @@ If the user's context is insufficient to produce valid Kurikulum Merdeka slots, 
 Do not write prose outside JSON.`)
 }
 
+func DraftRevisionJSONPrompt(policy Policy) string {
+	return SharedPolicyPrompt(policy) + "\n\n" + strings.TrimSpace(`Task: revise active kisi-kisi draft slots as JSON only.
+Context.Drafts contains ONLY the draft slot(s) requested by the user. Return exactly the same number of slots.
+Preserve position for each returned slot. Revise only what the user requested, but keep all required fields complete and pedagogically coherent.
+Do not create a proposal. Do not save to DB. Backend will persist only the draft ledger after validation.
+Output shape exactly:
+{"topic":"...","slots":[{"position":1,"capaianPembelajaran":"...","elemenCp":"...","tujuanPembelajaran":"...","materiPokok":"...","cognitiveLevel":"C6","indikatorSoal":"Disajikan ... peserta didik dapat ...","questionType":"essay","points":1}]}
+
+QuestionType values: multiple_choice, true_false, short_answer, essay.
+Points must remain positive. Do not rely on backend defaults. Do not write prose outside JSON.`)
+}
+
 func SlotEditPrompt() string {
 	return AuthoringStandardPrompt() + "\n\n" + strings.TrimSpace(`Anda mengubah SATU slot kisi-kisi Kurikulum Merdeka. Jangan hapus slot. Jangan membuat soal. Revisi hanya field slot.
 Jika instruksi user umum seperti "perbaiki kisi-kisi", lakukan minimal satu peningkatan bermakna pada tujuanPembelajaran dan/atau indikatorSoal agar lebih spesifik, terukur, kontekstual, dan selaras dengan standard. Jangan mengembalikan slot identik.
