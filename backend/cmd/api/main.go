@@ -93,7 +93,7 @@ func main() {
 		Addr:         ":" + cfg.Port,
 		Handler:      application.Handler(),
 		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 30 * time.Second,
+		WriteTimeout: 180 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 

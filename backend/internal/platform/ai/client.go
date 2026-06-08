@@ -4,12 +4,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
+
+// ErrEmptyProviderResponse signals that the provider returned a 2xx response
+// with a body that could not be parsed into any choices (commonly an empty
+// body). Callers may retry this transient condition.
+var ErrEmptyProviderResponse = errors.New("empty provider response")
 
 type Message struct {
 	Role    string `json:"role"`
@@ -105,25 +113,72 @@ func ChatWithOptions(ctx context.Context, provider Provider, messages []Message,
 	if err != nil {
 		return nil, err
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(provider.BaseURL, "/")+"/chat/completions", bytes.NewReader(jsonBody))
-	if err != nil {
-		return nil, err
+	url := strings.TrimRight(provider.BaseURL, "/") + "/chat/completions"
+	debugID := newAIDebugID()
+	writeAIDebugDump(debugID, 0, "request", map[string]any{
+		"url":             url,
+		"providerScope":   provider.Scope,
+		"model":           model,
+		"messageCount":    len(messages),
+		"requestBytes":    len(jsonBody),
+		"temperature":     temperature,
+		"maxTokens":       maxTokens,
+		"extra":           extra,
+		"requestBodyJSON": json.RawMessage(jsonBody),
+	})
+	// Some providers (notably reasoning models behind an OpenAI-compatible
+	// proxy) intermittently return a 2xx response with an empty body. That is
+	// a transient failure, not a malformed request, so retry a couple of times
+	// before surfacing the error to the caller.
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		httpReq, reqErr := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(jsonBody))
+		if reqErr != nil {
+			writeAIDebugDump(debugID, attempt+1, "request_error", map[string]any{"error": reqErr.Error()})
+			return nil, reqErr
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+		httpReq.Header.Set("Authorization", "Bearer "+provider.APIKey)
+		resp, callErr := doChatRequest(httpReq, debugID, attempt+1)
+		if callErr == nil {
+			return resp, nil
+		}
+		lastErr = callErr
+		if !errors.Is(callErr, ErrEmptyProviderResponse) || ctx.Err() != nil {
+			return nil, callErr
+		}
 	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+provider.APIKey)
-	return DoChatRequest(httpReq)
+	return nil, lastErr
+}
+
+func newAIDebugID() string {
+	return fmt.Sprintf("%d", time.Now().UnixNano())
 }
 
 func DoChatRequest(httpReq *http.Request) (*Response, error) {
+	return doChatRequest(httpReq, "", 0)
+}
+
+func doChatRequest(httpReq *http.Request, debugID string, attempt int) (*Response, error) {
+	started := time.Now()
 	resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(httpReq)
 	if err != nil {
+		writeAIDebugDump(debugID, attempt, "transport_error", map[string]any{"error": err.Error(), "durationMs": time.Since(started).Milliseconds()})
 		return nil, err
 	}
 	defer resp.Body.Close()
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
+		writeAIDebugDump(debugID, attempt, "read_error", map[string]any{"statusCode": resp.StatusCode, "error": err.Error(), "durationMs": time.Since(started).Milliseconds()})
 		return nil, err
 	}
+	writeAIDebugDump(debugID, attempt, "raw_response", map[string]any{
+		"statusCode":    resp.StatusCode,
+		"durationMs":    time.Since(started).Milliseconds(),
+		"responseBytes": len(respBody),
+		"headers":       safeResponseHeaders(resp.Header),
+		"body":          string(respBody),
+	})
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("provider status %d", resp.StatusCode)
 	}
@@ -136,6 +191,7 @@ func DoChatRequest(httpReq *http.Request) (*Response, error) {
 	}
 	var direct Response
 	if json.Unmarshal(jsonBody2, &direct) == nil && len(direct.Choices) > 0 {
+		writeAIDebugDump(debugID, attempt, "parsed_response", map[string]any{"usage": direct.Usage, "choices": direct.Choices})
 		return &direct, nil
 	}
 	if bytes.Contains(respBody, []byte("data: ")) {
@@ -177,7 +233,7 @@ func DoChatRequest(httpReq *http.Request) (*Response, error) {
 				usage = parsed.Usage
 			}
 		}
-		return &Response{Choices: []struct {
+		parsed := &Response{Choices: []struct {
 			Message struct {
 				Role    string `json:"role"`
 				Content string `json:"content"`
@@ -186,9 +242,68 @@ func DoChatRequest(httpReq *http.Request) (*Response, error) {
 		}{{Message: struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
-		}{Role: "assistant", Content: content.String()}}}, Usage: usage}, nil
+		}{Role: "assistant", Content: content.String()}}}, Usage: usage}
+		writeAIDebugDump(debugID, attempt, "parsed_stream_response", map[string]any{"usage": parsed.Usage, "content": content.String()})
+		return parsed, nil
 	}
-	return nil, fmt.Errorf("failed to parse LLM response: %s", string(respBody[:minInt(len(respBody), 200)]))
+	err = fmt.Errorf("%w: %s", ErrEmptyProviderResponse, string(respBody[:minInt(len(respBody), 200)]))
+	writeAIDebugDump(debugID, attempt, "parse_error", map[string]any{"error": err.Error()})
+	return nil, err
+}
+
+func writeAIDebugDump(debugID string, attempt int, kind string, payload any) {
+	if debugID == "" || strings.ToLower(strings.TrimSpace(os.Getenv("AI_DEBUG_DUMP"))) != "true" {
+		return
+	}
+	dir := strings.TrimSpace(os.Getenv("AI_DEBUG_DUMP_DIR"))
+	if dir == "" {
+		dir = "/tmp/morfoschools-ai-debug"
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	body := map[string]any{
+		"debugId": debugID,
+		"attempt": attempt,
+		"kind":    kind,
+		"time":    time.Now().UTC().Format(time.RFC3339Nano),
+		"payload": payload,
+	}
+	b, err := json.MarshalIndent(body, "", "  ")
+	if err != nil {
+		return
+	}
+	name := fmt.Sprintf("%s-%02d-%s.json", debugID, attempt, sanitizeDebugFilePart(kind))
+	_ = os.WriteFile(filepath.Join(dir, name), b, 0o600)
+}
+
+func safeResponseHeaders(headers http.Header) map[string][]string {
+	out := map[string][]string{}
+	for key, values := range headers {
+		lower := strings.ToLower(key)
+		if strings.Contains(lower, "authorization") || strings.Contains(lower, "key") || strings.Contains(lower, "token") || strings.Contains(lower, "cookie") {
+			out[key] = []string{"<redacted>"}
+			continue
+		}
+		out[key] = values
+	}
+	return out
+}
+
+func sanitizeDebugFilePart(value string) string {
+	value = strings.ToLower(strings.TrimSpace(value))
+	var b strings.Builder
+	for _, r := range value {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+			continue
+		}
+		b.WriteByte('_')
+	}
+	if b.Len() == 0 {
+		return "dump"
+	}
+	return b.String()
 }
 
 func minInt(a, b int) int {

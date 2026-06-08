@@ -106,7 +106,3 @@ func isValidGradeLevel(value string) bool {
 		return false
 	}
 }
-
-func QualityWarnings(slots []questions.BlueprintSlotDraft, existing []string) []string {
-	return append([]string{}, existing...)
-}

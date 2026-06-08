@@ -5,6 +5,12 @@ import (
 	"database/sql"
 )
 
+type Rows interface {
+	Next() bool
+	Scan(dest ...any) error
+	Close() error
+}
+
 type SQLQueryer struct {
 	DB *sql.DB
 }

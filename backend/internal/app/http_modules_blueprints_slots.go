@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	tenancymodule "morfoschools/backend/internal/modules/tenancy"
@@ -28,10 +27,6 @@ func (a *App) registerBlueprintSlotRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/v1/exam-blueprint-slots/{slotId}", a.handleUpdateExamBlueprintSlot)
 	mux.HandleFunc("DELETE /api/v1/exam-blueprint-slots/{slotId}", a.handleDeleteExamBlueprintSlot)
 	mux.HandleFunc("PATCH /api/v1/exam-blueprint-slots/{slotId}/assign-question", a.handleAssignQuestionToSlot)
-}
-
-func slotPayloadComparableInputFromApp(p slotPayload) orchestrator.SlotPayloadComparableInput {
-	return orchestrator.SlotPayloadComparableInputFromPointers(p.CapaianPembelajaran, p.ElemenCP, p.TujuanPembelajaran, p.MateriPokok, p.CognitiveLevel, p.Difficulty, p.IndikatorSoal, p.QuestionType)
 }
 
 type slotPayload struct {
@@ -124,7 +119,7 @@ func (a *App) handleCreateTemplateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pos := orchestrator.DefaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID))
+	pos := defaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID))
 	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "blueprint_template_slots", "template_id", templateID, pos, toDomainSlotPayload(p))
 	if err != nil {
 		a.logger.Error("create template slot failed", "error", err)
@@ -421,7 +416,7 @@ func (a *App) handleCreateExamBlueprintSlot(w http.ResponseWriter, r *http.Reque
 		writeValidationError(w, errs, r)
 		return
 	}
-	pos := orchestrator.DefaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
+	pos := defaultInt(p.Position, blueprintsmodule.NextSlotPosition(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID))
 	id, err := blueprintsmodule.InsertSlot(r.Context(), a.db, "exam_blueprint_slots", "exam_blueprint_id", ref.BlueprintID, pos, toDomainSlotPayload(p))
 	if err != nil {
 		writeErrorJSON(w, http.StatusInternalServerError, "create_failed",

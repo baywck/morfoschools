@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	orchestrator "morfoschools/backend/internal/agents/orchestrator"
 	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
@@ -604,29 +603,6 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 }
 
 // --- Delete question ---
-
-// From blueprint_slots_create_types.go
-
-type agentCreateBlueprintSlotsArgs = blueprintsmodule.AgentCreateBlueprintSlotsArgs
-
-// From blueprint_slot_edit_types.go
-
-type agentEditBlueprintSlotArgs struct {
-	SlotID      string      `json:"slotId"`
-	Instruction string      `json:"instruction,omitempty"`
-	Before      slotPayload `json:"before"`
-	After       slotPayload `json:"after"`
-}
-
-type blueprintSlotAIEditResponse struct {
-	ProposalID string                      `json:"proposalId"`
-	Workflow   orchestrator.Workflow       `json:"workflow"`
-	Before     slotPayload                 `json:"before"`
-	After      slotPayload                 `json:"after"`
-	Diff       []orchestrator.SlotEditDiff `json:"diff"`
-	Warnings   []string                    `json:"warnings,omitempty"`
-	Preview    string                      `json:"preview"`
-}
 
 // Blueprint slots — the structural definition of an assessment unit.
 // Per ADR-0010, slots exist in two parallel tables:

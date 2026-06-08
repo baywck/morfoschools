@@ -38,7 +38,6 @@ func EnsureQuestionKisiKisiLink(ctx context.Context, tx *sql.Tx, tenantID string
 	if err := blueprintsmodule.LinkQuestionToBlueprintSlot(ctx, tx, tenantID, questionID, slotID); err != nil {
 		return EnsureQuestionKisiKisiResult{}, err
 	}
-	MarkExamAIContextStale(ctx, tx, tenantID, policy.ExamID)
 	return EnsureQuestionKisiKisiResult{SlotID: slotID, Created: true}, nil
 }
 
