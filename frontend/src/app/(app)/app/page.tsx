@@ -5,7 +5,6 @@ import {
   Users,
   GraduationCap,
   BookOpen,
-  School2,
   CalendarRange,
   TrendingUp,
   ArrowUpRight,
@@ -215,7 +214,7 @@ export default function DashboardPage() {
         {
           label: "Kelas",
           value: 14,
-          icon: <School2 size={18} className="text-[var(--info)]" />,
+          icon: <Users size={18} className="text-[var(--info)]" />,
           gradient: "bg-gradient-to-br from-indigo-500 to-indigo-600",
           iconBg: "bg-[var(--info-soft)]",
         },
@@ -264,7 +263,7 @@ export default function DashboardPage() {
           label: "Kelola Kelas",
           description: "Atur kelas & seksi",
           href: "/app/classes",
-          icon: <School2 size={15} className="text-[var(--info)]" />,
+          icon: <Users size={15} className="text-[var(--info)]" />,
           color: "bg-[var(--info-soft)]",
         },
         {
@@ -286,7 +285,7 @@ export default function DashboardPage() {
     {
       title: "Kelas X-IPA 2 diperbarui",
       time: "1 jam lalu",
-      icon: <School2 size={12} className="text-[var(--info)]" />,
+      icon: <Users size={12} className="text-[var(--info)]" />,
       iconBg: "bg-[var(--info-soft)]",
     },
     {

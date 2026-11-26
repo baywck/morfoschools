@@ -48,42 +48,6 @@ func ValidateGroupForExam(ctx context.Context, db Queryer, tenantID, examID, gro
 	return errs
 }
 
-func ValidateSlotForExam(ctx context.Context, db Queryer, tenantID, examID, slotID string, forceLink bool, excludeQuestionID string) map[string]string {
-	errs := map[string]string{}
-	var slotExamID, blueprintStatus string
-	err := db.QueryRowContext(ctx, `
-		SELECT b.exam_id::text, b.status
-		  FROM exam_blueprint_slots s
-		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		 WHERE s.id = $1 AND b.tenant_id = $2`,
-		slotID, tenantID,
-	).Scan(&slotExamID, &blueprintStatus)
-	if err != nil {
-		errs["blueprintSlotId"] = "Slot not found in this tenant's blueprints"
-		return errs
-	}
-	if slotExamID != examID {
-		errs["blueprintSlotId"] = "Slot belongs to a different exam"
-		return errs
-	}
-	if blueprintStatus == "locked" {
-		errs["blueprintSlotId"] = "Blueprint is locked (parent exam is published)"
-		return errs
-	}
-	if !forceLink {
-		var existing string
-		_ = db.QueryRowContext(ctx,
-			`SELECT id::text FROM exam_questions WHERE blueprint_slot_id = $1 LIMIT 1`,
-			slotID,
-		).Scan(&existing)
-		if existing != "" && existing != excludeQuestionID {
-			errs["blueprintSlotId"] = "Slot already has a question. Pass forceLink=true to swap."
-			return errs
-		}
-	}
-	return errs
-}
-
 func ValidateSectionForExam(ctx context.Context, db Queryer, tenantID, examID, sectionID string) map[string]string {
 	var sectionExamID string
 	if err := db.QueryRowContext(ctx,

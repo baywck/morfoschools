@@ -24,15 +24,14 @@ func (s *ProgramService) CreateSection(ctx context.Context, tenantID, programID 
 	if input.UnlockMode == "" {
 		input.UnlockMode = "sequential"
 	}
-	isRequired := true
-	if input.IsRequired != nil {
-		isRequired = *input.IsRequired
+	if input.UnlockMode != "sequential" && input.UnlockMode != "always_open" {
+		return CreatedProgramSection{}, ValidationError{Fields: map[string]string{"unlockMode": "Must be sequential or always_open"}}
 	}
 	sortOrder, err := s.repo.NextSectionSortOrder(ctx, programID)
 	if err != nil {
 		return CreatedProgramSection{}, err
 	}
-	sectionID, err := s.repo.CreateSection(ctx, tenantID, programID, input, sortOrder, isRequired)
+	sectionID, err := s.repo.CreateSection(ctx, tenantID, programID, input, sortOrder)
 	if err != nil {
 		return CreatedProgramSection{}, err
 	}

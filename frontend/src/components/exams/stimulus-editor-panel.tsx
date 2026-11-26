@@ -113,7 +113,7 @@ export function StimulusEditorPanel({
       {hasStimulus && !open && (
         <div className="bg-[var(--accent)]/20 px-3 pb-3 pt-2">
           {body ? (
-            <div className="max-h-32 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--foreground)]">
+            <div className="max-h-48 overflow-y-auto rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--foreground)]">
               <RenderedContent html={body} className="text-[11.5px] [&_p]:my-1" />
             </div>
           ) : (
@@ -142,6 +142,7 @@ export function StimulusEditorPanel({
                   <RichEditor
                     value={body}
                     onChange={onBodyChange}
+                    examId={examId}
                     minRows={5}
                     placeholder="Bacaan, kasus, atau materi pendukung."
                     disabled={!canEdit}

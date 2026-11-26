@@ -26,15 +26,11 @@ func (s *ProgramService) CreateItem(ctx context.Context, tenantID, sectionID str
 	if input.IsRequired != nil {
 		isRequired = *input.IsRequired
 	}
-	maxAttempts := 1
-	if input.MaxAttempts != nil {
-		maxAttempts = *input.MaxAttempts
-	}
 	sortOrder, err := s.repo.NextItemSortOrder(ctx, sectionID)
 	if err != nil {
 		return CreatedProgramItem{}, err
 	}
-	itemID, err := s.repo.CreateItem(ctx, tenantID, programID, sectionID, input, sortOrder, isRequired, maxAttempts)
+	itemID, err := s.repo.CreateItem(ctx, tenantID, programID, sectionID, input, sortOrder, isRequired)
 	if err != nil {
 		return CreatedProgramItem{}, err
 	}

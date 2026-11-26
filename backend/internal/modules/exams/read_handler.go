@@ -24,6 +24,12 @@ type examRow struct {
 	ShuffleQuestions      bool    `json:"shuffleQuestions"`
 	ShuffleOptions        bool    `json:"shuffleOptions"`
 	ShowResultImmediately bool    `json:"showResultImmediately"`
+	MaxAttempts           int     `json:"maxAttempts"`
+	ProctoringEnabled     bool    `json:"proctoringEnabled"`
+	RequireFullscreen     bool    `json:"requireFullscreen"`
+	BlockTabSwitch        bool    `json:"blockTabSwitch"`
+	BlockCopyPaste        bool    `json:"blockCopyPaste"`
+	MaxViolations         int     `json:"maxViolations"`
 	PublishedAt           *string `json:"publishedAt"`
 	CreatedAt             string  `json:"createdAt"`
 	QuestionCount         int     `json:"questionCount"`
@@ -123,6 +129,8 @@ func (h *Handler) HandleListExams(w http.ResponseWriter, r *http.Request) {
 		       e.exam_type, e.duration_minutes, e.max_score, e.passing_score,
 		       e.status, e.uses_kisi_kisi,
 		       e.shuffle_questions, e.shuffle_options, e.show_result_immediately,
+		       e.max_attempts, e.proctoring_enabled, e.require_fullscreen,
+		       e.block_tab_switch, e.block_copy_paste, e.max_violations,
 		       e.published_at, e.created_at,
 		       COALESCE((SELECT COUNT(*) FROM exam_questions q WHERE q.exam_id = e.id AND q.tenant_id = e.tenant_id), 0) AS question_count,
 		       COALESCE((SELECT SUM(points) FROM exam_questions q WHERE q.exam_id = e.id AND q.tenant_id = e.tenant_id), 0) AS total_points
@@ -169,6 +177,8 @@ func (h *Handler) HandleListExams(w http.ResponseWriter, r *http.Request) {
 			&e.ExamType, &e.DurationMinutes, &e.MaxScore, &e.PassingScore,
 			&e.Status, &e.UsesKisiKisi,
 			&e.ShuffleQuestions, &e.ShuffleOptions, &e.ShowResultImmediately,
+			&e.MaxAttempts, &e.ProctoringEnabled, &e.RequireFullscreen,
+			&e.BlockTabSwitch, &e.BlockCopyPaste, &e.MaxViolations,
 			&e.PublishedAt, &e.CreatedAt, &e.QuestionCount, &e.TotalPoints,
 		); err != nil {
 			continue
@@ -211,6 +221,8 @@ func (h *Handler) HandleGetExam(w http.ResponseWriter, r *http.Request) {
 		       e.exam_type, e.duration_minutes, e.max_score, e.passing_score,
 		       e.status, e.uses_kisi_kisi,
 		       e.shuffle_questions, e.shuffle_options, e.show_result_immediately,
+		       e.max_attempts, e.proctoring_enabled, e.require_fullscreen,
+		       e.block_tab_switch, e.block_copy_paste, e.max_violations,
 		       e.published_at, e.created_at,
 		       COALESCE((SELECT COUNT(*) FROM exam_questions q WHERE q.exam_id = e.id AND q.tenant_id = e.tenant_id), 0),
 		       COALESCE((SELECT SUM(points) FROM exam_questions q WHERE q.exam_id = e.id AND q.tenant_id = e.tenant_id), 0)
@@ -223,6 +235,8 @@ func (h *Handler) HandleGetExam(w http.ResponseWriter, r *http.Request) {
 		&e.ExamType, &e.DurationMinutes, &e.MaxScore, &e.PassingScore,
 		&e.Status, &e.UsesKisiKisi,
 		&e.ShuffleQuestions, &e.ShuffleOptions, &e.ShowResultImmediately,
+		&e.MaxAttempts, &e.ProctoringEnabled, &e.RequireFullscreen,
+		&e.BlockTabSwitch, &e.BlockCopyPaste, &e.MaxViolations,
 		&e.PublishedAt, &e.CreatedAt, &e.QuestionCount, &e.TotalPoints,
 	)
 	if err != nil {

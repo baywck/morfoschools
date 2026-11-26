@@ -3,8 +3,14 @@ package exams
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strconv"
 )
+
+// ErrStimulusGroupConflict mirrors the DB check constraint
+// exam_questions_stimulus_xor_group_chk: a question carries a stimulus either
+// directly (stimulus_id) or via its group, never both.
+var ErrStimulusGroupConflict = errors.New("question carries its own stimulus and cannot join a group")
 
 type MoveQuestionInput struct {
 	TenantID   string
@@ -28,6 +34,21 @@ func MoveQuestion(ctx context.Context, db Transactioner, input MoveQuestionInput
 		return MoveQuestionResult{}, err
 	}
 	defer tx.Rollback()
+
+	// Surface the stimulus-XOR-group invariant as a typed error instead of
+	// letting the DB check constraint abort with a raw 23514.
+	if input.GroupID != nil && *input.GroupID != "" {
+		var hasStimulus bool
+		if err := tx.QueryRowContext(ctx,
+			`SELECT stimulus_id IS NOT NULL FROM exam_questions WHERE id = $1 AND tenant_id = $2`,
+			input.QuestionID, input.TenantID,
+		).Scan(&hasStimulus); err != nil {
+			return MoveQuestionResult{}, err
+		}
+		if hasStimulus {
+			return MoveQuestionResult{}, ErrStimulusGroupConflict
+		}
+	}
 
 	parts := []string{"updated_at = now()"}
 	args := []any{}

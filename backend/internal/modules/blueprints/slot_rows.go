@@ -31,19 +31,20 @@ type SlotRow struct {
 	CreatedAt             string  `json:"createdAt"`
 }
 
+// ListExamBlueprintSlots lists an exam's items (exam_questions rows) in the
+// SlotRow shape. ADR-0017: spec columns live on the row; a row with authored
+// content is "filled".
 func ListExamBlueprintSlots(ctx context.Context, db Querier, examID string) ([]SlotRow, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT s.id::text, s.position, s.competency_id::text, s.competency_code,
-		       s.competency_description, s.materi, s.indikator, s.cognitive_level,
-		       s.difficulty, s.question_type, s.points, s.stimulus_id::text,
-		       s.cp_element_id::text, s.capaian_pembelajaran, s.elemen_cp,
-		       s.tujuan_pembelajaran, s.materi_pokok, s.kelas, s.semester, s.indikator_soal,
-		       s.created_at::text,
-		       (SELECT q.id::text FROM exam_questions q WHERE q.blueprint_slot_id = s.id) AS question_id
-		  FROM exam_blueprint_slots s
-		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		 WHERE b.exam_id = $1
-		 ORDER BY s.position`, examID,
+		SELECT q.id::text, q.sort_order, q.competency_id::text, q.competency_code,
+		       q.competency_description, q.materi, q.indikator, q.cognitive_level,
+		       q.difficulty, q.question_type, q.points, q.stimulus_id::text,
+		       q.cp_element_id::text, q.capaian_pembelajaran, q.elemen_cp,
+		       q.tujuan_pembelajaran, q.materi_pokok, q.kelas, q.semester, q.indikator_soal,
+		       q.created_at::text, q.content
+		  FROM exam_questions q
+		 WHERE q.exam_id = $1
+		 ORDER BY `+ItemOrderBy, examID,
 	)
 	if err != nil {
 		return nil, err
@@ -53,7 +54,7 @@ func ListExamBlueprintSlots(ctx context.Context, db Querier, examID string) ([]S
 	out := make([]SlotRow, 0)
 	for rows.Next() {
 		var s SlotRow
-		var compID, stimID, qID sql.NullString
+		var compID, stimID, content sql.NullString
 		if err := rows.Scan(&s.ID, &s.Position,
 			&compID, &s.CompetencyCode,
 			&s.CompetencyDescription, &s.Materi, &s.Indikator,
@@ -61,7 +62,7 @@ func ListExamBlueprintSlots(ctx context.Context, db Querier, examID string) ([]S
 			&s.Points, &stimID,
 			&s.CPElementID, &s.CapaianPembelajaran, &s.ElemenCP,
 			&s.TujuanPembelajaran, &s.MateriPokok, &s.Kelas, &s.Semester, &s.IndikatorSoal,
-			&s.CreatedAt, &qID); err != nil {
+			&s.CreatedAt, &content); err != nil {
 			return nil, err
 		}
 		if compID.Valid {
@@ -72,9 +73,9 @@ func ListExamBlueprintSlots(ctx context.Context, db Querier, examID string) ([]S
 			v := stimID.String
 			s.StimulusID = &v
 		}
-		if qID.Valid {
-			v := qID.String
-			s.QuestionID = &v
+		if content.Valid && content.String != "" {
+			id := s.ID
+			s.QuestionID = &id
 			s.Filled = true
 		}
 		out = append(out, s)

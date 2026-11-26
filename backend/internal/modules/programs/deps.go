@@ -1,13 +1,15 @@
 package programs
 
 import (
+	"context"
 	"database/sql"
 	"log/slog"
 	"net/http"
 )
 
 type AuthContext struct {
-	UserID string
+	UserID       string
+	ProgramAdmin bool
 }
 
 type Deps struct {
@@ -21,6 +23,9 @@ type Deps struct {
 	WriteJSON              func(http.ResponseWriter, int, any)
 	WriteError             func(http.ResponseWriter, int, string, string, *http.Request)
 	WriteValidation        func(http.ResponseWriter, map[string]string, *http.Request)
+	// ValidateGradeLevel checks the grade against the tenant education
+	// profile — grade is never free-typed, same contract as exams/classes.
+	ValidateGradeLevel func(ctx context.Context, tenantID, gradeLevel string) map[string]string
 }
 
 type Handler struct {

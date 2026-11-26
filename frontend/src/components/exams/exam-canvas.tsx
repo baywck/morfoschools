@@ -232,7 +232,11 @@ export function ExamCanvas({
       });
       return;
     }
-    toast({ tone: "success", title: "Soal dihapus" });
+    toast({
+      tone: "success",
+      title: hasKisiSpec(q) ? "Isi soal dihapus" : "Soal dihapus",
+      description: hasKisiSpec(q) ? "Nomor dan kisi-kisinya tetap ada." : undefined,
+    });
     setDeleteTarget(null);
     if (openId === q.id) setOpenId(null);
     reload();
@@ -818,9 +822,13 @@ export function ExamCanvas({
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title="Hapus soal?"
-        description="Soal akan dihapus permanen. Tidak bisa dibatalkan."
-        confirmLabel="Hapus"
+        title={hasKisiSpec(deleteTarget) ? "Hapus isi soal ini?" : "Hapus soal?"}
+        description={
+          hasKisiSpec(deleteTarget)
+            ? "Isi soal (teks, opsi, kunci, pembahasan) dihapus permanen. Nomor dan kisi-kisinya tetap ada, siap ditulis ulang. Untuk menghapus nomornya sekaligus, gunakan tab Kisi-kisi."
+            : "Soal akan dihapus permanen. Tidak bisa dibatalkan."
+        }
+        confirmLabel={hasKisiSpec(deleteTarget) ? "Hapus isi soal" : "Hapus"}
         destructive
         loading={deleting}
         onConfirm={() => deleteTarget && handleDelete(deleteTarget)}
@@ -1046,6 +1054,15 @@ type Block =
 
 function blockKey(b: Block): string {
   return b.kind === "group" ? `g:${b.group.id}` : `q:${b.question.id}`;
+}
+
+/**
+ * `slot` is the read model's kisi-kisi mirror (ADR-0017: same row). Its
+ * presence is exactly the backend's HasKisiSpec condition, so it tells us
+ * deleting this question will only clear the content and keep the number.
+ */
+function hasKisiSpec(q: Question | null): boolean {
+  return Boolean(q?.slot);
 }
 
 function buildSectionBlocks(

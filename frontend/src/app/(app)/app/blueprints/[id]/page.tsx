@@ -188,7 +188,7 @@ export default function BlueprintDetailPage({
     }));
   }
 
-  async function submitSlot(e: React.FormEvent) {
+  async function submitSlot(e: React.SubmitEvent) {
     e.preventDefault();
     setSlotErrors({});
     const indicator = (slotForm.indikatorSoal || "").trim();

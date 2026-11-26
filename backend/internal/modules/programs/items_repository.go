@@ -14,12 +14,12 @@ func (r *ProgramRepository) NextItemSortOrder(ctx context.Context, sectionID str
 	return maxOrder + 1, err
 }
 
-func (r *ProgramRepository) CreateItem(ctx context.Context, tenantID, programID, sectionID string, input CreateProgramItemInput, sortOrder int, isRequired bool, maxAttempts int) (string, error) {
+func (r *ProgramRepository) CreateItem(ctx context.Context, tenantID, programID, sectionID string, input CreateProgramItemInput, sortOrder int, isRequired bool) (string, error) {
 	var itemID string
 	err := r.db.QueryRowContext(ctx,
-		`INSERT INTO program_items (tenant_id, program_id, section_id, item_type, item_id, sort_order, is_required, passing_grade, max_attempts)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-		tenantID, programID, sectionID, input.ItemType, input.ItemID, sortOrder, isRequired, input.PassingGrade, maxAttempts,
+		`INSERT INTO program_items (tenant_id, program_id, section_id, item_type, item_id, sort_order, is_required)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		tenantID, programID, sectionID, input.ItemType, input.ItemID, sortOrder, isRequired,
 	).Scan(&itemID)
 	return itemID, err
 }
@@ -32,16 +32,6 @@ func (r *ProgramRepository) UpdateItem(ctx context.Context, tenantID, itemID str
 	}
 	if input.IsRequired != nil {
 		if _, err := r.db.ExecContext(ctx, `UPDATE program_items SET is_required = $1, updated_at = now() WHERE id = $2 AND tenant_id = $3`, *input.IsRequired, itemID, tenantID); err != nil {
-			return err
-		}
-	}
-	if input.PassingGrade != nil {
-		if _, err := r.db.ExecContext(ctx, `UPDATE program_items SET passing_grade = $1, updated_at = now() WHERE id = $2 AND tenant_id = $3`, *input.PassingGrade, itemID, tenantID); err != nil {
-			return err
-		}
-	}
-	if input.MaxAttempts != nil {
-		if _, err := r.db.ExecContext(ctx, `UPDATE program_items SET max_attempts = $1, updated_at = now() WHERE id = $2 AND tenant_id = $3`, *input.MaxAttempts, itemID, tenantID); err != nil {
 			return err
 		}
 	}

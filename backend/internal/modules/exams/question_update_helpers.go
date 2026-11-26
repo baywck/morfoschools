@@ -5,10 +5,7 @@ import (
 	"database/sql"
 )
 
-type UpdateQuestionTxResult struct {
-	SlotID      string
-	SlotUpdated bool
-}
+type UpdateQuestionTxResult struct{}
 
 func ExecuteUpdateQuestionTransaction(ctx context.Context, db Beginner, fn func(*sql.Tx) (UpdateQuestionTxResult, error)) (UpdateQuestionTxResult, error) {
 	tx, err := db.BeginTx(ctx, nil)
@@ -55,27 +52,6 @@ func LoadQuestionState(ctx context.Context, db Queryer, tenantID, questionID str
 		questionID, tenantID,
 	).Scan(&state.Type, &state.Content, &state.ScoringMode)
 	return state, err
-}
-
-func LoadQuestionSlotID(ctx context.Context, db Queryer, tenantID, questionID string) (sql.NullString, error) {
-	var slotID sql.NullString
-	err := db.QueryRowContext(ctx,
-		`SELECT blueprint_slot_id::text FROM exam_questions
-		  WHERE id = $1 AND tenant_id = $2`,
-		questionID, tenantID,
-	).Scan(&slotID)
-	return slotID, err
-}
-
-func ResolveQuestionSlotID(ctx context.Context, db Queryer, tenantID, questionID string, requestedSlotID *string) string {
-	if requestedSlotID != nil && *requestedSlotID != "" {
-		return *requestedSlotID
-	}
-	curSlot, err := LoadQuestionSlotID(ctx, db, tenantID, questionID)
-	if err == nil && curSlot.Valid {
-		return curSlot.String
-	}
-	return ""
 }
 
 func ExecuteQuestionUpdate(ctx context.Context, tx Execer, query string, args ...any) error {

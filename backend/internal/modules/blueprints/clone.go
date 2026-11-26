@@ -107,16 +107,17 @@ func ExportExamBlueprintToTemplate(ctx context.Context, db WorkflowDB, input Exp
 		    tujuan_pembelajaran, materi_pokok, kelas,
 		    semester, indikator_soal
 		)
-		SELECT $1, position,
-		       competency_id, competency_code, competency_description,
-		       materi, indikator, cognitive_level, difficulty,
-		       question_type, points, stimulus_id,
-		       cp_element_id, capaian_pembelajaran, elemen_cp,
-		       tujuan_pembelajaran, materi_pokok, kelas,
-		       semester, indikator_soal
-		  FROM exam_blueprint_slots
-		 WHERE exam_blueprint_id = $2
-		 ORDER BY position`, newTemplateID, srcID); err != nil {
+		SELECT $1, row_number() OVER (ORDER BY `+ItemOrderBy+`) - 1,
+		       q.competency_id, q.competency_code, q.competency_description,
+		       q.materi, q.indikator, q.cognitive_level, q.difficulty,
+		       q.question_type, q.points, q.stimulus_id,
+		       q.cp_element_id, q.capaian_pembelajaran, q.elemen_cp,
+		       q.tujuan_pembelajaran, q.materi_pokok, q.kelas,
+		       q.semester, q.indikator_soal
+		  FROM exam_questions q
+		 WHERE q.exam_id = (SELECT exam_id FROM exam_blueprints WHERE id = $2)
+		   AND `+HasKisiSpec+`
+		 ORDER BY `+ItemOrderBy, newTemplateID, srcID); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {
@@ -180,33 +181,9 @@ func CloneTemplateToExam(ctx context.Context, db WorkflowDB, input CloneBlueprin
 		return CloneBlueprintResult{}, err
 	}
 
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO exam_blueprint_slots (
-		    exam_blueprint_id, position,
-		    competency_id, competency_code, competency_description,
-		    materi, indikator, cognitive_level, difficulty,
-		    question_type, points, stimulus_id,
-		    cp_element_id, capaian_pembelajaran, elemen_cp,
-		    tujuan_pembelajaran, materi_pokok, kelas,
-		    semester, indikator_soal
-		)
-		SELECT $1, position,
-		       competency_id, competency_code, competency_description,
-		       materi, indikator, cognitive_level, difficulty,
-		       question_type, points, stimulus_id,
-		       cp_element_id, capaian_pembelajaran, elemen_cp,
-		       tujuan_pembelajaran, materi_pokok, kelas,
-		       semester, indikator_soal
-		  FROM blueprint_template_slots
-		 WHERE template_id = $2
-		 ORDER BY position`, newBlueprintID, input.TemplateID); err != nil {
-		return CloneBlueprintResult{}, err
-	}
-
-	if err := RecomputeExamBlueprintTotals(ctx, tx, newBlueprintID); err != nil {
-		return CloneBlueprintResult{}, err
-	}
-
+	// ADR-0017: one INSERT — each template slot becomes one spec-only exam item
+	// (exam_questions row with content = ''). Only seed when the exam has no
+	// items yet, to avoid clobbering existing authored questions.
 	var firstSectionID string
 	if err := tx.QueryRowContext(ctx, `SELECT id::text FROM exam_sections WHERE exam_id = $1 AND tenant_id = $2 ORDER BY sort_order ASC, created_at ASC LIMIT 1`, input.ExamID, input.TenantID).Scan(&firstSectionID); err != nil {
 		return CloneBlueprintResult{}, err
@@ -216,18 +193,27 @@ func CloneTemplateToExam(ctx context.Context, db WorkflowDB, input CloneBlueprin
 	if existingQuestionCount == 0 {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO exam_questions (
-			    tenant_id, exam_id, section_id, blueprint_slot_id,
-			    question_type, content, points, sort_order, scoring_mode,
-			    content_hash, created_by
+			    tenant_id, exam_id, section_id,
+			    question_type, content, points, sort_order, scoring_mode, content_hash, created_by,
+			    competency_id, competency_code, competency_description,
+			    materi, indikator, cognitive_level, difficulty, stimulus_id,
+			    cp_element_id, capaian_pembelajaran, elemen_cp,
+			    tujuan_pembelajaran, materi_pokok, kelas, semester, indikator_soal
 			)
-			SELECT $1, $2, $3::uuid, s.id,
-			       s.question_type, '', s.points, s.position, 'correct_all',
-			       NULL, $4
-			  FROM exam_blueprint_slots s
-			 WHERE s.exam_blueprint_id = $5
-			 ORDER BY s.position`, input.TenantID, input.ExamID, firstSectionID, input.UserID, newBlueprintID); err != nil {
+			SELECT $1, $2, $3::uuid,
+			       COALESCE(t.question_type, 'multiple_choice'), '', t.points, t.position, 'correct_all', NULL, $4,
+			       t.competency_id, t.competency_code, t.competency_description,
+			       t.materi, t.indikator, t.cognitive_level, t.difficulty, t.stimulus_id,
+			       t.cp_element_id, t.capaian_pembelajaran, t.elemen_cp,
+			       t.tujuan_pembelajaran, t.materi_pokok, t.kelas, t.semester, t.indikator_soal
+			  FROM blueprint_template_slots t
+			 WHERE t.template_id = $5
+			 ORDER BY t.position`, input.TenantID, input.ExamID, firstSectionID, input.UserID, input.TemplateID); err != nil {
 			return CloneBlueprintResult{}, err
 		}
+	}
+	if err := RecomputeExamBlueprintTotals(ctx, tx, newBlueprintID); err != nil {
+		return CloneBlueprintResult{}, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE exams SET uses_kisi_kisi = true, updated_at = now() WHERE id = $1 AND tenant_id = $2`, input.ExamID, input.TenantID); err != nil {
 		return CloneBlueprintResult{}, err

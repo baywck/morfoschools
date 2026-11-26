@@ -125,6 +125,9 @@ func (h *Handler) HandleCreateQuestionGroup(w http.ResponseWriter, r *http.Reque
 	if !h.deps.RequireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
+	if !h.RequireDraftExam(w, r, tenantID, examID) {
+		return
+	}
 	auth := h.deps.AuthFromContext(r)
 
 	var req struct {
@@ -170,21 +173,16 @@ func (h *Handler) HandleCreateQuestionGroup(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	// Resolve display order. Default to MAX + 1.
+	// Resolve display order. Section-unified in BOTH branches: the canvas
+	// interleaves groups + standalone questions by this one order field, so a
+	// group created without an explicit sectionId (which falls back to the
+	// first section above) must still allocate against that section, not a
+	// groups-only exam-wide MAX that collides with standalone positions.
 	displayOrder := 0
 	if req.SortOrder != nil {
 		displayOrder = *req.SortOrder
-	} else if req.SectionID != nil && *req.SectionID != "" {
-		// Section-unified: avoid colliding with standalone questions in
-		// the same section. Frontend canvas interleaves groups +
-		// standalones by their order field, so positions must be unique
-		// across both kinds.
-		displayOrder = h.deps.NextSectionPosition(r.Context(), h.deps.DB, *req.SectionID)
 	} else {
-		_ = h.deps.DB.QueryRowContext(r.Context(),
-			`SELECT COALESCE(MAX(display_order), -1) + 1 FROM exam_question_groups WHERE exam_id = $1 AND tenant_id = $2`,
-			examID, tenantID,
-		).Scan(&displayOrder)
+		displayOrder = h.deps.NextSectionPosition(r.Context(), h.deps.DB, sectionID)
 	}
 
 	groupType := "standalone"

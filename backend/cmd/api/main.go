@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -38,6 +39,7 @@ func main() {
 		R2Bucket:           envOr("R2_BUCKET", ""),
 		R2PublicURL:        envOr("R2_PUBLIC_URL", ""),
 		CORSAllowedOrigins: envOr("CORS_ALLOWED_ORIGINS", ""),
+		TrustedProxyCIDRs:  envOr("TRUSTED_PROXY_CIDRS", ""),
 	}
 
 	// Connect to database
@@ -92,9 +94,9 @@ func main() {
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
 		Handler:      application.Handler(),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 180 * time.Second,
-		IdleTimeout:  60 * time.Second,
+		ReadTimeout:  envDurationSeconds("HTTP_READ_TIMEOUT_SECONDS", 15*time.Second),
+		WriteTimeout: envDurationSeconds("HTTP_WRITE_TIMEOUT_SECONDS", 10*time.Minute),
+		IdleTimeout:  envDurationSeconds("HTTP_IDLE_TIMEOUT_SECONDS", 60*time.Second),
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -124,4 +126,16 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func envDurationSeconds(key string, fallback time.Duration) time.Duration {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
+	}
+	seconds, err := strconv.Atoi(value)
+	if err != nil || seconds <= 0 {
+		return fallback
+	}
+	return time.Duration(seconds) * time.Second
 }

@@ -5,6 +5,16 @@ import (
 	"database/sql"
 )
 
+// ADR-0017: exam items are single exam_questions rows carrying both kisi-kisi
+// spec and question content. This read model keeps the SlotWithQuestion JSON
+// shape for the frontend: SlotRow holds the spec, and Question is populated when
+// the row has authored content (content <> '').
+//
+// Item numbering contract: the teacher-facing "nomor" is the 1-based ordinal of
+// the row in ItemOrderBy order — NOT sort_order+1. sort_order is only a sort key
+// (section-scoped for manual creates, exam-wide for appends; see ADR-0017 note on
+// the deferred UNIQUE constraint), so ordinals are the only stable address.
+
 type StimulusRef struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
@@ -30,21 +40,10 @@ type SlotWithQuestion struct {
 	Question *SlotQuestion `json:"question"`
 }
 
-type UnlinkedQuestionRow struct {
-	ID           string       `json:"id"`
-	Content      string       `json:"content"`
-	QuestionType string       `json:"questionType"`
-	Points       float64      `json:"points"`
-	SortOrder    int          `json:"sortOrder"`
-	Stimulus     *StimulusRef `json:"stimulus,omitempty"`
-	Group        *GroupRef    `json:"group,omitempty"`
-}
-
 type SlotsWithQuestionsResult struct {
-	Slots            []SlotWithQuestion    `json:"slots"`
-	Unlinked         []UnlinkedQuestionRow `json:"unlinked"`
-	Filled           int                   `json:"-"`
-	SourceTemplateID *string               `json:"sourceTemplateId,omitempty"`
+	Slots            []SlotWithQuestion `json:"slots"`
+	Filled           int                `json:"-"`
+	SourceTemplateID *string            `json:"sourceTemplateId,omitempty"`
 }
 
 func ListSlotsWithQuestions(ctx context.Context, db DB, examID, tenantID string) (SlotsWithQuestionsResult, error) {
@@ -60,22 +59,18 @@ func ListSlotsWithQuestions(ctx context.Context, db DB, examID, tenantID string)
 	}
 
 	rows, err := db.QueryContext(ctx, `
-		SELECT s.id::text, s.position, s.competency_id::text, s.competency_code,
-		       s.competency_description, s.materi, s.indikator, s.cognitive_level,
-		       s.difficulty, s.question_type, s.points, s.stimulus_id::text,
-		       s.cp_element_id::text, s.capaian_pembelajaran, s.elemen_cp,
-		       s.tujuan_pembelajaran, s.materi_pokok, s.kelas, s.semester, s.indikator_soal,
-		       s.created_at::text,
-		       q.id::text, q.content, q.question_type, q.points, q.sort_order,
-		       q.stimulus_id::text, q.group_id::text,
+		SELECT q.id::text, q.sort_order, q.competency_id::text, q.competency_code,
+		       q.competency_description, q.materi, q.indikator, q.cognitive_level,
+		       q.difficulty, q.question_type, q.points, q.stimulus_id::text,
+		       q.cp_element_id::text, q.capaian_pembelajaran, q.elemen_cp,
+		       q.tujuan_pembelajaran, q.materi_pokok, q.kelas, q.semester, q.indikator_soal,
+		       q.created_at::text, q.content, q.group_id::text,
 		       st.title, g.stimulus_title_snapshot
-		  FROM exam_blueprint_slots s
-		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		  LEFT JOIN exam_questions q ON q.blueprint_slot_id = s.id
+		  FROM exam_questions q
 		  LEFT JOIN stimuli st ON st.id = q.stimulus_id
 		  LEFT JOIN exam_question_groups g ON g.id = q.group_id
-		 WHERE b.exam_id = $1 AND b.tenant_id = $2
-		 ORDER BY s.position`, examID, tenantID)
+		 WHERE q.exam_id = $1 AND q.tenant_id = $2
+		 ORDER BY `+ItemOrderBy, examID, tenantID)
 	if err != nil {
 		return result, err
 	}
@@ -85,11 +80,12 @@ func ListSlotsWithQuestions(ctx context.Context, db DB, examID, tenantID string)
 	for rows.Next() {
 		var s SlotWithQuestion
 		var compID, stimID sql.NullString
-		var qID, qContent, qType sql.NullString
-		var qPoints sql.NullFloat64
-		var qSortOrder sql.NullInt64
-		var qStimulusID, qGroupID, qStimulusTitle, qGroupSnapTitle sql.NullString
-		if err := rows.Scan(&s.ID, &s.Position, &compID, &s.CompetencyCode, &s.CompetencyDescription, &s.Materi, &s.Indikator, &s.CognitiveLevel, &s.Difficulty, &s.QuestionType, &s.Points, &stimID, &s.CPElementID, &s.CapaianPembelajaran, &s.ElemenCP, &s.TujuanPembelajaran, &s.MateriPokok, &s.Kelas, &s.Semester, &s.IndikatorSoal, &s.CreatedAt, &qID, &qContent, &qType, &qPoints, &qSortOrder, &qStimulusID, &qGroupID, &qStimulusTitle, &qGroupSnapTitle); err != nil {
+		var content, groupID, stimulusTitle, groupSnapTitle sql.NullString
+		if err := rows.Scan(&s.ID, &s.Position, &compID, &s.CompetencyCode, &s.CompetencyDescription,
+			&s.Materi, &s.Indikator, &s.CognitiveLevel, &s.Difficulty, &s.QuestionType, &s.Points,
+			&stimID, &s.CPElementID, &s.CapaianPembelajaran, &s.ElemenCP, &s.TujuanPembelajaran,
+			&s.MateriPokok, &s.Kelas, &s.Semester, &s.IndikatorSoal, &s.CreatedAt,
+			&content, &groupID, &stimulusTitle, &groupSnapTitle); err != nil {
 			return result, err
 		}
 		if compID.Valid {
@@ -100,83 +96,38 @@ func ListSlotsWithQuestions(ctx context.Context, db DB, examID, tenantID string)
 			v := stimID.String
 			s.StimulusID = &v
 		}
-		if qID.Valid {
-			s.QuestionID = &qID.String
+		// A row with authored content is a "question"; empty content is a
+		// spec-only draft item (rendered as an empty numbered card).
+		if content.Valid && content.String != "" {
+			s.QuestionID = &s.ID
 			s.Filled = true
 			result.Filled++
-			s.Question = &SlotQuestion{ID: qID.String, Content: qContent.String}
-			if qType.Valid {
-				s.Question.QuestionType = qType.String
-			}
-			if qPoints.Valid {
-				s.Question.Points = qPoints.Float64
-			}
-			if qSortOrder.Valid {
-				s.Question.SortOrder = int(qSortOrder.Int64)
-			}
-			if qStimulusID.Valid {
-				ref := StimulusRef{ID: qStimulusID.String}
-				if qStimulusTitle.Valid {
-					ref.Title = qStimulusTitle.String
+			sq := &SlotQuestion{ID: s.ID, Content: content.String, QuestionType: derefStr(s.QuestionType), Points: s.Points, SortOrder: s.Position}
+			if stimID.Valid {
+				ref := StimulusRef{ID: stimID.String}
+				if stimulusTitle.Valid {
+					ref.Title = stimulusTitle.String
 				}
-				s.Question.Stimulus = &ref
+				sq.Stimulus = &ref
 			}
-			if qGroupID.Valid {
-				ref := GroupRef{ID: qGroupID.String}
-				if qGroupSnapTitle.Valid {
-					t := qGroupSnapTitle.String
+			if groupID.Valid {
+				ref := GroupRef{ID: groupID.String}
+				if groupSnapTitle.Valid {
+					t := groupSnapTitle.String
 					ref.StimulusTitle = &t
 				}
-				s.Question.Group = &ref
+				sq.Group = &ref
 			}
+			s.Question = sq
 		}
 		result.Slots = append(result.Slots, s)
 	}
-	if err := rows.Err(); err != nil {
-		return result, err
-	}
-
-	result.Unlinked, err = listUnlinkedQuestions(ctx, db, examID, tenantID)
-	return result, err
+	return result, rows.Err()
 }
 
-func listUnlinkedQuestions(ctx context.Context, db Querier, examID, tenantID string) ([]UnlinkedQuestionRow, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT q.id::text, q.content, q.question_type, q.points, q.sort_order,
-		       q.stimulus_id::text, q.group_id::text,
-		       st.title, g.stimulus_title_snapshot
-		  FROM exam_questions q
-		  LEFT JOIN stimuli st ON st.id = q.stimulus_id
-		  LEFT JOIN exam_question_groups g ON g.id = q.group_id
-		 WHERE q.exam_id = $1 AND q.tenant_id = $2 AND q.blueprint_slot_id IS NULL
-		 ORDER BY q.sort_order, q.created_at`, examID, tenantID)
-	if err != nil {
-		return []UnlinkedQuestionRow{}, nil
+func derefStr(s *string) string {
+	if s == nil {
+		return ""
 	}
-	defer rows.Close()
-	out := make([]UnlinkedQuestionRow, 0)
-	for rows.Next() {
-		var u UnlinkedQuestionRow
-		var stimID, groupID, stimTitle, groupTitle sql.NullString
-		if err := rows.Scan(&u.ID, &u.Content, &u.QuestionType, &u.Points, &u.SortOrder, &stimID, &groupID, &stimTitle, &groupTitle); err != nil {
-			continue
-		}
-		if stimID.Valid {
-			ref := StimulusRef{ID: stimID.String}
-			if stimTitle.Valid {
-				ref.Title = stimTitle.String
-			}
-			u.Stimulus = &ref
-		}
-		if groupID.Valid {
-			ref := GroupRef{ID: groupID.String}
-			if groupTitle.Valid {
-				t := groupTitle.String
-				ref.StimulusTitle = &t
-			}
-			u.Group = &ref
-		}
-		out = append(out, u)
-	}
-	return out, nil
+	return *s
 }

@@ -30,6 +30,9 @@ func (h *Handler) HandleUpdateQuestionGroup(w http.ResponseWriter, r *http.Reque
 	if !h.deps.RequireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
+	if !h.RequireDraftExam(w, r, tenantID, examID) {
+		return
+	}
 	auth := h.deps.AuthFromContext(r)
 
 	var req struct {

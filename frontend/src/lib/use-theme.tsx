@@ -2,25 +2,21 @@
 
 import { useEffect, useState, useCallback, createContext, useContext } from "react";
 
-export type ShellMode = "dark" | "light";
 export type AccentColor = "blue" | "violet" | "emerald" | "rose" | "amber" | "indigo";
 
 interface ThemeState {
   dark: boolean;
-  shellMode: ShellMode;
   accent: AccentColor;
 }
 
 interface ThemeContextValue extends ThemeState {
   toggle: () => void;
-  setShellMode: (mode: ShellMode) => void;
   setAccent: (color: AccentColor) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const STORAGE_KEY = "morfoschools-theme";
-const SHELL_KEY = "morfoschools-shell-mode";
 const ACCENT_KEY = "morfoschools-accent";
 
 const accentTokens: Record<AccentColor, { brand: string; brandStrong: string; brandSoft: string }> = {
@@ -56,10 +52,6 @@ const accentTokens: Record<AccentColor, { brand: string; brandStrong: string; br
   },
 };
 
-function applyShellMode(mode: ShellMode) {
-  document.documentElement.setAttribute("data-shell", mode);
-}
-
 function applyAccent(color: AccentColor) {
   const tokens = accentTokens[color];
   const root = document.documentElement;
@@ -72,24 +64,23 @@ function applyAccent(color: AccentColor) {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<ThemeState>({
     dark: false,
-    shellMode: "dark",
     accent: "blue",
   });
 
   useEffect(() => {
     const storedTheme = localStorage.getItem(STORAGE_KEY);
-    const storedShell = localStorage.getItem(SHELL_KEY) as ShellMode | null;
     const storedAccent = localStorage.getItem(ACCENT_KEY) as AccentColor | null;
 
     const dark = storedTheme === "dark";
-    const shellMode = storedShell || "dark";
     const accent = storedAccent || "blue";
 
     if (dark) document.documentElement.setAttribute("data-theme", "dark");
-    applyShellMode(shellMode);
+    // Shell style is forced light — no user toggle. See globals.css
+    // [data-shell="light"] for the CSS this attribute drives.
+    document.documentElement.setAttribute("data-shell", "light");
     applyAccent(accent);
 
-    setState({ dark, shellMode, accent });
+    setState({ dark, accent });
   }, []);
 
   const toggle = useCallback(() => {
@@ -106,14 +97,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const setShellMode = useCallback((mode: ShellMode) => {
-    setState((prev) => {
-      applyShellMode(mode);
-      localStorage.setItem(SHELL_KEY, mode);
-      return { ...prev, shellMode: mode };
-    });
-  }, []);
-
   const setAccent = useCallback((color: AccentColor) => {
     setState((prev) => {
       applyAccent(color);
@@ -123,7 +106,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <ThemeContext.Provider value={{ ...state, toggle, setShellMode, setAccent }}>
+    <ThemeContext.Provider value={{ ...state, toggle, setAccent }}>
       {children}
     </ThemeContext.Provider>
   );

@@ -12,10 +12,11 @@ type ProgramRow struct {
 }
 
 type ProgramListFilter struct {
-	Search string
-	Status string
-	Limit  int
-	Offset int
+	Search      string
+	Status      string
+	OwnerUserID string
+	Limit       int
+	Offset      int
 }
 
 type CreateProgramInput struct {
@@ -42,18 +43,26 @@ type UpdateProgramInput struct {
 }
 
 type ProgramSectionRow struct {
-	ID         string
-	Title      string
-	SortOrder  int
-	UnlockMode string
-	IsRequired bool
-	ItemsJSON  *string
+	ID         string           `json:"id"`
+	Title      string           `json:"title"`
+	SortOrder  int              `json:"sortOrder"`
+	UnlockMode string           `json:"unlockMode"`
+	Items      []ProgramItemRow `json:"items"`
+}
+
+type ProgramItemRow struct {
+	ID         string `json:"id"`
+	ItemType   string `json:"itemType"`
+	ItemID     string `json:"itemId"`
+	Title      string `json:"title"`
+	Status     string `json:"status"`
+	SortOrder  int    `json:"sortOrder"`
+	IsRequired bool   `json:"isRequired"`
 }
 
 type CreateProgramSectionInput struct {
 	Title      string
 	UnlockMode string
-	IsRequired *bool
 }
 
 type CreatedProgramSection struct {
@@ -66,15 +75,12 @@ type UpdateProgramSectionInput struct {
 	Title      *string
 	SortOrder  *int
 	UnlockMode *string
-	IsRequired *bool
 }
 
 type CreateProgramItemInput struct {
-	ItemType     string
-	ItemID       string
-	IsRequired   *bool
-	PassingGrade *int
-	MaxAttempts  *int
+	ItemType   string
+	ItemID     string
+	IsRequired *bool
 }
 
 type CreatedProgramItem struct {
@@ -84,8 +90,6 @@ type CreatedProgramItem struct {
 }
 
 type UpdateProgramItemInput struct {
-	SortOrder    *int
-	IsRequired   *bool
-	PassingGrade *int
-	MaxAttempts  *int
+	SortOrder  *int
+	IsRequired *bool
 }

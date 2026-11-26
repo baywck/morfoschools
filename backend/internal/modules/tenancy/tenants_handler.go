@@ -223,6 +223,9 @@ func (h *Handler) handleUpdateTenant(w http.ResponseWriter, r *http.Request) {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
 		return
 	}
+	if !h.deps.RequireTenantScope(w, r, tenantID) {
+		return
+	}
 
 	// Verify tenant exists
 	var exists bool
@@ -328,6 +331,9 @@ func (h *Handler) handleUploadTenantLogo(w http.ResponseWriter, r *http.Request)
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
 		return
 	}
+	if !h.deps.RequireTenantScope(w, r, tenantID) {
+		return
+	}
 	var tenantName string
 	err := h.deps.DB.QueryRowContext(r.Context(), `SELECT name FROM tenants WHERE id = $1`, tenantID).Scan(&tenantName)
 	if err != nil {
@@ -384,6 +390,9 @@ func (h *Handler) handleArchiveTenant(w http.ResponseWriter, r *http.Request) {
 	tenantID := r.PathValue("id")
 	if tenantID == "" {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Tenant ID is required", r)
+		return
+	}
+	if !h.deps.RequireTenantScope(w, r, tenantID) {
 		return
 	}
 

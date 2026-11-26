@@ -5,6 +5,9 @@ import "katex/dist/katex.min.css";
 export const metadata: Metadata = {
   title: "Morfoschools",
   description: "LMS SaaS untuk sekolah Indonesia",
+  icons: {
+    icon: "/light.webp",
+  },
 };
 
 export default function RootLayout({

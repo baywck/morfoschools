@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Seven Segment";
+  src: url("/fonts/seven-segment.ttf") format("truetype");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 400;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

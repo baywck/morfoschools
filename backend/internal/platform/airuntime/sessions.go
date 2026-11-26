@@ -11,17 +11,26 @@ type SessionRow struct {
 	ScopeKey     string `json:"scopeKey"`
 }
 
-func ResolveOrCreateSession(ctx context.Context, db Queryer, suppliedID, tenantID, userID, scopeKey string) (string, error) {
+func ResolveOrCreateSession(ctx context.Context, db Store, suppliedID, tenantID, userID, scopeKey string) (string, error) {
 	if scopeKey == "" {
 		scopeKey = "global"
 	}
 	if suppliedID != "" {
-		var id string
+		// Match the session by ownership (id + user + tenant) regardless of its
+		// stored scope. This lets a conversation be carried across page contexts
+		// — e.g. a general draft chat that the user follows into a specific exam
+		// page — without spawning a fresh, empty session. When the scope differs
+		// we re-scope the session to follow the user.
+		var id, existingScope string
 		err := db.QueryRowContext(ctx,
-			`SELECT id FROM ai_sessions WHERE id=$1 AND user_id=$2 AND scope_key=$3 AND COALESCE(tenant_id::text,'')=$4`,
-			suppliedID, userID, scopeKey, tenantID,
-		).Scan(&id)
+			`SELECT id, scope_key FROM ai_sessions WHERE id=$1 AND user_id=$2 AND COALESCE(tenant_id::text,'')=$3`,
+			suppliedID, userID, tenantID,
+		).Scan(&id, &existingScope)
 		if err == nil && id != "" {
+			if existingScope != scopeKey {
+				_, _ = db.ExecContext(ctx,
+					`UPDATE ai_sessions SET scope_key=$1 WHERE id=$2`, scopeKey, id)
+			}
 			return id, nil
 		}
 	}
@@ -30,16 +39,24 @@ func ResolveOrCreateSession(ctx context.Context, db Queryer, suppliedID, tenantI
 	if len(scopeKey) >= len("exam:") && scopeKey[:len("exam:")] == "exam:" {
 		title = "Exam chat"
 	}
+	if len(scopeKey) >= len("magic:") && scopeKey[:len("magic:")] == "magic:" {
+		// Magic-button turns never supply a session id; reuse the scope's single
+		// hidden session so repeated clicks don't pile up one row per click.
+		err := db.QueryRowContext(ctx,
+			`SELECT id FROM ai_sessions WHERE user_id=$1 AND COALESCE(tenant_id::text,'')=$2 AND scope_key=$3
+			  ORDER BY last_active_at DESC LIMIT 1`,
+			userID, tenantID, scopeKey,
+		).Scan(&id)
+		if err == nil && id != "" {
+			return id, nil
+		}
+		title = "Magic"
+	}
 	err := db.QueryRowContext(ctx,
 		`INSERT INTO ai_sessions (tenant_id, user_id, title, scope_key) VALUES (NULLIF($1,'')::uuid, $2, $3, $4) RETURNING id`,
 		tenantID, userID, title, scopeKey,
 	).Scan(&id)
 	return id, err
-}
-
-func TouchSessionForTurn(ctx context.Context, db Execer, sessionID string) error {
-	_, err := db.ExecContext(ctx, `UPDATE ai_sessions SET message_count = message_count + 2, last_active_at = now() WHERE id=$1`, sessionID)
-	return err
 }
 
 func TouchSessionForUser(ctx context.Context, db Execer, sessionID, userID string) error {

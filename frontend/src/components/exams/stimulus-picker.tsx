@@ -264,6 +264,7 @@ export function StimulusPicker({
             <RichEditor
               value={newBody}
               onChange={setNewBody}
+              examId={examId}
               minRows={5}
               placeholder="Bacaan, kasus, atau materi pendukung. LaTeX didukung."
               ariaLabel="Isi stimulus"

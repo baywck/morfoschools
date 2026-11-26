@@ -177,7 +177,7 @@ export default function ExamsPage() {
     };
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const ok = await crud.handleCreate(buildPayload(createForm));
     if (ok) {
@@ -185,7 +185,7 @@ export default function ExamsPage() {
     }
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!crud.editTarget) return;
     const { subjectId: _subjectId, gradeLevel: _gradeLevel, ...payload } = buildPayload(editForm);
@@ -406,7 +406,7 @@ function ExamFormSheet({
   gradeOptions: string[];
   fieldErrors: Record<string, string>;
   saving: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.SubmitEvent) => void;
   onCancel: () => void;
 }) {
   return (

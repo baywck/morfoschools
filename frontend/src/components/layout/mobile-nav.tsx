@@ -3,7 +3,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { NavItem } from "@/components/layout/sidebar";
 
@@ -15,8 +16,10 @@ export function MobileNav({ navigation }: MobileNavProps) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement | null>(null);
   const activeRef = useRef<HTMLAnchorElement | null>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   useEffect(() => {
+    setPendingHref(null);
     activeRef.current?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [pathname]);
 
@@ -29,12 +32,15 @@ export function MobileNav({ navigation }: MobileNavProps) {
             item.href === "/app"
               ? pathname === item.href
               : pathname.startsWith(item.href);
+          const isPending = pendingHref === item.href;
 
           return (
             <Link
               key={item.href}
               ref={isActive ? activeRef : undefined}
               href={item.href}
+              onClick={() => { if (!isActive) setPendingHref(item.href); }}
+              aria-busy={isPending}
               className={cn(
                 "flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-lg transition-colors shrink-0",
                 isActive
@@ -42,7 +48,7 @@ export function MobileNav({ navigation }: MobileNavProps) {
                   : "text-[var(--shell-muted)]"
               )}
             >
-              <Icon className="h-5 w-5" />
+              {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Icon className="h-5 w-5" />}
               <span className="text-[10px] font-medium whitespace-nowrap">{item.label}</span>
             </Link>
           );

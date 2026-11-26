@@ -4,7 +4,16 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+
+	questionsdomain "morfoschools/backend/internal/domain/questions"
 )
+
+func nsStr(ns sql.NullString) string {
+	if ns.Valid {
+		return ns.String
+	}
+	return ""
+}
 
 type questionStimulusRef struct {
 	ID    string `json:"id"`
@@ -39,6 +48,9 @@ type QuestionRow struct {
 	Group           *questionGroupRef    `json:"group,omitempty"`
 	Options         []QuestionOption     `json:"options,omitempty"`
 	CreatedAt       string               `json:"createdAt"`
+	// ADR-0017 computed completeness (never stored): drives publish gate + UI badges.
+	ContentComplete bool `json:"contentComplete"`
+	SpecComplete    bool `json:"specComplete"`
 }
 
 type questionSlotRef struct {
@@ -85,10 +97,11 @@ func (h *Handler) HandleListQuestions(w http.ResponseWriter, r *http.Request) {
 		       q.explanation, q.correct_answer, q.rubric,
 		       q.points, q.sort_order, q.scoring_mode, q.wrong_penalty_pct,
 		       q.shuffle_options_override, q.correct_count, q.created_at,
-		       q.blueprint_slot_id::text, q.stimulus_id::text,
-		       s.position, s.competency_code, s.competency_description, s.materi, s.indikator,
-		       s.cp_element_id::text, s.capaian_pembelajaran, s.elemen_cp, s.tujuan_pembelajaran,
-		       s.materi_pokok, s.kelas, s.semester, s.indikator_soal,
+		       q.stimulus_id::text,
+		       q.competency_code, q.competency_description, q.materi, q.indikator,
+		       q.cp_element_id::text, q.capaian_pembelajaran, q.elemen_cp, q.tujuan_pembelajaran,
+		       q.materi_pokok, q.kelas, q.semester, q.indikator_soal,
+		       q.cognitive_level, q.difficulty,
 		       b.source_template_id::text,
 		       st.title,
 		       g.stimulus_title_snapshot,
@@ -107,8 +120,7 @@ func (h *Handler) HandleListQuestions(w http.ResponseWriter, r *http.Request) {
 		            WHERE o.question_id = q.id
 		       ), '[]'::json) AS options
 		  FROM exam_questions q
-		  LEFT JOIN exam_blueprint_slots s ON s.id = q.blueprint_slot_id
-		  LEFT JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
+		  LEFT JOIN exam_blueprints b ON b.exam_id = q.exam_id
 		  LEFT JOIN stimuli st ON st.id = q.stimulus_id
 		  LEFT JOIN exam_question_groups g ON g.id = q.group_id
 		 WHERE q.exam_id = $1 AND q.tenant_id = $2
@@ -127,12 +139,10 @@ func (h *Handler) HandleListQuestions(w http.ResponseWriter, r *http.Request) {
 		var q QuestionRow
 		var optionsJSON []byte
 		var rubricBytes sql.NullString
-		var groupID, slotID, stimulusID sql.NullString
-		var slotPos sql.NullInt64
+		var groupID, stimulusID sql.NullString
 		var slotCompCode, slotCompDesc, slotMateri, slotIndikator sql.NullString
 		var slotCPElementID, slotCapaian, slotElemen, slotTP, slotMateriPokok, slotKelas, slotSemester, slotIndikatorSoal sql.NullString
-		var slotCog, slotDiff, slotQType sql.NullString
-		var slotPoints sql.NullFloat64
+		var slotCog, slotDiff sql.NullString
 		var slotTemplateID sql.NullString
 		var stimulusTitle sql.NullString
 		var groupStimulusTitle sql.NullString
@@ -141,10 +151,11 @@ func (h *Handler) HandleListQuestions(w http.ResponseWriter, r *http.Request) {
 			&q.Explanation, &q.CorrectAnswer, &rubricBytes,
 			&q.Points, &q.SortOrder, &q.ScoringMode, &q.WrongPenaltyPct,
 			&q.ShuffleOpts, &q.CorrectCount, &q.CreatedAt,
-			&slotID, &stimulusID,
-			&slotPos, &slotCompCode, &slotCompDesc, &slotMateri, &slotIndikator,
+			&stimulusID,
+			&slotCompCode, &slotCompDesc, &slotMateri, &slotIndikator,
 			&slotCPElementID, &slotCapaian, &slotElemen, &slotTP,
 			&slotMateriPokok, &slotKelas, &slotSemester, &slotIndikatorSoal,
+			&slotCog, &slotDiff,
 			&slotTemplateID,
 			&stimulusTitle,
 			&groupStimulusTitle,
@@ -166,76 +177,38 @@ func (h *Handler) HandleListQuestions(w http.ResponseWriter, r *http.Request) {
 			}
 			q.Group = &ref
 		}
-		if slotID.Valid {
-			sid := slotID.String
-			q.BlueprintSlotID = &sid
-			slot := questionSlotRef{ID: sid}
-			if slotPos.Valid {
-				slot.Position = int(slotPos.Int64)
+		// ADR-0017: kisi-kisi spec lives on the same row. Expose it as the
+		// question's `slot` mirror (self-referential) so the existing frontend
+		// accordion keeps rendering, but only when the row actually carries spec.
+		// This condition is the Go twin of blueprintsmodule.HasKisiSpec — keep
+		// the two column sets identical (delete semantics depend on it).
+		if slotCPElementID.Valid || slotElemen.Valid || slotTP.Valid || slotMateriPokok.Valid ||
+			slotIndikatorSoal.Valid || slotCog.Valid || slotCompCode.Valid {
+			q.BlueprintSlotID = &q.ID
+			slot := questionSlotRef{ID: q.ID, Position: q.SortOrder}
+			setStr := func(dst **string, ns sql.NullString) {
+				if ns.Valid {
+					v := ns.String
+					*dst = &v
+				}
 			}
-			if slotCompCode.Valid {
-				v := slotCompCode.String
-				slot.CompetencyCode = &v
-			}
-			if slotCompDesc.Valid {
-				v := slotCompDesc.String
-				slot.CompetencyDescription = &v
-			}
-			if slotMateri.Valid {
-				v := slotMateri.String
-				slot.Materi = &v
-			}
-			if slotIndikator.Valid {
-				v := slotIndikator.String
-				slot.Indikator = &v
-			}
-			if slotCPElementID.Valid {
-				v := slotCPElementID.String
-				slot.CPElementID = &v
-			}
-			if slotCapaian.Valid {
-				v := slotCapaian.String
-				slot.CapaianPembelajaran = &v
-			}
-			if slotElemen.Valid {
-				v := slotElemen.String
-				slot.ElemenCP = &v
-			}
-			if slotTP.Valid {
-				v := slotTP.String
-				slot.TujuanPembelajaran = &v
-			}
-			if slotMateriPokok.Valid {
-				v := slotMateriPokok.String
-				slot.MateriPokok = &v
-			}
-			if slotKelas.Valid {
-				v := slotKelas.String
-				slot.Kelas = &v
-			}
-			if slotSemester.Valid {
-				v := slotSemester.String
-				slot.Semester = &v
-			}
-			if slotIndikatorSoal.Valid {
-				v := slotIndikatorSoal.String
-				slot.IndikatorSoal = &v
-			}
-			if slotCog.Valid {
-				v := slotCog.String
-				slot.CognitiveLevel = &v
-			}
-			if slotDiff.Valid {
-				v := slotDiff.String
-				slot.Difficulty = &v
-			}
-			if slotQType.Valid {
-				v := slotQType.String
-				slot.QuestionType = &v
-			}
-			if slotPoints.Valid {
-				slot.Points = slotPoints.Float64
-			}
+			setStr(&slot.CompetencyCode, slotCompCode)
+			setStr(&slot.CompetencyDescription, slotCompDesc)
+			setStr(&slot.Materi, slotMateri)
+			setStr(&slot.Indikator, slotIndikator)
+			setStr(&slot.CPElementID, slotCPElementID)
+			setStr(&slot.CapaianPembelajaran, slotCapaian)
+			setStr(&slot.ElemenCP, slotElemen)
+			setStr(&slot.TujuanPembelajaran, slotTP)
+			setStr(&slot.MateriPokok, slotMateriPokok)
+			setStr(&slot.Kelas, slotKelas)
+			setStr(&slot.Semester, slotSemester)
+			setStr(&slot.IndikatorSoal, slotIndikatorSoal)
+			setStr(&slot.CognitiveLevel, slotCog)
+			setStr(&slot.Difficulty, slotDiff)
+			qt := q.QuestionType
+			slot.QuestionType = &qt
+			slot.Points = q.Points
 			slot.FromTemplate = slotTemplateID.Valid && slotTemplateID.String != ""
 			q.Slot = &slot
 		}
@@ -249,6 +222,25 @@ func (h *Handler) HandleListQuestions(w http.ResponseWriter, r *http.Request) {
 			q.Stimulus = &ref
 		}
 		_ = json.Unmarshal(optionsJSON, &q.Options)
+		correct := 0
+		for _, o := range q.Options {
+			if o.IsCorrect {
+				correct++
+			}
+		}
+		q.ContentComplete = questionsdomain.ContentComplete(questionsdomain.ContentInput{
+			QuestionType: q.QuestionType,
+			Content:      q.Content,
+			OptionCount:  len(q.Options),
+			CorrectCount: correct,
+		})
+		q.SpecComplete = questionsdomain.SpecComplete(questionsdomain.SpecInput{
+			ElemenCP:           nsStr(slotElemen),
+			TujuanPembelajaran: nsStr(slotTP),
+			IndikatorSoal:      nsStr(slotIndikatorSoal),
+			Indikator:          nsStr(slotIndikator),
+			CognitiveLevel:     nsStr(slotCog),
+		})
 		out = append(out, q)
 	}
 	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"data": out})

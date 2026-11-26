@@ -23,7 +23,21 @@ type QuestionUpdatePatch struct {
 	ScoringMode     *string
 	WrongPenaltyPct *float64
 	ShuffleOpts     *bool
-	BlueprintSlotID *string
+	// Kisi-kisi spec columns (ADR-0017: same row as the question).
+	CPElementID         *string
+	CapaianPembelajaran *string
+	ElemenCP            *string
+	TujuanPembelajaran  *string
+	MateriPokok         *string
+	Kelas               *string
+	Semester            *string
+	IndikatorSoal       *string
+	CognitiveLevel      *string
+	Difficulty          *string
+	CompetencyCode      *string
+	CompetencyDesc      *string
+	Materi              *string
+	Indikator           *string
 }
 
 func BuildQuestionUpdateSQL(questionID, tenantID string, p QuestionUpdatePatch) (string, []any) {
@@ -78,10 +92,24 @@ func BuildQuestionUpdateSQL(questionID, tenantID string, p QuestionUpdatePatch) 
 	if p.QuestionType != nil && *p.QuestionType != "" && p.EffectiveType != p.CurrentType {
 		add("question_type", p.EffectiveType)
 	}
-	addNullableString("blueprint_slot_id", p.BlueprintSlotID)
 	addNullableString("stimulus_id", p.StimulusID)
 	addNullableString("group_id", p.GroupID)
-	if len(args) == 0 && p.SectionID == nil && p.BlueprintSlotID == nil && p.StimulusID == nil && p.GroupID == nil {
+	// Kisi-kisi spec (same row).
+	addNullableString("cp_element_id", p.CPElementID)
+	addNullableString("capaian_pembelajaran", p.CapaianPembelajaran)
+	addNullableString("elemen_cp", p.ElemenCP)
+	addNullableString("tujuan_pembelajaran", p.TujuanPembelajaran)
+	addNullableString("materi_pokok", p.MateriPokok)
+	addNullableString("kelas", p.Kelas)
+	addNullableString("semester", p.Semester)
+	addNullableString("indikator_soal", p.IndikatorSoal)
+	addNullableString("cognitive_level", p.CognitiveLevel)
+	addNullableString("difficulty", p.Difficulty)
+	addNullableString("competency_code", p.CompetencyCode)
+	addNullableString("competency_description", p.CompetencyDesc)
+	addNullableString("materi", p.Materi)
+	addNullableString("indikator", p.Indikator)
+	if len(parts) == 1 { // only "updated_at = now()"
 		return "", nil
 	}
 	q := "UPDATE exam_questions SET " + joinComma(parts) + " WHERE id = $" + strconv.Itoa(idx) + " AND tenant_id = $" + strconv.Itoa(idx+1)

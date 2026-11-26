@@ -23,7 +23,13 @@ func (h *Handler) HandleCreateOption(w http.ResponseWriter, r *http.Request) {
 	// subject access. Without this check, a tenant-A user could attach an
 	// option to a tenant-B question by guessing its UUID.
 	auth := h.deps.AuthFromContext(r)
-	if _, ok := h.RequireQuestionWriteAccess(w, r, tenantID, auth, qid); !ok {
+	examID, ok := h.RequireQuestionWriteAccess(w, r, tenantID, auth, qid)
+	if !ok {
+		return
+	}
+	// Structural change: adding an answer choice alters what students see;
+	// allowed only while the exam is a draft (wording edits stay open).
+	if !h.RequireDraftExam(w, r, tenantID, examID) {
 		return
 	}
 
@@ -99,7 +105,7 @@ func (h *Handler) HandleUpdateOption(w http.ResponseWriter, r *http.Request) {
 	oid := r.PathValue("optionId")
 
 	auth := h.deps.AuthFromContext(r)
-	questionID, ok := h.RequireOptionWriteAccess(w, r, tenantID, auth, oid)
+	questionID, _, ok := h.RequireOptionWriteAccess(w, r, tenantID, auth, oid)
 	if !ok {
 		return
 	}
@@ -194,8 +200,13 @@ func (h *Handler) HandleDeleteOption(w http.ResponseWriter, r *http.Request) {
 	oid := r.PathValue("optionId")
 
 	auth := h.deps.AuthFromContext(r)
-	questionID, ok := h.RequireOptionWriteAccess(w, r, tenantID, auth, oid)
+	questionID, examID, ok := h.RequireOptionWriteAccess(w, r, tenantID, auth, oid)
 	if !ok {
+		return
+	}
+	// Destructive on a live exam: exam_responses reference options; deleting
+	// one from a published/archived exam corrupts recorded answers.
+	if !h.RequireDraftExam(w, r, tenantID, examID) {
 		return
 	}
 

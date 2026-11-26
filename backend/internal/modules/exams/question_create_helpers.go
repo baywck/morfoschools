@@ -11,7 +11,26 @@ type Beginner interface {
 
 type CreateQuestionTxResult struct {
 	QuestionID string
-	SlotID     string
+}
+
+// KisiSpec carries the kisi-kisi spec columns that now live on the question row
+// itself (ADR-0017). All optional; empty strings are stored as NULL.
+type KisiSpec struct {
+	CPElementID         string
+	CapaianPembelajaran string
+	ElemenCP            string
+	TujuanPembelajaran  string
+	MateriPokok         string
+	Kelas               string
+	Semester            string
+	IndikatorSoal       string
+	CognitiveLevel      string
+	Difficulty          string
+	CompetencyID        string
+	CompetencyCode      string
+	CompetencyDesc      string
+	Materi              string
+	Indikator           string
 }
 
 func ExecuteCreateQuestionTransaction(ctx context.Context, db Beginner, fn func(*sql.Tx) (CreateQuestionTxResult, error)) (CreateQuestionTxResult, error) {
@@ -47,9 +66,9 @@ type CreateQuestionRow struct {
 	ContentHash     string
 	ContentNorm     string
 	CreatedBy       string
-	BlueprintSlotID string
 	StimulusID      string
 	GroupID         string
+	Kisi            KisiSpec
 }
 
 func QuestionContentExists(ctx context.Context, db Queryer, examID, contentHash string) bool {
@@ -66,33 +85,34 @@ func QuestionContentExists(ctx context.Context, db Queryer, examID, contentHash 
 
 func InsertQuestion(ctx context.Context, tx Queryer, p CreateQuestionRow) (string, error) {
 	var id string
+	k := p.Kisi
 	err := tx.QueryRowContext(ctx, `
 		INSERT INTO exam_questions (
 		    tenant_id, exam_id, section_id, question_type, content, explanation,
 		    correct_answer, rubric, points, sort_order, scoring_mode,
 		    wrong_penalty_pct, shuffle_options_override, content_hash, content_normalized, created_by,
-		    blueprint_slot_id, stimulus_id, group_id
+		    stimulus_id, group_id,
+		    cp_element_id, capaian_pembelajaran, elemen_cp, tujuan_pembelajaran,
+		    materi_pokok, kelas, semester, indikator_soal, cognitive_level, difficulty,
+		    competency_id, competency_code, competency_description, materi, indikator
 		) VALUES (
 		    $1, $2, NULLIF($3,'')::uuid, $4, $5, NULLIF($6,''),
 		    NULLIF($7,''), NULLIF($8,'')::jsonb, $9, $10, $11,
 		    $12, $13, NULLIF($14,''), NULLIF($15,''), $16,
-		    NULLIF($17,'')::uuid, NULLIF($18,'')::uuid, NULLIF($19,'')::uuid
+		    NULLIF($17,'')::uuid, NULLIF($18,'')::uuid,
+		    NULLIF($19,'')::uuid, NULLIF($20,''), NULLIF($21,''), NULLIF($22,''),
+		    NULLIF($23,''), NULLIF($24,''), NULLIF($25,''), NULLIF($26,''), NULLIF($27,''), NULLIF($28,''),
+		    NULLIF($29,'')::uuid, NULLIF($30,''), NULLIF($31,''), NULLIF($32,''), NULLIF($33,'')
 		) RETURNING id`,
 		p.TenantID, p.ExamID, p.SectionID, p.QuestionType, p.Content, p.Explanation,
 		p.CorrectAnswer, p.Rubric, p.Points, p.SortOrder, p.ScoringMode,
 		p.WrongPenaltyPct, p.ShuffleOpts, p.ContentHash, p.ContentNorm, p.CreatedBy,
-		p.BlueprintSlotID, p.StimulusID, p.GroupID,
+		p.StimulusID, p.GroupID,
+		k.CPElementID, k.CapaianPembelajaran, k.ElemenCP, k.TujuanPembelajaran,
+		k.MateriPokok, k.Kelas, k.Semester, k.IndikatorSoal, k.CognitiveLevel, k.Difficulty,
+		k.CompetencyID, k.CompetencyCode, k.CompetencyDesc, k.Materi, k.Indikator,
 	).Scan(&id)
 	return id, err
-}
-
-func ClearOtherQuestionSlotLinks(ctx context.Context, tx Execer, slotID, questionID string) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE exam_questions SET blueprint_slot_id = NULL
-		  WHERE blueprint_slot_id = $1 AND id <> $2`,
-		slotID, questionID,
-	)
-	return err
 }
 
 func InsertQuestionOptions(ctx context.Context, tx Execer, tenantID, questionID string, options []OptionReplacement) error {

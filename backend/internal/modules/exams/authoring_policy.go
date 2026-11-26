@@ -31,15 +31,16 @@ func LoadAuthoringPolicy(ctx context.Context, db Queryer, tenantID, examID strin
 	return p, nil
 }
 
+// LoadExamBlueprintCompetencyCodes reads competency codes from the exam's
+// questions in item order (ADR-0017: kisi-kisi spec lives on exam_questions).
 func LoadExamBlueprintCompetencyCodes(ctx context.Context, db Queryer, tenantID, examID string) ([]string, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT s.competency_code
-		  FROM exam_blueprint_slots s
-		  JOIN exam_blueprints b ON b.id = s.exam_blueprint_id
-		 WHERE b.exam_id=$1 AND b.tenant_id=$2
-		   AND s.competency_code IS NOT NULL
-		   AND s.competency_code <> ''
-		 ORDER BY s.position ASC`, examID, tenantID)
+		SELECT competency_code
+		  FROM exam_questions
+		 WHERE exam_id=$1 AND tenant_id=$2
+		   AND competency_code IS NOT NULL
+		   AND competency_code <> ''
+		 ORDER BY sort_order ASC, id ASC`, examID, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -52,28 +53,6 @@ func LoadExamBlueprintCompetencyCodes(ctx context.Context, db Queryer, tenantID,
 		}
 	}
 	return codes, rows.Err()
-}
-
-func InferNextCompetencyCode(ctx context.Context, db Queryer, blueprintID string, fallbackPos int) string {
-	rows, err := db.QueryContext(ctx, `
-		SELECT competency_code
-		  FROM exam_blueprint_slots
-		 WHERE exam_blueprint_id=$1
-		   AND competency_code IS NOT NULL
-		   AND competency_code <> ''
-		 ORDER BY position ASC`, blueprintID)
-	if err != nil {
-		return questiondomain.FallbackCompetencyCode(fallbackPos)
-	}
-	defer rows.Close()
-	codes := make([]string, 0, 16)
-	for rows.Next() {
-		var code string
-		if err := rows.Scan(&code); err == nil {
-			codes = append(codes, code)
-		}
-	}
-	return questiondomain.InferNextCompetencyCode(codes, fallbackPos)
 }
 
 func fromQuestionAuthoringPolicy(p questiondomain.AuthoringPolicy) AuthoringPolicy {

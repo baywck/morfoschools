@@ -104,6 +104,8 @@ const SANITIZER_CONFIG = {
     "colspan",
     "rowspan",
     "scope",
+    "width",
+    "height",
   ],
   ALLOW_DATA_ATTR: true,
 };
@@ -114,10 +116,16 @@ const SANITIZER_CONFIG = {
 // without leaking that into DOMPurify's union.
 type DomPurifyConfig = Parameters<typeof DOMPurify.sanitize>[1];
 
+// Matches a real opening/closing tag anywhere in the string, so content
+// that starts with prose but carries markup ("Judul:<br><em>…") is still
+// treated as HTML instead of being escaped into visible tags. Requires a
+// letter right after `<` and a closing `>`, so "a < b" stays plain text.
+const HTML_TAG_RE = /<\/?[a-z][a-z0-9-]*(\s[^<>]*)?\/?>/i;
+
 export function isHtmlContent(s: string): boolean {
   if (!s) return false;
-  const trimmed = s.trimStart();
-  return trimmed.startsWith("<");
+  if (s.trimStart().startsWith("<")) return true;
+  return HTML_TAG_RE.test(s);
 }
 
 export function RenderedContent({ html, className }: RenderedContentProps) {
@@ -143,7 +151,9 @@ export function RenderedContent({ html, className }: RenderedContentProps) {
   useEffect(() => {
     const root = containerRef.current;
     if (!root) return;
-    const nodes = root.querySelectorAll<HTMLSpanElement>('span[data-type="inlineMath"][data-latex]');
+    // `data-latex` is the canonical math marker. Do not also require
+    // `data-type`: legacy/escaped editor HTML may lose or normalize it.
+    const nodes = root.querySelectorAll<HTMLSpanElement>("span[data-latex]");
     nodes.forEach((node) => {
       if (node.dataset.katexRendered === "1") return;
       const latex = node.getAttribute("data-latex") ?? "";
@@ -180,6 +190,9 @@ export function RenderedContent({ html, className }: RenderedContentProps) {
         "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5",
         "[&_a]:text-[var(--brand)] [&_a]:underline",
         "[&_img]:rounded-md [&_img]:max-w-full",
+        "[&_table]:my-2 [&_table]:w-full [&_table]:border-collapse",
+        "[&_th]:border [&_th]:border-[var(--border)] [&_th]:bg-[var(--accent)]/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold",
+        "[&_td]:border [&_td]:border-[var(--border)] [&_td]:px-2 [&_td]:py-1",
         className,
       )}
       // sanitized via DOMPurify above; safe to inject.
@@ -195,21 +208,39 @@ export function RenderedContent({ html, className }: RenderedContentProps) {
  * identically.
  */
 function preprocessLatexDelimiters(html: string): string {
-  if (!html || !html.includes("$")) return html;
-  if (html.includes('data-type="inlineMath"')) return html;
+  if (!html) return html;
+
+  // Persisted editor math spans are empty by design. Render them before
+  // sanitizing so compact previews do not depend on a post-mount effect.
+  html = html.replace(
+    /<span\b([^>]*\bdata-latex=(?:"([^"]*)"|'([^']*)')[^>]*)>[\s\S]*?<\/span>/gi,
+    (_, attrs: string, doubleQuoted: string | undefined, singleQuoted: string | undefined) => {
+      const latex = decodeHtmlEntities(doubleQuoted ?? singleQuoted ?? "");
+      const display = /\bdata-display=(?:"yes"|'yes')/i.test(attrs);
+      return katex.renderToString(latex, {
+        displayMode: display,
+        throwOnError: false,
+        output: "html",
+      });
+    },
+  );
+
+  if (!html.includes("$")) return html;
   const guardRe = /(<code\b[^>]*>[\s\S]*?<\/code>|<pre\b[^>]*>[\s\S]*?<\/pre>|<span\b[^>]*data-type="inlineMath"[^>]*>[\s\S]*?<\/span>)/gi;
-  const escapeAttr = (s: string) =>
-    s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const renderMath = (latex: string, displayMode: boolean) =>
+    katex.renderToString(decodeHtmlEntities(latex.trim()), {
+      displayMode,
+      throwOnError: false,
+      output: "html",
+    });
   const transformChunk = (chunk: string): string => {
     chunk = chunk.replace(/\$\$([\s\S]+?)\$\$/g, (_, latex: string) => {
       const trimmed = latex.trim();
-      if (!trimmed) return `$$${latex}$$`;
-      return `<span data-type="inlineMath" data-latex="${escapeAttr(trimmed)}" data-display="yes"></span>`;
+      return trimmed ? renderMath(trimmed, true) : `$$${latex}$$`;
     });
     chunk = chunk.replace(/(?<![\\$])\$(?!\s)([^\n$]+?)(?<!\s)\$(?!\$)/g, (_, latex: string) => {
       const trimmed = latex.trim();
-      if (!trimmed) return `$${latex}$`;
-      return `<span data-type="inlineMath" data-latex="${escapeAttr(trimmed)}" data-display="no"></span>`;
+      return trimmed ? renderMath(trimmed, false) : `$${latex}$`;
     });
     return chunk;
   };
@@ -239,15 +270,53 @@ function escapeHtml(s: string): string {
  * (collapsed accordion header). Preserves spaces between block
  * elements and truncates to maxLen with an ellipsis.
  */
+// Named entities seen in question content (mostly from Word/OOXML → HTML
+// conversion and AI-authored math). This is rendered as plain JSX text, not
+// dangerouslySetInnerHTML, so the browser never gets a chance to decode these
+// itself the way it does inside RenderedContent/RichEditor — without this
+// table, even well-formed entities like "&hellip;" show up as literal text.
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  hellip: "…", minus: "−", times: "×", divide: "÷", plusmn: "±", deg: "°",
+  frac12: "½", frac14: "¼", frac34: "¾", frac13: "⅓", frac23: "⅔",
+  radic: "√", sup2: "²", sup3: "³", ne: "≠", le: "≤", ge: "≥", infin: "∞",
+  rarr: "→", larr: "←", middot: "·", pi: "π", alpha: "α", beta: "β",
+};
+
+/** Decodes numeric (&#39; &#x27;) and known named HTML entities. Entities
+ * with no match (e.g. a stray "&frac;" with no numeric suffix — not a real
+ * HTML5 entity) are left as-is, same as how a browser's HTML parser treats
+ * an unrecognized entity: it's a content defect, not something to paper
+ * over with a guess. */
+function decodeHtmlEntities(value: string): string {
+  return value.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (match, code: string) => {
+    if (code[0] === "#") {
+      const codePoint = code[1] === "x" || code[1] === "X"
+        ? parseInt(code.slice(2), 16)
+        : parseInt(code.slice(1), 10);
+      return Number.isFinite(codePoint) ? String.fromCodePoint(codePoint) : match;
+    }
+    return NAMED_ENTITIES[code] ?? match;
+  });
+}
+
+/** Unwrap legacy/AI content that persisted editor HTML as escaped text. */
+export function normalizeEscapedHtml(value: string): string {
+  if (!value || isHtmlContent(value)) return value;
+  const decoded = decodeHtmlEntities(value);
+  return isHtmlContent(decoded) ? decoded : value;
+}
+
 export function stripHtmlPreview(value: string, maxLen = 120): string {
   if (!value) return "";
-  if (!isHtmlContent(value)) {
-    return value.length > maxLen ? value.slice(0, maxLen - 1) + "…" : value;
+  const normalized = normalizeEscapedHtml(value);
+  if (!isHtmlContent(normalized)) {
+    return normalized.length > maxLen ? normalized.slice(0, maxLen - 1) + "…" : normalized;
   }
-  // Insert a space before opening block tags so words don't fuse when
-  // tags are stripped, then drop tags and collapse whitespace.
-  const withSpaces = value.replace(/<\/(p|div|li|h[1-6]|br)>/gi, " ");
-  const stripped = withSpaces.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const withSpaces = normalized.replace(/<\/(p|div|li|h[1-6]|br)>/gi, " ");
+  const stripped = decodeHtmlEntities(
+    withSpaces.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+  );
   if (!stripped) return "";
   return stripped.length > maxLen
     ? stripped.slice(0, maxLen - 1) + "…"

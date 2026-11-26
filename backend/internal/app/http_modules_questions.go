@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	blueprintsdomain "morfoschools/backend/internal/domain/blueprints"
 	questionsdomain "morfoschools/backend/internal/domain/questions"
 	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 	examsmodule "morfoschools/backend/internal/modules/exams"
@@ -30,6 +29,11 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	if !a.requireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
+	// Structural change: new questions only on draft exams (mirrors the delete
+	// gate; wording edits on existing questions stay open post-publish).
+	if !examsmodule.NewHandler(a.examModuleDeps()).RequireDraftExam(w, r, tenantID, examID) {
+		return
+	}
 	auth := AuthFromContext(r.Context())
 
 	var req struct {
@@ -46,8 +50,6 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		ScoringMode     string                       `json:"scoringMode"`
 		WrongPenaltyPct *float64                     `json:"wrongPenaltyPct"`
 		ShuffleOpts     *bool                        `json:"shuffleOptionsOverride"`
-		BlueprintSlotID *string                      `json:"blueprintSlotId"`
-		ForceLink       bool                         `json:"forceLink"`
 		Options         []examsmodule.QuestionOption `json:"options"`
 		// Phase 9.8 — inline kisi-kisi metadata. When uses_kisi_kisi=true
 		// and no slot is supplied we auto-create one carrying these
@@ -141,28 +143,9 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Kisi-kisi axis (ADR-0012, refined Phase 9.8). When uses_kisi_kisi=true:
-	//
-	//   - If the request points at an existing slot, validate it.
-	//   - Otherwise we auto-create a slot below carrying the inline
-	//     pedagogical fields. The blueprint itself is auto-created via
-	//     ensureExamBlueprint when missing. This replaces the old
-	//     "must load template before authoring" gate.
-	//
-	// When uses_kisi_kisi=false the link is optional and we leave the
-	// behaviour untouched.
-	usesKisiKisi, err := examsmodule.LoadExamUsesKisiKisi(r.Context(), a.db, tenantID, examID)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "exam_lookup_failed", "Could not load exam state", r)
-		return
-	}
-	if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
-		if errs := examsmodule.ValidateSlotForExam(r.Context(), a.db, tenantID, examID, *req.BlueprintSlotID, req.ForceLink, ""); len(errs) > 0 {
-			writeValidationError(w, errs, r)
-			return
-		}
-	}
-
+	// ADR-0017: kisi-kisi spec lives on the question row itself. The inline
+	// pedagogical fields are written directly into the row below — no separate
+	// slot entity, no linking, no auto-mint.
 	points := 1.0
 	if req.Points != nil {
 		points = *req.Points
@@ -193,69 +176,23 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result, err := examsmodule.ExecuteCreateQuestionTransaction(r.Context(), a.db, func(tx *sql.Tx) (examsmodule.CreateQuestionTxResult, error) {
-		// Auto-blueprint + auto-slot path (Phase 9.8). When the exam tracks
-		// kisi-kisi but the request does not point at an existing slot, we
-		// ensure a blueprint exists and append a new slot carrying the
-		// inline metadata fields. The newly-minted slot id is then used as
-		// the question's binding.
-		slotIDForInsert := ""
-		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
-			slotIDForInsert = *req.BlueprintSlotID
-		} else if usesKisiKisi {
-			blueprintID, berr := blueprintsmodule.EnsureExamBlueprint(r.Context(), tx, tenantID, examID)
-			if berr != nil {
-				return examsmodule.CreateQuestionTxResult{}, berr
-			}
-			newSlotID, serr := blueprintsmodule.AppendExamBlueprintSlot(r.Context(), tx, blueprintID, toDomainSlotPayload(slotPayload{
-				CPElementID:         req.CPElementID,
-				CapaianPembelajaran: req.CapaianPembelajaran,
-				ElemenCP:            req.ElemenCP,
-				TujuanPembelajaran:  req.TujuanPembelajaran,
-				MateriPokok:         req.MateriPokok,
-				Kelas:               req.Kelas,
-				Semester:            req.Semester,
-				IndikatorSoal:       req.IndikatorSoal,
-				CognitiveLevel:      req.CognitiveLevel,
-				Difficulty:          req.Difficulty,
-				QuestionType:        &req.QuestionType,
-				Points:              &points,
-			}))
-			if serr != nil {
-				return examsmodule.CreateQuestionTxResult{}, serr
-			}
-			slotIDForInsert = newSlotID
-		}
-
 		id, err := examsmodule.InsertQuestion(r.Context(), tx, examsmodule.CreateQuestionRow{
 			TenantID: tenantID, ExamID: examID, SectionID: textutil.StringValue(req.SectionID), QuestionType: req.QuestionType,
 			Content: req.Content, Explanation: req.Explanation, CorrectAnswer: req.CorrectAnswer, Rubric: string(req.Rubric),
 			Points: points, SortOrder: sortOrder, ScoringMode: scoringMode, WrongPenaltyPct: req.WrongPenaltyPct,
 			ShuffleOpts: req.ShuffleOpts, ContentHash: contentHash, ContentNorm: questionsdomain.NormalizeQuestionContent(req.Content),
-			CreatedBy: auth.UserID, BlueprintSlotID: slotIDForInsert, StimulusID: textutil.StringValue(req.StimulusID), GroupID: textutil.StringValue(req.GroupID),
+			CreatedBy: auth.UserID, StimulusID: textutil.StringValue(req.StimulusID), GroupID: textutil.StringValue(req.GroupID),
+			Kisi: kisiSpecFromInline(req.CPElementID, req.CapaianPembelajaran, req.ElemenCP, req.TujuanPembelajaran,
+				req.MateriPokok, req.Kelas, req.Semester, req.IndikatorSoal, req.CognitiveLevel, req.Difficulty,
+				req.CompetencyCode, req.CompetencyDescription, req.Materi, req.Indikator),
 		})
 		if err != nil {
 			return examsmodule.CreateQuestionTxResult{}, err
 		}
-
-		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
-			if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, id); err != nil {
-				return examsmodule.CreateQuestionTxResult{}, err
-			}
-		}
-
-		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" {
-			inlinePatch := slotPayload{CPElementID: req.CPElementID, CapaianPembelajaran: req.CapaianPembelajaran, ElemenCP: req.ElemenCP, TujuanPembelajaran: req.TujuanPembelajaran, MateriPokok: req.MateriPokok, Kelas: req.Kelas, Semester: req.Semester, IndikatorSoal: req.IndikatorSoal, CognitiveLevel: req.CognitiveLevel, Difficulty: req.Difficulty}
-			if blueprintsdomain.HasSlotPayloadMetadata(toDomainSlotPayload(inlinePatch)) {
-				if _, err := blueprintsmodule.UpdateExamBlueprintSlot(r.Context(), tx, *req.BlueprintSlotID, toDomainSlotPayload(inlinePatch)); err != nil {
-					return examsmodule.CreateQuestionTxResult{}, err
-				}
-			}
-		}
-
 		if err := examsmodule.InsertQuestionOptions(r.Context(), tx, tenantID, id, examsmodule.OptionReplacementsFromQuestionOptions(req.Options)); err != nil {
 			return examsmodule.CreateQuestionTxResult{}, err
 		}
-		return examsmodule.CreateQuestionTxResult{QuestionID: id, SlotID: slotIDForInsert}, nil
+		return examsmodule.CreateQuestionTxResult{QuestionID: id}, nil
 	})
 	if err != nil {
 		a.logger.Error("create question failed", "error", err)
@@ -263,15 +200,29 @@ func (a *App) handleCreateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := result.QuestionID
-	slotIDForInsert := result.SlotID
 
 	a.audit(r.Context(), &tenantID, auth.UserID, "questions.create", "exam_question", id, r)
-	resp := map[string]any{"id": id}
-	if slotIDForInsert != "" {
-		resp["slotId"] = slotIDForInsert
-		a.audit(r.Context(), &tenantID, auth.UserID, "exam_blueprints.slot_filled", "exam_blueprint_slot", slotIDForInsert, r)
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id})
+}
+
+// kisiSpecFromInline maps the handler's inline *string kisi fields to KisiSpec.
+func kisiSpecFromInline(cpElementID, cp, elemen, tp, materiPokok, kelas, semester, indikatorSoal, cognitive, difficulty, compCode, compDesc, materi, indikator *string) examsmodule.KisiSpec {
+	return examsmodule.KisiSpec{
+		CPElementID:         textutil.StringValue(cpElementID),
+		CapaianPembelajaran: textutil.StringValue(cp),
+		ElemenCP:            textutil.StringValue(elemen),
+		TujuanPembelajaran:  textutil.StringValue(tp),
+		MateriPokok:         textutil.StringValue(materiPokok),
+		Kelas:               textutil.StringValue(kelas),
+		Semester:            textutil.StringValue(semester),
+		IndikatorSoal:       textutil.StringValue(indikatorSoal),
+		CognitiveLevel:      textutil.StringValue(cognitive),
+		Difficulty:          textutil.StringValue(difficulty),
+		CompetencyCode:      textutil.StringValue(compCode),
+		CompetencyDesc:      textutil.StringValue(compDesc),
+		Materi:              textutil.StringValue(materi),
+		Indikator:           textutil.StringValue(indikator),
 	}
-	writeJSON(w, http.StatusCreated, resp)
 }
 
 // --- Update question ---
@@ -326,8 +277,6 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		ScoringMode     *string                       `json:"scoringMode"`
 		WrongPenaltyPct *float64                      `json:"wrongPenaltyPct"`
 		ShuffleOpts     *bool                         `json:"shuffleOptionsOverride"`
-		BlueprintSlotID *string                       `json:"blueprintSlotId"`
-		ForceLink       bool                          `json:"forceLink"`
 		Options         *[]examsmodule.QuestionOption `json:"options"`
 		// Phase 9.8 — inline kisi-kisi metadata writes through to the
 		// bound slot. Frontend gates whether these fields are editable
@@ -371,27 +320,19 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Kisi-kisi axis (ADR-0012). When uses_kisi_kisi=true the caller
-	// cannot null out blueprint_slot_id without first toggling kisi-kisi
-	// off. New slot bindings must validate against the exam's blueprint.
-	usesKisiKisi, err := examsmodule.LoadExamUsesKisiKisi(r.Context(), a.db, tenantID, examID)
-	if err != nil {
-		writeErrorJSON(w, http.StatusInternalServerError, "exam_lookup_failed", "Could not load exam state", r)
-		return
-	}
-	if req.BlueprintSlotID != nil {
-		if *req.BlueprintSlotID == "" {
-			if usesKisiKisi {
-				writeValidationError(w, map[string]string{
-					"blueprintSlotId": "Cannot clear slot link while exam uses kisi-kisi",
-				}, r)
-				return
-			}
-		} else {
-			if errs := examsmodule.ValidateSlotForExam(r.Context(), a.db, tenantID, examID, *req.BlueprintSlotID, req.ForceLink, qid); len(errs) > 0 {
-				writeValidationError(w, errs, r)
-				return
-			}
+	// ADR-0017: kisi-kisi spec is on the question row. The spec side of a
+	// published exam is read-only (blueprint locked) — same 409 the slot route
+	// returns — while content-side edits keep their pre-merge behavior.
+	specTouched := req.CompetencyCode != nil || req.CompetencyDescription != nil ||
+		req.Materi != nil || req.Indikator != nil || req.CognitiveLevel != nil ||
+		req.Difficulty != nil || req.CPElementID != nil || req.CapaianPembelajaran != nil ||
+		req.ElemenCP != nil || req.TujuanPembelajaran != nil || req.MateriPokok != nil ||
+		req.Kelas != nil || req.Semester != nil || req.IndikatorSoal != nil
+	if specTouched {
+		if ref, err := blueprintsmodule.ResolveExamBlueprint(r.Context(), a.db, examID); err == nil && ref.Status == "locked" {
+			writeErrorJSON(w, http.StatusConflict, "invalid_state",
+				"Blueprint is locked (parent exam is published)", r)
+			return
 		}
 	}
 
@@ -466,12 +407,11 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 	}
 	effectiveType := curType
 	if req.QuestionType != nil && *req.QuestionType != "" {
-		// QuestionType is locked when bound to a template slot.
-		slotID, _ := examsmodule.LoadQuestionSlotID(r.Context(), a.db, tenantID, qid)
-		locked, lockErr := blueprintsmodule.IsTemplateSlotLocked(r.Context(), a.db, tenantID, slotID.String)
-		if slotID.Valid && slotID.String != "" && lockErr == nil && locked && *req.QuestionType != curType {
+		// QuestionType is locked when the exam's kisi-kisi came from a template.
+		locked, lockErr := blueprintsmodule.IsTemplateSlotLocked(r.Context(), a.db, tenantID, qid)
+		if lockErr == nil && locked && *req.QuestionType != curType {
 			writeValidationError(w, map[string]string{
-				"questionType": "Type is locked from template; unlink the slot first",
+				"questionType": "Type is locked from template; ganti dari pustaka template",
 			}, r)
 			return
 		}
@@ -551,23 +491,29 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 		ScoringMode:     req.ScoringMode,
 		WrongPenaltyPct: req.WrongPenaltyPct,
 		ShuffleOpts:     req.ShuffleOpts,
-		BlueprintSlotID: req.BlueprintSlotID,
+		// Kisi-kisi spec — written to the same row.
+		CPElementID:         req.CPElementID,
+		CapaianPembelajaran: req.CapaianPembelajaran,
+		ElemenCP:            req.ElemenCP,
+		TujuanPembelajaran:  req.TujuanPembelajaran,
+		MateriPokok:         req.MateriPokok,
+		Kelas:               req.Kelas,
+		Semester:            req.Semester,
+		IndikatorSoal:       req.IndikatorSoal,
+		CognitiveLevel:      req.CognitiveLevel,
+		Difficulty:          req.Difficulty,
+		CompetencyCode:      req.CompetencyCode,
+		CompetencyDesc:      req.CompetencyDescription,
+		Materi:              req.Materi,
+		Indikator:           req.Indikator,
 	})
 
-	if len(args) == 0 && req.Options == nil && req.SectionID == nil && req.BlueprintSlotID == nil && req.StimulusID == nil && req.GroupID == nil &&
-		req.CPElementID == nil && req.CapaianPembelajaran == nil && req.ElemenCP == nil && req.TujuanPembelajaran == nil &&
-		req.MateriPokok == nil && req.Kelas == nil && req.Semester == nil && req.IndikatorSoal == nil &&
-		req.CognitiveLevel == nil && req.Difficulty == nil {
+	if q == "" && req.Options == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"id": qid, "status": "no_change"})
 		return
 	}
 
-	txResult, err := examsmodule.ExecuteUpdateQuestionTransaction(r.Context(), a.db, func(tx *sql.Tx) (examsmodule.UpdateQuestionTxResult, error) {
-		if req.BlueprintSlotID != nil && *req.BlueprintSlotID != "" && req.ForceLink {
-			if err := examsmodule.ClearOtherQuestionSlotLinks(r.Context(), tx, *req.BlueprintSlotID, qid); err != nil {
-				return examsmodule.UpdateQuestionTxResult{}, err
-			}
-		}
+	if _, err := examsmodule.ExecuteUpdateQuestionTransaction(r.Context(), a.db, func(tx *sql.Tx) (examsmodule.UpdateQuestionTxResult, error) {
 		if err := examsmodule.ExecuteQuestionUpdate(r.Context(), tx, q, args...); err != nil {
 			return examsmodule.UpdateQuestionTxResult{}, err
 		}
@@ -576,26 +522,11 @@ func (a *App) handleUpdateQuestion(w http.ResponseWriter, r *http.Request) {
 				return examsmodule.UpdateQuestionTxResult{}, err
 			}
 		}
-		slotPatch := slotPayload{CPElementID: req.CPElementID, CapaianPembelajaran: req.CapaianPembelajaran, ElemenCP: req.ElemenCP, TujuanPembelajaran: req.TujuanPembelajaran, MateriPokok: req.MateriPokok, Kelas: req.Kelas, Semester: req.Semester, IndikatorSoal: req.IndikatorSoal, CognitiveLevel: req.CognitiveLevel, Difficulty: req.Difficulty}
-		if blueprintsdomain.HasSlotPayloadMetadata(toDomainSlotPayload(slotPatch)) {
-			effectiveSlotID := examsmodule.ResolveQuestionSlotID(r.Context(), tx, tenantID, qid, req.BlueprintSlotID)
-			if effectiveSlotID != "" {
-				updated, err := blueprintsmodule.UpdateExamBlueprintSlot(r.Context(), tx, effectiveSlotID, toDomainSlotPayload(slotPatch))
-				if err != nil {
-					return examsmodule.UpdateQuestionTxResult{}, err
-				}
-				return examsmodule.UpdateQuestionTxResult{SlotID: effectiveSlotID, SlotUpdated: updated}, nil
-			}
-		}
 		return examsmodule.UpdateQuestionTxResult{}, nil
-	})
-	if err != nil {
+	}); err != nil {
 		a.logger.Error("update question failed", "error", err)
 		writeErrorJSON(w, http.StatusInternalServerError, "update_failed", "Could not update question", r)
 		return
-	}
-	if txResult.SlotUpdated {
-		a.audit(r.Context(), &tenantID, auth.UserID, "exam_blueprints.slot_updated", "exam_blueprint_slot", txResult.SlotID, r)
 	}
 
 	a.audit(r.Context(), &tenantID, auth.UserID, "questions.update", "exam_question", qid, r)

@@ -18,6 +18,14 @@ type NotFoundError struct {
 
 func (e NotFoundError) Error() string { return e.Resource + " not found" }
 
+// ConflictError is a lifecycle transition the current state does not allow,
+// e.g. unpublishing a program that is not published.
+type ConflictError struct {
+	Message string
+}
+
+func (e ConflictError) Error() string { return e.Message }
+
 func (h *Handler) writeServiceError(w http.ResponseWriter, r *http.Request, err error, notFoundMessage string) bool {
 	var validationErr ValidationError
 	if errors.As(err, &validationErr) {
@@ -27,6 +35,11 @@ func (h *Handler) writeServiceError(w http.ResponseWriter, r *http.Request, err 
 	var notFoundErr NotFoundError
 	if errors.As(err, &notFoundErr) {
 		h.deps.WriteError(w, http.StatusNotFound, "not_found", notFoundMessage, r)
+		return true
+	}
+	var conflictErr ConflictError
+	if errors.As(err, &conflictErr) {
+		h.deps.WriteError(w, http.StatusConflict, "invalid_state", conflictErr.Message, r)
 		return true
 	}
 	return false

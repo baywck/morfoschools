@@ -33,6 +33,9 @@ func (s *ProgramService) Create(ctx context.Context, tenantID string, input Crea
 	if input.Kind == "" {
 		input.Kind = "regular"
 	}
+	if input.Kind != "regular" && input.Kind != "remedial" && input.Kind != "enrichment" && input.Kind != "tryout" {
+		return CreatedProgram{}, ValidationError{Fields: map[string]string{"kind": "Invalid program kind"}}
+	}
 	if input.Title == "" {
 		return CreatedProgram{}, ValidationError{Fields: map[string]string{"title": "Title is required"}}
 	}
@@ -79,6 +82,27 @@ func (s *ProgramService) Publish(ctx context.Context, tenantID, programID string
 		return NotFoundError{Resource: "program"}
 	}
 	return s.repo.Publish(ctx, programID)
+}
+
+// Unpublish reopens a published program for editing. Students lose access
+// while it is draft — the reachable* gates require a published program — but
+// nothing is destroyed, so republishing puts everyone back where they were.
+func (s *ProgramService) Unpublish(ctx context.Context, tenantID, programID string) error {
+	exists, err := s.repo.Exists(ctx, tenantID, programID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return NotFoundError{Resource: "program"}
+	}
+	unpublished, err := s.repo.Unpublish(ctx, programID)
+	if err != nil {
+		return err
+	}
+	if !unpublished {
+		return ConflictError{Message: "Program is not published"}
+	}
+	return nil
 }
 
 func (s *ProgramService) Archive(ctx context.Context, tenantID, programID string) error {

@@ -68,7 +68,7 @@ export default function SettingsPage() {
   const userModelOptions = useMemo(() => modelOptions(userSettings), [userSettings]);
   const tenantModelOptions = useMemo(() => modelOptions(tenantSettings), [tenantSettings]);
 
-  async function saveUser(e: React.FormEvent) {
+  async function saveUser(e: React.SubmitEvent) {
     e.preventDefault();
     setSavingUser(true);
     setUserFields({});
@@ -87,7 +87,7 @@ export default function SettingsPage() {
     toast({ tone: "success", title: "AI settings tersimpan", description: "Connection OK, models berhasil diambil." });
   }
 
-  async function saveTenant(e: React.FormEvent) {
+  async function saveTenant(e: React.SubmitEvent) {
     e.preventDefault();
     setSavingTenant(true);
     setTenantFields({});

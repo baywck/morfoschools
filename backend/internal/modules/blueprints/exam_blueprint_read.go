@@ -29,11 +29,18 @@ type ExamBlueprintRow struct {
 func LoadExamBlueprint(ctx context.Context, db Queryer, examID, tenantID string) (ExamBlueprintRow, error) {
 	var bp ExamBlueprintRow
 	var srcID, srcVer sql.NullString
+	// Totals are computed LIVE from exam_questions, not read from the cached
+	// total_slots/total_points columns: several write paths (plain question
+	// create/delete, AI create_questions) legitimately change rows without
+	// touching the blueprint header, so the cache drifts. Computed can't lie.
 	err := db.QueryRowContext(ctx, `
 		SELECT b.id::text, b.exam_id::text, b.source_template_id::text,
 		       b.source_template_version::text, b.created_via,
 		       b.title, b.description, c.code, c.competency_label,
-		       b.blueprint_type, b.total_slots, b.total_points, b.strict_coverage,
+		       b.blueprint_type,
+		       (SELECT COUNT(*) FROM exam_questions q WHERE q.exam_id = b.exam_id),
+		       (SELECT COALESCE(SUM(q.points), 0) FROM exam_questions q WHERE q.exam_id = b.exam_id),
+		       b.strict_coverage,
 		       b.status, b.created_at::text
 		  FROM exam_blueprints b
 		  JOIN curricula c ON c.id = b.curriculum_id
@@ -56,11 +63,11 @@ func LoadExamBlueprint(ctx context.Context, db Queryer, examID, tenantID string)
 		}
 	}
 
+	// Filled = items that carry authored content (ADR-0017: one row per item).
 	_ = db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM exam_blueprint_slots s
-		  JOIN exam_questions q ON q.blueprint_slot_id = s.id
-		 WHERE s.exam_blueprint_id = $1`,
-		bp.ID,
+		SELECT COUNT(*) FROM exam_questions q
+		 WHERE q.exam_id = $1 AND q.content <> ''`,
+		bp.ExamID,
 	).Scan(&bp.FilledSlots)
 	if bp.TotalSlots > 0 {
 		bp.Coverage = float64(bp.FilledSlots) / float64(bp.TotalSlots)

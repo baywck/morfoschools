@@ -1,4 +1,5 @@
-import { get, post, patch, put, del } from "./api-client";
+import { get, post, patch, put, del, getCsrfToken } from "./api-client";
+import { getAPIBaseURL } from "./api-base";
 
 // --- Roles ---
 export interface Role {
@@ -77,6 +78,16 @@ export function listUsers(params?: { page?: number; search?: string; status?: st
   if (params?.role) query.set("role", params.role);
   const qs = query.toString();
   return get<UserListResponse>(`/api/v1/users${qs ? `?${qs}` : ""}`);
+}
+
+/**
+ * Directory search for the exam/course/blueprint "add collaborator" picker.
+ * Separate from listUsers: gated to whoever can write to a collaborable
+ * resource (not just users:read admins), and always requires a search term
+ * so it can't be used to enumerate the tenant's users.
+ */
+export function searchCollaboratorCandidates(search: string) {
+  return get<UserListResponse>(`/api/v1/collaborator-candidates?search=${encodeURIComponent(search)}`);
 }
 
 export function createUser(data: { email: string; displayName: string; password: string; roleSlug?: string }) {
@@ -484,6 +495,13 @@ export interface Program {
   createdAt: string;
 }
 
+export interface ProgramDetail extends Program {
+  ownerUserId: string;
+  subjectId: string | null;
+  sectionCount: number;
+  itemCount: number;
+}
+
 export interface ProgramListResponse {
   data: Program[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
@@ -496,6 +514,10 @@ export function listPrograms(params?: { page?: number; search?: string; status?:
   if (params?.status) query.set("status", params.status);
   const qs = query.toString();
   return get<ProgramListResponse>(`/api/v1/programs${qs ? `?${qs}` : ""}`);
+}
+
+export function getProgram(id: string) {
+  return get<ProgramDetail>(`/api/v1/programs/${id}`);
 }
 
 export function createProgram(data: { title: string; description?: string; kind?: string; gradeLevel?: string; subjectId?: string }) {
@@ -514,35 +536,38 @@ export function publishProgram(id: string) {
   return patch<{ id: string; status: string }>(`/api/v1/programs/${id}/publish`);
 }
 
+export function unpublishProgram(id: string) {
+  return patch<{ id: string; status: string }>(`/api/v1/programs/${id}/unpublish`);
+}
+
 // --- Program Sections ---
 export interface ProgramSection {
   id: string;
   title: string;
   sortOrder: number;
   unlockMode: string;
-  isRequired: boolean;
   items: ProgramItem[];
 }
 
 export interface ProgramItem {
   id: string;
-  itemType: string;
+  itemType: "course" | "exam";
   itemId: string;
+  title: string;
+  status: string;
   sortOrder: number;
   isRequired: boolean;
-  passingGrade: number | null;
-  maxAttempts: number;
 }
 
 export function listProgramSections(programId: string) {
   return get<{ data: ProgramSection[] }>(`/api/v1/programs/${programId}/sections`);
 }
 
-export function createProgramSection(programId: string, data: { title: string; unlockMode?: string; isRequired?: boolean }) {
+export function createProgramSection(programId: string, data: { title: string; unlockMode?: string }) {
   return post<{ id: string }>(`/api/v1/programs/${programId}/sections`, data);
 }
 
-export function updateProgramSection(sectionId: string, data: { title?: string; sortOrder?: number; unlockMode?: string; isRequired?: boolean }) {
+export function updateProgramSection(sectionId: string, data: { title?: string; sortOrder?: number; unlockMode?: string }) {
   return patch<{ id: string }>(`/api/v1/program-sections/${sectionId}`, data);
 }
 
@@ -550,11 +575,11 @@ export function deleteProgramSection(sectionId: string) {
   return del<{ status: string }>(`/api/v1/program-sections/${sectionId}`);
 }
 
-export function createProgramItem(sectionId: string, data: { itemType: string; itemId: string; isRequired?: boolean; passingGrade?: number; maxAttempts?: number }) {
+export function createProgramItem(sectionId: string, data: { itemType: string; itemId: string; isRequired?: boolean }) {
   return post<{ id: string }>(`/api/v1/program-sections/${sectionId}/items`, data);
 }
 
-export function updateProgramItem(itemId: string, data: { sortOrder?: number; isRequired?: boolean; passingGrade?: number; maxAttempts?: number }) {
+export function updateProgramItem(itemId: string, data: { sortOrder?: number; isRequired?: boolean }) {
   return patch<{ id: string }>(`/api/v1/program-items/${itemId}`, data);
 }
 
@@ -568,6 +593,7 @@ export interface Course {
   title: string;
   description: string | null;
   status: string;
+  gradeLevel: string | null;
   publishedAt: string | null;
   createdAt: string;
 }
@@ -586,11 +612,11 @@ export function listCourses(params?: { page?: number; search?: string; status?: 
   return get<CourseListResponse>(`/api/v1/courses${qs ? `?${qs}` : ""}`);
 }
 
-export function createCourse(data: { title: string; description?: string; subjectId?: string }) {
+export function createCourse(data: { title: string; description?: string; subjectId?: string; gradeLevel?: string }) {
   return post<Course>("/api/v1/courses", data);
 }
 
-export function updateCourse(id: string, data: { title?: string; description?: string }) {
+export function updateCourse(id: string, data: { title?: string; description?: string; gradeLevel?: string }) {
   return patch<{ id: string }>(`/api/v1/courses/${id}`, data);
 }
 
@@ -600,6 +626,273 @@ export function archiveCourse(id: string) {
 
 export function publishCourse(id: string) {
   return patch<{ id: string; status: string }>(`/api/v1/courses/${id}/publish`);
+}
+
+export function unpublishCourse(id: string) {
+  return patch<{ id: string; status: string }>(`/api/v1/courses/${id}/unpublish`);
+}
+
+export interface VideoMeta {
+  videoId: string;
+  title?: string;
+  authorName?: string;
+  thumbnailUrl?: string;
+  durationSeconds?: number;
+}
+
+export function getVideoMeta(url: string) {
+  return get<VideoMeta>(`/api/v1/video-meta?url=${encodeURIComponent(url)}`);
+}
+
+export function checkDocumentUrl(url: string) {
+  return get<{ ok: boolean; status?: number; contentType?: string }>(`/api/v1/document-check?url=${encodeURIComponent(url)}`);
+}
+
+// --- Course builder (modules / lessons / resources) ---
+
+export type LessonContentType = "text" | "video" | "document" | "link" | "assignment";
+export type LessonCompletionMode = "manual" | "timer" | "video_end" | "read_through";
+
+export interface CourseLesson {
+  id: string;
+  moduleId: string;
+  title: string;
+  contentType: LessonContentType;
+  content: string | null;
+  contentUrl: string | null;
+  durationMinutes: number | null;
+  completionMode: LessonCompletionMode;
+  minViewMinutes: number | null;
+  hideVideoControls: boolean;
+  sortOrder: number;
+}
+
+export interface CourseModule {
+  id: string;
+  title: string;
+  description: string | null;
+  sortOrder: number;
+  lessons: CourseLesson[];
+}
+
+export interface CourseResource {
+  id: string;
+  lessonId: string | null;
+  title: string;
+  resourceType: "file" | "link" | "embed";
+  url: string;
+  fileSize: number | null;
+  mimeType: string | null;
+}
+
+export interface CourseDetail extends Course {
+  subjectId: string | null;
+  modules: CourseModule[];
+  resources: CourseResource[];
+}
+
+export function getCourseDetail(id: string) {
+  return get<CourseDetail>(`/api/v1/courses/${id}`);
+}
+
+export function createCourseModule(courseId: string, data: { title: string; description?: string }) {
+  return post<{ id: string }>(`/api/v1/courses/${courseId}/modules`, data);
+}
+
+export function updateCourseModule(id: string, data: { title?: string; description?: string }) {
+  return patch<{ id: string }>(`/api/v1/course-modules/${id}`, data);
+}
+
+export function deleteCourseModule(id: string) {
+  return del<{ id: string }>(`/api/v1/course-modules/${id}`);
+}
+
+export function createCourseLesson(moduleId: string, data: { title: string; contentType: LessonContentType }) {
+  return post<{ id: string }>(`/api/v1/course-modules/${moduleId}/lessons`, data);
+}
+
+export function updateCourseLesson(
+  id: string,
+  data: Partial<{
+    title: string;
+    contentType: LessonContentType;
+    content: string;
+    contentUrl: string;
+    durationMinutes: number;
+    completionMode: LessonCompletionMode;
+    minViewMinutes: number;
+    hideVideoControls: boolean;
+  }>,
+) {
+  return patch<{ id: string }>(`/api/v1/course-lessons/${id}`, data);
+}
+
+export function deleteCourseLesson(id: string) {
+  return del<{ id: string }>(`/api/v1/course-lessons/${id}`);
+}
+
+export function reorderCourse(courseId: string, modules: { id: string; lessonIds: string[] }[]) {
+  return patch<{ id: string }>(`/api/v1/courses/${courseId}/reorder`, { modules });
+}
+
+export function createCourseResource(
+  courseId: string,
+  data: { title: string; resourceType: "file" | "link" | "embed"; url: string; lessonId?: string; fileSize?: number; mimeType?: string },
+) {
+  return post<{ id: string }>(`/api/v1/courses/${courseId}/resources`, data);
+}
+
+export function deleteCourseResource(id: string) {
+  return del<{ id: string }>(`/api/v1/course-resources/${id}`);
+}
+
+export function uploadExamImage(examId: string, file: File, onProgress: (percent: number) => void) {
+  return new Promise<{ data?: { url: string }; error?: { code: string; message: string } }>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${getAPIBaseURL()}/api/v1/exams/${examId}/images`);
+    xhr.withCredentials = true;
+    const csrf = getCsrfToken();
+    if (csrf) xhr.setRequestHeader("X-CSRF-Token", csrf);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onload = () => {
+      let body: { url?: string; error?: { code: string; message: string } } = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* handled below */ }
+      if (xhr.status >= 200 && xhr.status < 300 && body.url) resolve({ data: { url: body.url } });
+      else resolve({ error: body.error ?? { code: "upload_failed", message: "Gagal mengunggah gambar" } });
+    };
+    xhr.onerror = () => resolve({ error: { code: "network_error", message: "Koneksi terputus saat mengunggah gambar" } });
+    const formData = new FormData();
+    formData.append("file", file);
+    xhr.send(formData);
+  });
+}
+
+export function uploadCourseFile(courseId: string, file: File, kind: "document" | "video") {
+  const formData = new FormData();
+  formData.append("file", file);
+  return post<{ url: string; fileName: string; fileSize: number; mimeType: string }>(
+    `/api/v1/courses/${courseId}/uploads?kind=${kind}`,
+    formData,
+  );
+}
+
+// --- Course submissions (teacher review) ---
+
+export interface CourseSubmission {
+  id: string;
+  lessonId: string;
+  lessonTitle: string;
+  studentName: string;
+  fileUrl: string;
+  fileName: string;
+  note: string | null;
+  status: "submitted" | "approved" | "rejected";
+  reviewNote: string | null;
+  submittedAt: string;
+}
+
+export function listCourseSubmissions(courseId: string, status: "submitted" | "approved" | "rejected" | "all" = "submitted") {
+  return get<{ submissions: CourseSubmission[] }>(`/api/v1/courses/${courseId}/submissions?status=${status}`);
+}
+
+export function reviewCourseSubmission(id: string, data: { status: "approved" | "rejected"; reviewNote?: string }) {
+  return patch<{ id: string; status: string }>(`/api/v1/course-submissions/${id}/review`, data);
+}
+
+// --- Student learning surface ---
+
+export interface MyCourse {
+  id: string;
+  title: string;
+  description: string | null;
+  totalLessons: number;
+  completedLessons: number;
+  /** false when an earlier required step in a sequential section is unfinished. */
+  unlocked: boolean;
+  /** Title of the step to finish first; null when unlocked. */
+  blockedBy: string | null;
+}
+
+export interface MyLessonProgress {
+  lessonId: string;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface MySubmission {
+  id: string;
+  lessonId: string;
+  fileUrl: string;
+  fileName: string;
+  note: string | null;
+  status: "submitted" | "approved" | "rejected";
+  reviewNote: string | null;
+  submittedAt: string;
+}
+
+export interface MyCourseDetailResponse {
+  course: CourseDetail;
+  progress: MyLessonProgress[];
+  submissions: MySubmission[];
+}
+
+export function listMyCourses() {
+  return get<{ courses: MyCourse[] }>(`/api/v1/my/courses`);
+}
+
+export function getMyCourse(id: string) {
+  return get<MyCourseDetailResponse>(`/api/v1/my/courses/${id}`);
+}
+
+export function completeMyLesson(lessonId: string) {
+  return post<{ lessonId: string; completed: boolean }>(`/api/v1/my/lessons/${lessonId}/complete`);
+}
+
+export function submitAssignment(lessonId: string, file: File, note?: string) {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (note) formData.append("note", note);
+  return post<{ id: string; status: string }>(`/api/v1/my/lessons/${lessonId}/submission`, formData);
+}
+
+// --- Program assignments (gate: class/student → program) ---
+
+export interface ProgramAssignment {
+  id: string;
+  targetType: "class_section" | "student" | "all_students";
+  targetId: string | null;
+  targetName: string;
+  status: string;
+  assignedAt: string;
+  startsAt: string | null;
+  targetCount: number;
+  enrolledCount: number;
+}
+
+export function listProgramAssignments(programId: string) {
+  return get<{ assignments: ProgramAssignment[] }>(`/api/v1/programs/${programId}/assignments`);
+}
+
+export function createProgramAssignment(programId: string, data: { targetType: "class_section" | "student" | "all_students"; targetIds?: string[]; startsAt?: string }) {
+  return post<{ ids: string[]; skipped: number }>(`/api/v1/programs/${programId}/assignments`, data);
+}
+
+export function deleteProgramAssignment(assignmentId: string) {
+  return del<{ id: string; status: string }>(`/api/v1/program-assignments/${assignmentId}`);
+}
+
+export function updateProgramAssignment(assignmentId: string, data: { startsAt: string | null }) {
+  return patch<{ id: string; status: string }>(`/api/v1/program-assignments/${assignmentId}`, data);
+}
+
+export function openAllProgramAssignments(programId: string) {
+  return post<{ opened: number }>(`/api/v1/programs/${programId}/assignments/open-now`);
+}
+
+export function reorderProgram(programId: string, sections: { id: string; itemIds: string[] }[]) {
+  return patch<{ id: string; status: string }>(`/api/v1/programs/${programId}/reorder`, { sections });
 }
 
 // --- Exams ---
@@ -619,6 +912,13 @@ export interface Exam {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   showResultImmediately: boolean;
+  maxAttempts: number;
+  proctoringEnabled: boolean;
+  requireFullscreen: boolean;
+  blockTabSwitch: boolean;
+  blockCopyPaste: boolean;
+  /** 0 = catat & peringatkan saja, tidak pernah membekukan attempt. */
+  maxViolations: number;
   publishedAt: string | null;
   createdAt: string;
   questionCount: number;
@@ -693,6 +993,12 @@ export interface CreateExamPayload {
   shuffleOptions?: boolean;
   showResultImmediately?: boolean;
   usesKisiKisi?: boolean;
+  maxAttempts?: number;
+  proctoringEnabled?: boolean;
+  requireFullscreen?: boolean;
+  blockTabSwitch?: boolean;
+  blockCopyPaste?: boolean;
+  maxViolations?: number;
 }
 
 export function createExam(data: CreateExamPayload) {
@@ -717,6 +1023,280 @@ export function updateExamKisiKisi(id: string, enabled: boolean) {
 
 export function publishExam(id: string) {
   return patch<{ id: string; status: string }>(`/api/v1/exams/${id}/publish`);
+}
+
+export function unpublishExam(id: string) {
+  return patch<{ id: string; status: string }>(`/api/v1/exams/${id}/unpublish`);
+}
+
+// --- Pengawas ujian ---
+export interface ExamProctor {
+  id: string;
+  teacherId: string;
+  teacherName: string;
+  /** null = bertugas atas semua kelas yang mengikuti ujian ini. */
+  classSectionId: string | null;
+  className: string | null;
+  createdAt: string;
+}
+
+export interface ExamProctorClass {
+  id: string;
+  name: string;
+  gradeLevel: string;
+}
+
+export function listExamProctors(examId: string) {
+  return get<{ proctors: ExamProctor[]; classes: ExamProctorClass[] }>(`/api/v1/exams/${examId}/proctors`);
+}
+
+export function assignExamProctor(examId: string, data: { teacherId: string; classSectionId?: string }) {
+  return post<{ id?: string; status: string }>(`/api/v1/exams/${examId}/proctors`, data);
+}
+
+export function removeExamProctor(proctorId: string) {
+  return del<{ status: string }>(`/api/v1/exam-proctors/${proctorId}`);
+}
+
+// --- Pengawasan & penilaian (guru) ---
+export interface MonitorAttempt {
+  attemptId: string;
+  studentId: string;
+  studentName: string;
+  className: string | null;
+  attemptNo: number;
+  status: "in_progress" | "submitted" | "graded" | "voided";
+  startedAt: string;
+  deadlineAt: string | null;
+  submittedAt: string | null;
+  violationCount: number;
+  frozenAt: string | null;
+  unlockStatement: string | null;
+  autoSubmitted: boolean;
+  score: number | null;
+  passed: boolean | null;
+  pendingManualCount: number;
+  answeredCount: number;
+}
+
+export interface GradedAnswer {
+  questionId: string;
+  questionType: string;
+  content: string;
+  points: number;
+  sortOrder: number;
+  answer: string | null;
+  selectedOptionIds: string[];
+  score: number | null;
+  feedback: string | null;
+  autoGraded: boolean;
+  rubric: string | null;
+}
+
+export function monitorExamAttempts(examId: string) {
+  return get<{ attempts: MonitorAttempt[] }>(`/api/v1/exams/${examId}/attempts`);
+}
+
+export function unlockExamAttempt(attemptId: string, note: string) {
+  return post<{ status: string }>(`/api/v1/exam-attempts/${attemptId}/unlock`, { note });
+}
+
+export function getAttemptIntegrityLog(attemptId: string) {
+  return get<{ events: { type: string; detail: string; createdAt: string }[] }>(
+    `/api/v1/exam-attempts/${attemptId}/events`,
+  );
+}
+
+export function getAttemptForGrading(attemptId: string) {
+  return get<{ attempt: ExamAttempt; studentName: string; answers: GradedAnswer[] }>(
+    `/api/v1/exam-attempts/${attemptId}`,
+  );
+}
+
+export function saveAttemptGrades(
+  attemptId: string,
+  grades: { questionId: string; score: number; feedback?: string }[],
+  finalize = false,
+) {
+  return put<{ status: string; result?: AttemptResult }>(
+    `/api/v1/exam-attempts/${attemptId}/grades`,
+    { grades, finalize },
+  );
+}
+
+// --- Ujian siswa ---
+export interface MyExam {
+  id: string;
+  title: string;
+  description: string | null;
+  subjectName: string | null;
+  examType: string;
+  durationMinutes: number | null;
+  questionCount: number;
+  maxAttempts: number;
+  attemptsUsed: number;
+  attemptId: string | null;
+  attemptStatus: string | null;
+  frozen: boolean;
+  score: number | null;
+  showResult: boolean;
+  passed: boolean | null;
+  /** false when an earlier required step in a sequential section is unfinished. */
+  unlocked: boolean;
+  /** Title of the step to finish first; null when unlocked. */
+  blockedBy: string | null;
+}
+
+/** Aturan yang berlaku selama pengerjaan; dipakai lobi dan runner. */
+export interface ExamPolicy {
+  id: string;
+  title: string;
+  description: string | null;
+  subjectName: string | null;
+  examType: string;
+  durationMinutes: number | null;
+  maxScore: number;
+  passingScore: number;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  showResultImmediately: boolean;
+  maxAttempts: number;
+  proctoringEnabled: boolean;
+  requireFullscreen: boolean;
+  blockTabSwitch: boolean;
+  blockCopyPaste: boolean;
+  maxViolations: number;
+  questionCount: number;
+  totalPoints: number;
+}
+
+export interface ExamAttempt {
+  id: string;
+  examId: string;
+  attemptNo: number;
+  status: "in_progress" | "submitted" | "graded" | "voided";
+  startedAt: string;
+  deadlineAt: string | null;
+  submittedAt: string | null;
+  violationCount: number;
+  /** Non-null = attempt beku, menunggu guru pengawas. */
+  frozenAt: string | null;
+  unlockStatement: string | null;
+  autoSubmitted: boolean;
+  score: number | null;
+  passed: boolean | null;
+  maxScoreSnapshot: number;
+  passingScoreSnapshot: number;
+}
+
+export interface PaperOption {
+  id: string;
+  content: string;
+}
+
+export interface PaperQuestion {
+  id: string;
+  number: number;
+  questionType: string;
+  content: string;
+  points: number;
+  /** >1 = pilihan ganda majemuk, render checkbox alih-alih radio. */
+  correctCount: number;
+  options?: PaperOption[];
+}
+
+export interface PaperGroup {
+  id: string;
+  stimulusTitle?: string | null;
+  stimulusBody?: string | null;
+  questions: PaperQuestion[];
+}
+
+export interface PaperSection {
+  id: string;
+  title: string;
+  description: string | null;
+  groups: PaperGroup[];
+}
+
+export interface ExamPaper {
+  sections: PaperSection[];
+  questionCount: number;
+  totalPoints: number;
+}
+
+export interface StudentResponse {
+  questionId: string;
+  answer: string | null;
+  selectedOptionIds: string[];
+  flagged: boolean;
+}
+
+export interface AttemptSession {
+  attempt: ExamAttempt;
+  examTitle: string;
+  className: string;
+  policy: ExamPolicy;
+  paper: ExamPaper;
+  responses: StudentResponse[];
+  /** Jam server saat respons dibuat — dasar hitung mundur, bukan jam browser. */
+  serverTime: string;
+}
+
+export interface AttemptResult {
+  status: string;
+  score: number | null;
+  passed: boolean | null;
+  maxScore: number;
+  passingScore: number;
+  pendingManualCount: number;
+}
+
+export function listMyExams() {
+  return get<{ exams: MyExam[] }>("/api/v1/my/exams");
+}
+
+export function getMyExamLobby(examId: string) {
+  return get<{ exam: ExamPolicy; attempts: ExamAttempt[] }>(`/api/v1/my/exams/${examId}`);
+}
+
+export function startExamAttempt(examId: string) {
+  return post<{ attempt: ExamAttempt; resumed: boolean }>(`/api/v1/my/exams/${examId}/attempts`, {});
+}
+
+export function getAttemptSession(attemptId: string) {
+  return get<AttemptSession>(`/api/v1/my/attempts/${attemptId}`);
+}
+
+export function saveAttemptResponses(attemptId: string, responses: StudentResponse[]) {
+  return put<{ savedAt: string; serverTime: string; attempt: ExamAttempt }>(
+    `/api/v1/my/attempts/${attemptId}/responses`,
+    { responses },
+  );
+}
+
+export function reportAttemptEvents(attemptId: string, events: { type: string; detail?: string }[]) {
+  return post<{ attempt: ExamAttempt }>(`/api/v1/my/attempts/${attemptId}/events`, { events });
+}
+
+/**
+ * Ambil status attempt terbaru tanpa mengirim pelanggaran apa pun. Dipakai
+ * layar beku untuk menunggu guru pengawas — jauh lebih ringan daripada
+ * memuat ulang seluruh paper.
+ */
+export function pollAttemptState(attemptId: string) {
+  return reportAttemptEvents(attemptId, []);
+}
+
+export function sendUnlockStatement(attemptId: string, statement: string) {
+  return post<{ status: string }>(`/api/v1/my/attempts/${attemptId}/statement`, { statement });
+}
+
+export function submitAttempt(attemptId: string, autoSubmitted = false) {
+  return post<{ result: AttemptResult; showResult: boolean }>(
+    `/api/v1/my/attempts/${attemptId}/submit`,
+    { autoSubmitted },
+  );
 }
 
 export function archiveExam(id: string) {
@@ -824,6 +1404,10 @@ export interface Question {
   group?: QuestionGroupRef | null;
   options?: QuestionOption[];
   createdAt: string;
+  /** ADR-0017 computed completeness (never stored). contentComplete gates
+   *  publish; specComplete only warns. */
+  contentComplete?: boolean;
+  specComplete?: boolean;
 }
 
 export function listQuestions(examId: string) {
@@ -864,28 +1448,6 @@ export interface CreateQuestionPayload {
 
 export function createQuestion(examId: string, data: CreateQuestionPayload) {
   return post<{ id: string }>(`/api/v1/exams/${examId}/questions`, data);
-}
-
-/**
- * Slot-first authoring entry point (ADR-0012).
- * The slot's metadata provides the defaults for questionType + points;
- * the link is established server-side in the same transaction as
- * insert.
- */
-export interface CreateQuestionFromSlotPayload
-  extends Omit<CreateQuestionPayload, "questionType" | "blueprintSlotId"> {
-  questionType?: QuestionType;
-}
-
-export function createQuestionFromSlot(
-  examId: string,
-  slotId: string,
-  data: CreateQuestionFromSlotPayload,
-) {
-  return post<{ id: string; slotId: string }>(
-    `/api/v1/exams/${examId}/questions/from-slot`,
-    { slotId, ...data },
-  );
 }
 
 // ─── Drag-and-drop move endpoint (ADR-0012) ───
@@ -1374,12 +1936,6 @@ export function getExamBlueprint(examId: string) {
   );
 }
 
-export function listExamBlueprintSlots(examId: string) {
-  return get<{ data: BlueprintSlot[] }>(
-    `/api/v1/exams/${examId}/blueprint/slots`,
-  );
-}
-
 export function cloneBlueprintToExam(
   examId: string,
   data: { templateId: string; replace?: boolean },
@@ -1407,54 +1963,24 @@ export function exportExamBlueprintToTemplate(
   );
 }
 
+// createExamBlueprintSlot: append a spec-only kisi-kisi item (ADR-0017 — the
+// item is an exam_questions row created with empty content).
 export function createExamBlueprintSlot(examId: string, data: SlotPayload) {
-  return post<{ id: string; position: number }>(
+  return post<{ id: string }>(
     `/api/v1/exams/${examId}/blueprint/slots`,
     data,
   );
 }
 
+// updateExamBlueprintSlot / deleteExamBlueprintSlot operate on the item row.
+// slotId is the exam_questions id (ADR-0017). Delete removes the whole item
+// (spec + question content).
 export function updateExamBlueprintSlot(slotId: string, data: SlotPayload) {
   return patch<{ id: string }>(`/api/v1/exam-blueprint-slots/${slotId}`, data);
 }
 
 export function deleteExamBlueprintSlot(slotId: string) {
   return del<{ status: string }>(`/api/v1/exam-blueprint-slots/${slotId}`);
-}
-
-export interface BlueprintSlotAIDiff {
-  field: string;
-  label: string;
-  before: string;
-  after: string;
-}
-
-export interface BlueprintSlotAIEditResponse {
-  proposalId: string;
-  workflow: string;
-  before: SlotPayload;
-  after: SlotPayload;
-  diff: BlueprintSlotAIDiff[];
-  warnings?: string[];
-  preview: string;
-}
-
-export function aiEditExamBlueprintSlot(slotId: string, instruction: string) {
-  return post<BlueprintSlotAIEditResponse>(
-    `/api/v1/exam-blueprint-slots/${slotId}/ai-edit`,
-    { instruction },
-  );
-}
-
-export function confirmAgentProposal(proposalId: string) {
-  return post<{ result: unknown }>(`/api/v1/ai/confirm`, { proposalId });
-}
-
-export function assignQuestionToSlot(slotId: string, questionId: string | null) {
-  return patch<{ slotId: string; questionId: string | null; status: string }>(
-    `/api/v1/exam-blueprint-slots/${slotId}/assign-question`,
-    { questionId },
-  );
 }
 
 // ─── Slot-first canvas (ADR-0012) ───
@@ -1478,15 +2004,6 @@ export interface SlotsWithQuestionsResponse {
    *  metadata fields rendered inline in the question accordion. */
   sourceTemplateId?: string | null;
   slots: SlotWithQuestion[];
-  unlinked: Array<{
-    id: string;
-    content: string;
-    questionType: string;
-    points: number;
-    sortOrder: number;
-    stimulus?: { id: string; title: string } | null;
-    group?: { id: string; stimulusTitle?: string | null } | null;
-  }>;
   coverage: { filled: number; total: number };
 }
 

@@ -27,3 +27,4 @@ frontend-node-modules/
 .ai/telemetry.jsonl.lock
 frontend/tsconfig.tsbuildinfo
 HANDOFF_*.md
+.ai-debug/

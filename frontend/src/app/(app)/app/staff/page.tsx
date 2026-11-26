@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCRUD } from "@/lib/use-crud";
 import { listStaff, archiveStaff, restoreStaff, createStaffFull, updateStaff, updateUser, type Staff } from "@/lib/modules-api";
 import { PageShell } from "@/components/layout/page-shell";
+import { RequirePermission } from "@/components/layout/require-permission";
 import { RowActions } from "@/components/ui/row-actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RightPullSheet } from "@/components/ui/right-pull-sheet";
@@ -15,6 +16,14 @@ import { cn } from "@/lib/cn";
 import { useToast } from "@/components/ui/toast";
 
 export default function StaffPage() {
+  return (
+    <RequirePermission permission="users:read">
+      <StaffPageContent />
+    </RequirePermission>
+  );
+}
+
+function StaffPageContent() {
   const { toast } = useToast();
 
   const crud = useCRUD<Staff>({
@@ -42,13 +51,13 @@ export default function StaffPage() {
     });
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const success = await crud.handleCreate(createForm);
     if (success) setCreateForm({ displayName: "", email: "", password: "", employeeId: "", department: "", position: "" });
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!crud.editTarget) return;
     crud.setFieldErrors({});

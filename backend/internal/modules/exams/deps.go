@@ -3,6 +3,7 @@ package exams
 import (
 	"context"
 	"database/sql"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -71,7 +72,6 @@ type Deps struct {
 	ValidateGradeLevel       func(*http.Request, string, string) map[string]string
 	ValidateGroupForExam     func(context.Context, string, string, string) map[string]string
 	ValidateStimulusForExam  func(context.Context, string, string, string) map[string]string
-	ValidateSlotForExam      func(context.Context, string, string, string, bool, string) map[string]string
 	HashContent              func(string) string
 	NormalizeQuestionContent func(string) string
 	NextSectionPosition      func(context.Context, Queryer, string) int
@@ -83,6 +83,7 @@ type Deps struct {
 	WriteJSON                func(http.ResponseWriter, int, any)
 	WriteError               func(http.ResponseWriter, int, string, string, *http.Request)
 	WriteValidation          func(http.ResponseWriter, map[string]string, *http.Request)
+	UploadObject             func(context.Context, string, string, string, io.Reader) (string, error)
 }
 
 type Handler struct{ deps Deps }

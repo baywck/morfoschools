@@ -9,10 +9,44 @@ import (
 
 func (a *App) registerUserRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/users", a.handleListUsers)
+	mux.HandleFunc("GET /api/v1/collaborator-candidates", a.handleSearchCollaboratorCandidates)
 	mux.HandleFunc("POST /api/v1/users", a.handleCreateUser)
 	mux.HandleFunc("PATCH /api/v1/users/{id}", a.handleUpdateUser)
 	mux.HandleFunc("PATCH /api/v1/users/{id}/archive", a.handleArchiveUser)
 	mux.HandleFunc("PATCH /api/v1/users/{id}/restore", a.handleRestoreUser)
+}
+
+// handleSearchCollaboratorCandidates is the narrow directory lookup behind
+// the exam/course/blueprint "add collaborator" picker. Deliberately separate
+// from handleListUsers: that endpoint accepts a role= filter and is the
+// admin roster (Admin/Teachers/Students/Staff pages), gated to users:read
+// only. A teacher has no reason to enumerate accounts by role, but does need
+// to find a specific colleague by name to invite them onto their own exam —
+// so this endpoint is gated by "you can write to something collaboration
+// applies to" instead, ignores role filtering, and always requires a search
+// term so it can't be used to dump the tenant's user list.
+func (a *App) handleSearchCollaboratorCandidates(w http.ResponseWriter, r *http.Request) {
+	if !a.RequireAnyPermission(w, r, "users:read", "exams:write", "courses:write", "blueprints:write") {
+		return
+	}
+	tenantID := a.RequireEffectiveTenant(w, r)
+	if tenantID == "" {
+		return
+	}
+	search := strings.TrimSpace(httpx.QueryString(r, "search", ""))
+	if len(search) < 2 {
+		writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse([]identitymodule.UserRow{}, httpx.Pagination{Page: 1, PageSize: 10}, 0))
+		return
+	}
+	users, total, err := identitymodule.ListUsers(r.Context(), a.db, tenantID, identitymodule.UserListFilter{
+		Search: search, Status: "active", Limit: 10, Offset: 0,
+	})
+	if err != nil {
+		a.logger.Error("search collaborator candidates failed", "error", err)
+		writeErrorJSON(w, http.StatusInternalServerError, "users_lookup_failed", "Could not search users", r)
+		return
+	}
+	writeJSON(w, http.StatusOK, httpx.NewPaginatedResponse(users, httpx.Pagination{Page: 1, PageSize: 10}, total))
 }
 
 // --- List Users ---

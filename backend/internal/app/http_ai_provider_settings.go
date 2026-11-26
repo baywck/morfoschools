@@ -103,6 +103,9 @@ func (a *App) handleGetTenantAISettings(w http.ResponseWriter, r *http.Request) 
 		writeErrorJSON(w, http.StatusBadRequest, "tenant_required", "Tenant is required", r)
 		return
 	}
+	if !a.RequireTenantScope(w, r, tenantID) {
+		return
+	}
 	settings, err := a.loadTenantAISettings(r.Context(), tenantID)
 	if err != nil {
 		a.logger.Error("load tenant ai settings failed", "error", err)
@@ -123,6 +126,9 @@ func (a *App) handleSaveTenantAISettings(w http.ResponseWriter, r *http.Request)
 	tenantID := a.aiSettingsTenantID(r)
 	if tenantID == "" {
 		writeErrorJSON(w, http.StatusBadRequest, "tenant_required", "Tenant is required", r)
+		return
+	}
+	if !a.RequireTenantScope(w, r, tenantID) {
 		return
 	}
 	var req airuntime.ProviderSettingsRequest
@@ -154,6 +160,9 @@ func (a *App) handlePatchTenantAISettings(w http.ResponseWriter, r *http.Request
 	tenantID := a.aiSettingsTenantID(r)
 	if tenantID == "" {
 		writeErrorJSON(w, http.StatusBadRequest, "tenant_required", "Tenant is required", r)
+		return
+	}
+	if !a.RequireTenantScope(w, r, tenantID) {
 		return
 	}
 	var req struct {
@@ -198,6 +207,10 @@ func (a *App) handleListAIModels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"scope": provider.Scope, "defaultModel": provider.DefaultModel, "models": models})
 }
 
+// aiSettingsTenantID resolves which tenant's settings the request targets.
+// The path form (/tenants/{id}/ai-settings) is only honoured for a tenant the
+// caller is actually scoped to — RequireTenantScope enforces that at the
+// handler, since tenants:write alone does not imply cross-tenant reach.
 func (a *App) aiSettingsTenantID(r *http.Request) string {
 	if id := strings.TrimSpace(r.PathValue("id")); id != "" {
 		return id

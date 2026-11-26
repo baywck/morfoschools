@@ -42,18 +42,6 @@ func BulkInsertSlots(ctx context.Context, db Transactioner, input BulkInsertSlot
 	return BulkInsertSlotsResult{IDs: ids}, nil
 }
 
-func AssignQuestionToSlotTransaction(ctx context.Context, db Transactioner, examID, slotID string, questionID *string) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := AssignQuestionToSlot(ctx, tx, examID, slotID, questionID); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
 func defaultInt(v *int, fallback int) int {
 	if v != nil {
 		return *v

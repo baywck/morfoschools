@@ -17,7 +17,10 @@ func (h *Handler) RegisterTeacherRoutes(mux *http.ServeMux) {
 }
 
 func (h *Handler) handleListTeachers(w http.ResponseWriter, r *http.Request) {
-	if !h.deps.RequirePermission(w, r, "users:read") {
+	// users:read covers the admin roster; teachers:read is the narrower grant
+	// for teachers who need to pick a colleague (e.g. exam proctor
+	// assignment) but get no CRUD on teacher accounts — mirrors students:read.
+	if !h.deps.RequireAnyPermission(w, r, "users:read", "teachers:read") {
 		return
 	}
 	tenantID := h.deps.RequireEffectiveTenant(w, r)

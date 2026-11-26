@@ -2,9 +2,10 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Moon, Sun, LogOut, ChevronDown, Home as HomeIcon, Bot, Palette, Monitor, SunMoon } from "lucide-react";
-import { useTheme, type ShellMode, type AccentColor } from "@/lib/use-theme";
+import { Moon, Sun, LogOut, ChevronDown, Home as HomeIcon, Bot, Palette, UserCog } from "lucide-react";
+import { useTheme, type AccentColor } from "@/lib/use-theme";
 import { useAuth } from "@/lib/auth-provider";
 import { cn } from "@/lib/cn";
 import {
@@ -42,7 +43,7 @@ const accentOptions: { value: AccentColor; label: string; color: string }[] = [
 ];
 
 export function Topbar({ onToggleAiChat, aiChatOpen }: TopbarProps) {
-  const { dark, toggle, shellMode, setShellMode, accent, setAccent } = useTheme();
+  const { dark, toggle, accent, setAccent } = useTheme();
   const { session, logout } = useAuth();
   const pathname = usePathname();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -126,12 +127,25 @@ export function Topbar({ onToggleAiChat, aiChatOpen }: TopbarProps) {
           <button
             onClick={onToggleAiChat}
             className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
-              aiChatOpen ? "bg-[var(--muted)] text-[var(--foreground)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)]"
+              "relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
+              // Open state uses the brand tint: the previous bg-[var(--muted)]
+              // was identical to the neighbouring buttons' hover, so an open
+              // panel looked the same as a hovered closed one.
+              aiChatOpen
+                ? "bg-[var(--brand-soft)] text-[var(--brand)]"
+                : "text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--muted)]"
             )}
-            aria-label="Toggle AI Chat"
+            aria-pressed={aiChatOpen}
+            aria-label={aiChatOpen ? "Tutup AI Chat" : "Buka AI Chat"}
+            title={aiChatOpen ? "Tutup AI Chat" : "Buka AI Chat"}
           >
             <Bot size={16} strokeWidth={2} />
+            {aiChatOpen && (
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[var(--brand)]"
+              />
+            )}
           </button>
         )}
 
@@ -168,31 +182,6 @@ export function Topbar({ onToggleAiChat, aiChatOpen }: TopbarProps) {
                     )}
                   >
                     <Moon size={12} /> Dark
-                  </button>
-                </div>
-              </div>
-
-              {/* Shell mode */}
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-2">Shell Style</p>
-                <div className="flex gap-1">
-                  <button
-                    onClick={() => setShellMode("dark")}
-                    className={cn(
-                      "flex-1 flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors",
-                      shellMode === "dark" ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
-                    )}
-                  >
-                    <Monitor size={12} /> Dark
-                  </button>
-                  <button
-                    onClick={() => setShellMode("light")}
-                    className={cn(
-                      "flex-1 flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors",
-                      shellMode === "light" ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
-                    )}
-                  >
-                    <SunMoon size={12} /> Light
                   </button>
                 </div>
               </div>
@@ -248,10 +237,13 @@ export function Topbar({ onToggleAiChat, aiChatOpen }: TopbarProps) {
             />
           </button>
 
-          {/* Dropdown */}
+          {/* Dropdown — divide-y draws one line between each visible
+              section regardless of breakpoint, instead of the previous
+              border-b + border-t + margin combo that doubled up whenever
+              the mobile-only rows collapsed to nothing on desktop. */}
           {dropdownOpen && (
-            <div className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 shadow-lg z-50">
-              <div className="px-3 py-2.5 border-b border-[var(--border)]">
+            <div className="absolute right-0 top-full mt-2 w-48 divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 shadow-lg z-50">
+              <div className="px-3 py-2.5">
                 <p className="text-[12px] font-medium text-[var(--foreground)]">
                   {session?.user.displayName}
                 </p>
@@ -259,22 +251,25 @@ export function Topbar({ onToggleAiChat, aiChatOpen }: TopbarProps) {
                   {session?.user.email}
                 </p>
               </div>
-              {/* Theme toggle — mobile (inside dropdown) */}
-              <button
-                onClick={toggle}
-                className="flex md:hidden w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[11px] font-medium text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
-              >
-                {dark ? <Sun size={13} /> : <Moon size={13} />}
-                {dark ? "Light mode" : "Dark mode"}
-              </button>
-              <button
-                onClick={() => setShellMode(shellMode === "dark" ? "light" : "dark")}
-                className="flex md:hidden w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[11px] font-medium text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
-              >
-                <SunMoon size={13} />
-                {shellMode === "dark" ? "Light shell" : "Dark shell"}
-              </button>
-              <div className="border-t border-[var(--border)] pt-1 mt-1">
+              <div className="py-1">
+                <Link
+                  href="/app/account"
+                  onClick={() => setDropdownOpen(false)}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[11px] font-medium text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
+                >
+                  <UserCog size={13} />
+                  Akun Saya
+                </Link>
+                {/* Theme toggle — mobile (inside dropdown); desktop uses the Palette menu */}
+                <button
+                  onClick={toggle}
+                  className="flex md:hidden w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[11px] font-medium text-[var(--foreground)] hover:bg-[var(--muted)] transition-colors"
+                >
+                  {dark ? <Sun size={13} /> : <Moon size={13} />}
+                  {dark ? "Light mode" : "Dark mode"}
+                </button>
+              </div>
+              <div className="py-1">
                 <button
                   onClick={() => { logout(); setDropdownOpen(false); }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[11px] font-medium text-[var(--danger)] hover:bg-[var(--danger-soft)] transition-colors"

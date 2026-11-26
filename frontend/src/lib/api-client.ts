@@ -100,10 +100,22 @@ export function del<T>(path: string) {
 }
 
 export function getCsrfToken(): string | null {
-  // Prefer in-memory token (set on login via setCsrfToken)
-  if (_csrfToken) return _csrfToken;
-  // Fallback: read from cookie (works when same-origin)
+  // Prefer the cookie when readable because the backend validates
+  // X-CSRF-Token against the current csrf_token cookie. sessionStorage can
+  // become stale across tabs/logins while the cookie is already rotated.
+  const cookieToken = readCsrfCookie();
+  if (cookieToken) {
+    if (cookieToken !== _csrfToken) setCsrfToken(cookieToken);
+    return cookieToken;
+  }
+
+  // Fallback for deployments where the API cookie is not readable by the
+  // frontend origin but login returned the token explicitly.
+  return _csrfToken;
+}
+
+function readCsrfCookie(): string | null {
   if (typeof document === "undefined") return null;
-  const match = document.cookie.match(/csrf_token=([^;]+)/);
-  return match ? match[1] : null;
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
 }

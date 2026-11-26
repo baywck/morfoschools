@@ -44,6 +44,9 @@ func (h *Handler) HandleMoveQuestion(w http.ResponseWriter, r *http.Request) {
 	if !h.deps.RequireExamAccess(w, r, examID, ActionWrite) {
 		return
 	}
+	if !h.RequireDraftExam(w, r, tenantID, examID) {
+		return
+	}
 	auth := h.deps.AuthFromContext(r)
 
 	var req struct {
@@ -103,6 +106,12 @@ func (h *Handler) HandleMoveQuestion(w http.ResponseWriter, r *http.Request) {
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		h.deps.WriteError(w, http.StatusNotFound, "not_found", "Question not found", r)
+		return
+	}
+	if errors.Is(err, ErrStimulusGroupConflict) {
+		h.deps.WriteValidation(w, map[string]string{
+			"groupId": "Question carries its own stimulus; detach it before adding to a group",
+		}, r)
 		return
 	}
 	if err != nil {

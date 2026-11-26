@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,23 +30,38 @@ type Config struct {
 	R2Bucket           string
 	R2PublicURL        string
 	CORSAllowedOrigins string
+	// TrustedProxyCIDRs lists the networks that forwarded-for headers may be
+	// believed from, comma-separated (e.g. "10.0.0.0/8,172.16.0.0/12").
+	// Empty means no proxy is in front and the headers are ignored — see
+	// App.clientIP.
+	TrustedProxyCIDRs string
 }
 
 // App is the main application container.
 type App struct {
-	cfg          Config
-	logger       *slog.Logger
-	db           *sql.DB
-	loginLimiter *loginLimiter
+	cfg           Config
+	logger        *slog.Logger
+	db            *sql.DB
+	loginLimiter  *loginLimiter
+	aiChatLimiter *aiChatLimiter
+	// compressionSem bounds how many AI context-compression jobs run
+	// concurrently in the background. It is a best-effort limiter: when full,
+	// a turn skips compression and lets the next turn pick it up.
+	compressionSem chan struct{}
+
+	trustedProxyOnce sync.Once
+	trustedProxies   []*net.IPNet
 }
 
 // New creates a new App instance.
 func New(cfg Config, logger *slog.Logger, db *sql.DB) (*App, error) {
 	a := &App{
-		cfg:          cfg,
-		logger:       logger,
-		db:           db,
-		loginLimiter: newLoginLimiter(),
+		cfg:            cfg,
+		logger:         logger,
+		db:             db,
+		loginLimiter:   newLoginLimiter(),
+		aiChatLimiter:  newAIChatLimiter(),
+		compressionSem: make(chan struct{}, aiCompressionConcurrency),
 	}
 	return a, nil
 }
@@ -97,6 +113,7 @@ func (a *App) Handler() http.Handler {
 	a.registerProgramRoutes(mux)
 	a.registerCourseRoutes(mux)
 	a.registerExamRoutes(mux)
+	a.registerStudentExamRoutes(mux)
 	a.registerExamSectionRoutes(mux)
 	a.registerExamQuestionRoutes(mux)
 	a.registerQuestionMoveRoutes(mux)
@@ -108,7 +125,6 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/exams/{id}/blueprint/export", a.handleExportExamBlueprintToTemplate)
 	a.registerAIProviderSettingsRoutes(mux)
 	a.registerAIChatRoutes(mux)
-	a.registerBlueprintSlotAIRoutes(mux)
 
 	return a.applyMiddleware(mux)
 }

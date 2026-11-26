@@ -17,12 +17,24 @@
  * Link / Image / Math (inline) / Math (block) / Clear formatting.
  */
 
-import { useEffect, useRef } from "react";
-import { useEditor, EditorContent, type Editor } from "@tiptap/react";
+import { useEffect, useRef, useState } from "react";
+import {
+  useEditor,
+  EditorContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type Editor,
+  type NodeViewProps,
+} from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
+import { mergeAttributes } from "@tiptap/core";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
+import Table from "@tiptap/extension-table";
+import TableRow from "@tiptap/extension-table-row";
+import TableHeader from "@tiptap/extension-table-header";
+import TableCell from "@tiptap/extension-table-cell";
 import { MathExtension } from "@aarkue/tiptap-math-extension";
 import "katex/dist/katex.min.css";
 import { usePrompt } from "@/components/ui/prompt-dialog";
@@ -41,6 +53,9 @@ import {
   Eraser,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { isHtmlContent } from "@/components/ui/rendered-content";
+import { uploadExamImage } from "@/lib/modules-api";
+import { useToast } from "@/components/ui/toast";
 
 export interface RichEditorProps {
   value: string;
@@ -51,6 +66,8 @@ export interface RichEditorProps {
   disabled?: boolean;
   /** Optional aria label for the editor surface. */
   ariaLabel?: string;
+  /** Enables direct image upload to the exam's R2 folder. */
+  examId?: string;
 }
 
 const TOOLBAR_BTN_BASE =
@@ -58,6 +75,92 @@ const TOOLBAR_BTN_BASE =
 
 const TOOLBAR_BTN_ACTIVE =
   "bg-[var(--brand-soft)] text-[var(--brand)] hover:bg-[var(--brand-soft)] hover:text-[var(--brand)]";
+
+function ResizableImageView({ node, selected, updateAttributes }: NodeViewProps) {
+  const imageRef = useRef<HTMLImageElement | null>(null);
+
+  function startResize(event: React.PointerEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const image = imageRef.current;
+    if (!image) return;
+    const startX = event.clientX;
+    const startWidth = image.getBoundingClientRect().width;
+    const parentWidth = image.parentElement?.parentElement?.getBoundingClientRect().width ?? startWidth;
+
+    const move = (pointer: PointerEvent) => {
+      const width = Math.max(120, Math.min(parentWidth, startWidth + pointer.clientX - startX));
+      image.style.width = `${width}px`;
+    };
+    const stop = () => {
+      const width = image.getBoundingClientRect().width;
+      updateAttributes({ width: `${Math.round((width / parentWidth) * 100)}%` });
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop, { once: true });
+  }
+
+  return (
+    <NodeViewWrapper className="my-2 flex max-w-full justify-center" data-drag-handle>
+      <span
+        className={cn(
+          "group/image relative inline-block max-w-full cursor-move rounded-md",
+          selected && "ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-[var(--card)]",
+        )}
+      >
+        <img
+          ref={imageRef}
+          src={node.attrs.src}
+          alt={node.attrs.alt ?? ""}
+          title={node.attrs.title ?? undefined}
+          draggable={false}
+          className="block h-auto max-w-full rounded-md"
+          style={{ width: node.attrs.width || "100%" }}
+        />
+        {selected && (
+          <>
+            <span className="pointer-events-none absolute -left-1.5 -top-1.5 h-3 w-3 rounded-sm border-2 border-white bg-[var(--brand)] shadow" />
+            <span className="pointer-events-none absolute -right-1.5 -top-1.5 h-3 w-3 rounded-sm border-2 border-white bg-[var(--brand)] shadow" />
+            <span className="pointer-events-none absolute -bottom-1.5 -left-1.5 h-3 w-3 rounded-sm border-2 border-white bg-[var(--brand)] shadow" />
+            <button
+              type="button"
+              contentEditable={false}
+              onPointerDown={startResize}
+              className="absolute -bottom-2 -right-2 h-4 w-4 cursor-nwse-resize rounded-sm border-2 border-white bg-[var(--brand)] shadow-md touch-none"
+              aria-label="Resize gambar"
+              title="Tarik untuk mengubah ukuran"
+            />
+            <span className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-md bg-black/70 px-2 py-0.5 text-[9px] font-semibold text-white shadow-sm">
+              Drag untuk pindah · tarik sudut untuk resize
+            </span>
+          </>
+        )}
+      </span>
+    </NodeViewWrapper>
+  );
+}
+
+const ResizableImage = Image.extend({
+  draggable: true,
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: "100%",
+        parseHTML: (element) => element.getAttribute("width") || element.style.width || "100%",
+        renderHTML: (attributes) => ({ width: attributes.width, style: `width:${attributes.width};height:auto` }),
+      },
+    };
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ResizableImageView);
+  },
+});
 
 /**
  * Pre-render raw `$...$` / `$$...$$` LaTeX delimiters in saved HTML
@@ -124,14 +227,6 @@ function preprocessLatexDelimiters(html: string): string {
   return out.join("");
 }
 
-/**
- * Detect whether a string is HTML (vs plain text). Same heuristic
- * RenderedContent uses — leading character is `<`.
- */
-function looksLikeHtml(s: string): boolean {
-  if (!s) return false;
-  return s.trimStart().startsWith("<");
-}
 
 /**
  * Composed preprocessor for any value flowing INTO TipTap. Handles:
@@ -147,7 +242,7 @@ function looksLikeHtml(s: string): boolean {
 export function prepareEditorContent(raw: string): string {
   if (!raw) return "";
   let html = raw;
-  if (!looksLikeHtml(html)) {
+  if (!isHtmlContent(html)) {
     const escapeText = (s: string) =>
       s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     html = html
@@ -169,6 +264,7 @@ export function RichEditor({
   error,
   disabled = false,
   ariaLabel,
+  examId,
 }: RichEditorProps) {
   // Track the last value emitted from the editor so external resets
   // (e.g. parent wipes the value back to "") force a setContent without
@@ -180,7 +276,7 @@ export function RichEditor({
       StarterKit.configure({
         heading: { levels: [2, 3] },
       }),
-      Image.configure({ inline: false, allowBase64: false }),
+      ResizableImage.configure({ inline: false, allowBase64: false }),
       Link.configure({
         openOnClick: false,
         HTMLAttributes: { target: "_blank", rel: "noopener noreferrer" },
@@ -195,6 +291,12 @@ export function RichEditor({
         addInlineMath: true,
         renderTextMode: "raw-latex",
       }),
+      // Tables: AI-authored stimuli/questions carry <table> HTML; without
+      // these extensions TipTap silently DROPS tables on edit.
+      Table.configure({ resizable: false }),
+      TableRow,
+      TableHeader,
+      TableCell,
     ],
     content: prepareEditorContent(value || ""),
     editable: !disabled,
@@ -207,6 +309,9 @@ export function RichEditor({
           "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5",
           "[&_a]:text-[var(--brand)] [&_a]:underline",
           "[&_img]:rounded-md [&_img]:max-w-full",
+          "[&_table]:my-2 [&_table]:w-full [&_table]:border-collapse",
+          "[&_th]:border [&_th]:border-[var(--border)] [&_th]:bg-[var(--accent)]/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold",
+          "[&_td]:border [&_td]:border-[var(--border)] [&_td]:px-2 [&_td]:py-1",
         ),
         ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
       },
@@ -247,7 +352,7 @@ export function RichEditor({
         disabled && "opacity-60 cursor-not-allowed",
       )}
     >
-      <Toolbar editor={editor} disabled={disabled} />
+      <Toolbar editor={editor} disabled={disabled} examId={examId} />
       <div
         className="overflow-y-auto"
         style={{ minHeight }}
@@ -270,11 +375,16 @@ export function RichEditor({
 function Toolbar({
   editor,
   disabled,
+  examId,
 }: {
   editor: Editor | null;
   disabled: boolean;
+  examId?: string;
 }) {
   const prompt = usePrompt();
+  const { toast } = useToast();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   if (!editor) {
     return (
       <div
@@ -294,12 +404,13 @@ function Toolbar({
     active?: boolean;
     label: string;
     icon: React.ReactNode;
+    forceDisabled?: boolean;
   }) {
     return (
       <button
         type="button"
         onClick={props.onClick}
-        disabled={disabled}
+        disabled={disabled || props.forceDisabled}
         aria-pressed={!!props.active}
         aria-label={props.label}
         title={props.label}
@@ -327,16 +438,28 @@ function Toolbar({
     ed.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   }
 
-  async function handleImage() {
+  async function handleImageUpload(file: File) {
+    if (!examId) return;
+    setUploadProgress(0);
+    const result = await uploadExamImage(examId, file, setUploadProgress);
+    setUploadProgress(null);
+    if (result.error || !result.data?.url) {
+      toast({ tone: "error", title: "Gagal mengunggah gambar", description: result.error?.message });
+      return;
+    }
+    ed.chain().focus().setImage({ src: result.data.url, alt: file.name }).updateAttributes("image", { width: "100%" }).run();
+    toast({ tone: "success", title: "Gambar berhasil diunggah" });
+  }
+
+  async function handleImageURL() {
     const url = await prompt({
-      title: "Tambah gambar",
+      title: "Sisipkan gambar dari URL",
       label: "URL gambar",
       defaultValue: "https://",
       placeholder: "https://example.com/image.png",
-      confirmLabel: "Tambah",
+      confirmLabel: "Sisipkan",
     });
-    if (!url) return;
-    ed.chain().focus().setImage({ src: url }).run();
+    if (url) ed.chain().focus().setImage({ src: url }).updateAttributes("image", { width: "100%" }).run();
   }
 
   async function handleInlineMath() {
@@ -429,11 +552,50 @@ function Toolbar({
         label: "Tambah link",
         icon: <LinkIcon size={13} />,
       })}
+      {examId && (
+        <>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void handleImageUpload(file);
+            }}
+          />
+          {btn({
+            onClick: () => fileRef.current?.click(),
+            active: ed.isActive("image"),
+            label: uploadProgress === null ? "Unggah gambar" : `Mengunggah ${uploadProgress}%`,
+            icon: uploadProgress === null ? <ImageIcon size={13} /> : <span className="text-[9px] font-bold tabular-nums">{uploadProgress}%</span>,
+            forceDisabled: uploadProgress !== null,
+          })}
+        </>
+      )}
       {btn({
-        onClick: handleImage,
-        label: "Tambah gambar (URL)",
-        icon: <ImageIcon size={13} />,
+        onClick: handleImageURL,
+        label: "Gambar dari URL",
+        icon: <LinkIcon size={13} />,
       })}
+      {ed.isActive("image") && (
+        <div className="ml-1 flex items-center gap-0.5 border-l border-[var(--border)] pl-1" aria-label="Ukuran gambar">
+          {(["25%", "50%", "75%", "100%"] as const).map((width) => (
+            <button
+              key={width}
+              type="button"
+              disabled={disabled}
+              onClick={() => ed.chain().focus().updateAttributes("image", { width }).run()}
+              className={cn(TOOLBAR_BTN_BASE, "w-auto px-1.5 text-[9px] font-bold", ed.getAttributes("image").width === width && TOOLBAR_BTN_ACTIVE)}
+              aria-label={`Ukuran gambar ${width}`}
+              title={`Ukuran ${width}`}
+            >
+              {width}
+            </button>
+          ))}
+        </div>
+      )}
       <span className="mx-0.5 h-4 w-px bg-[var(--border)]" aria-hidden />
       {btn({
         onClick: handleInlineMath,
@@ -452,6 +614,14 @@ function Toolbar({
         label: "Hapus formatting",
         icon: <Eraser size={13} />,
       })}
+      {uploadProgress !== null && (
+        <div className="mt-1 flex w-full items-center gap-2 border-t border-[var(--border)] px-1 pt-1" role="status" aria-live="polite">
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--muted)]">
+            <div className="h-full rounded-full bg-[var(--brand)] transition-[width]" style={{ width: `${uploadProgress}%` }} />
+          </div>
+          <span className="w-8 text-right text-[9px] font-bold tabular-nums text-[var(--brand)]">{uploadProgress}%</span>
+        </div>
+      )}
     </div>
   );
 }

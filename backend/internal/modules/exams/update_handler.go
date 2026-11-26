@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	blueprintsmodule "morfoschools/backend/internal/modules/blueprints"
 )
 
 func (h *Handler) HandleUpdateExam(w http.ResponseWriter, r *http.Request) {
@@ -59,6 +61,12 @@ func (h *Handler) HandleUpdateExam(w http.ResponseWriter, r *http.Request) {
 		ShuffleOptions        *bool    `json:"shuffleOptions"`
 		ShowResultImmediately *bool    `json:"showResultImmediately"`
 		UsesKisiKisi          *bool    `json:"usesKisiKisi"`
+		MaxAttempts           *int     `json:"maxAttempts"`
+		ProctoringEnabled     *bool    `json:"proctoringEnabled"`
+		RequireFullscreen     *bool    `json:"requireFullscreen"`
+		BlockTabSwitch        *bool    `json:"blockTabSwitch"`
+		BlockCopyPaste        *bool    `json:"blockCopyPaste"`
+		MaxViolations         *int     `json:"maxViolations"`
 	}
 	if err := h.readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
@@ -111,11 +119,11 @@ func (h *Handler) HandleUpdateExam(w http.ResponseWriter, r *http.Request) {
 			var boundCount int
 			_ = h.deps.DB.QueryRowContext(r.Context(), `
 				SELECT COUNT(*) FROM exam_questions q
-				 WHERE q.exam_id = $1 AND q.tenant_id = $2 AND q.blueprint_slot_id IS NOT NULL`,
+				 WHERE q.exam_id = $1 AND q.tenant_id = $2 AND `+blueprintsmodule.HasKisiSpec,
 				examID, tenantID,
 			).Scan(&boundCount)
 			if boundCount > 0 {
-				toggleWarning = fmt.Sprintf("%d question(s) remain bound to kisi-kisi slots; coverage gate is now disabled but bindings are preserved.", boundCount)
+				toggleWarning = fmt.Sprintf("%d question(s) still carry kisi-kisi spec; coverage gate is now disabled but the spec is preserved.", boundCount)
 			}
 		}
 		isEnable := !current.UsesKisiKisi && *req.UsesKisiKisi
@@ -211,6 +219,34 @@ func (h *Handler) HandleUpdateExam(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.UsesKisiKisi != nil && *req.UsesKisiKisi != current.UsesKisiKisi {
 		add("uses_kisi_kisi", *req.UsesKisiKisi)
+	}
+	// Delivery policy. Bounds mirror the CHECK constraints in 000048 so a bad
+	// payload is a 422 with a field message, not a database error.
+	if req.MaxAttempts != nil {
+		if *req.MaxAttempts < 1 || *req.MaxAttempts > 99 {
+			h.deps.WriteValidation(w, map[string]string{"maxAttempts": "Kesempatan mengerjakan minimal 1, maksimal 99"}, r)
+			return
+		}
+		add("max_attempts", *req.MaxAttempts)
+	}
+	if req.MaxViolations != nil {
+		if *req.MaxViolations < 0 || *req.MaxViolations > 99 {
+			h.deps.WriteValidation(w, map[string]string{"maxViolations": "Batas pelanggaran minimal 0 (peringatan saja), maksimal 99"}, r)
+			return
+		}
+		add("max_violations", *req.MaxViolations)
+	}
+	if req.ProctoringEnabled != nil {
+		add("proctoring_enabled", *req.ProctoringEnabled)
+	}
+	if req.RequireFullscreen != nil {
+		add("require_fullscreen", *req.RequireFullscreen)
+	}
+	if req.BlockTabSwitch != nil {
+		add("block_tab_switch", *req.BlockTabSwitch)
+	}
+	if req.BlockCopyPaste != nil {
+		add("block_copy_paste", *req.BlockCopyPaste)
 	}
 
 	if len(args) == 0 {

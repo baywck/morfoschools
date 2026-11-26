@@ -2,22 +2,37 @@
 
 import { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/toast";
+import { useAuth } from "@/lib/auth-provider";
 import { 
   listStudents, archiveStudent, restoreStudent, createStudentFull, updateStudent, updateUser, type Student,
   listClassSections, createGuardian, linkStudentGuardian, listGuardians, type ClassSection, type Guardian
 } from "@/lib/modules-api";
 import { PageShell } from "@/components/layout/page-shell";
+import { RequirePermission } from "@/components/layout/require-permission";
 import { RowActions } from "@/components/ui/row-actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RightPullSheet } from "@/components/ui/right-pull-sheet";
 import { InputField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BookOpen, Trash2, Pencil, Plus, X, RotateCcw } from "lucide-react";
+import { BookOpen, Trash2, Pencil, Plus, X, RotateCcw, User } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export default function StudentsPage() {
+  return (
+    <RequirePermission permission={["users:read", "students:read"]}>
+      <StudentsPageContent />
+    </RequirePermission>
+  );
+}
+
+function StudentsPageContent() {
   const { toast } = useToast();
+  const { session } = useAuth();
+  // students:read-only accounts (teachers) get the roster but no mutation —
+  // the backend's create/update/archive/restore endpoints still require
+  // users:write, so this only needs to match that gate in the UI.
+  const canWrite = session?.permissions.includes("users:write") ?? false;
   const [students, setStudents] = useState<Student[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -72,7 +87,7 @@ export default function StudentsPage() {
     return () => window.removeEventListener("morfoschools:data-changed", h);
   }, []);
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     setFieldErrors({});
     setCreating(true);
@@ -166,7 +181,7 @@ export default function StudentsPage() {
     loadStudentGuardians(editTarget.id);
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!editTarget) return;
     setFieldErrors({});
@@ -229,7 +244,7 @@ export default function StudentsPage() {
       title="Students"
       subtitle={`${total} student${total !== 1 ? "s" : ""}`}
       search={{ value: search, onChange: setSearch }}
-      onAdd={() => setShowCreate(true)}
+      onAdd={canWrite ? () => setShowCreate(true) : undefined}
       addLabel="Add Student"
     >
       <ConfirmDialog
@@ -286,7 +301,7 @@ export default function StudentsPage() {
             {students.map((s) => (
               <div key={s.id} className="flex items-center gap-4 px-3 py-3 hover:bg-[var(--muted)]/50 transition-colors">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">
-                  <BookOpen size={16} />
+                  <User size={16} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-medium text-[var(--foreground)] truncate">{s.displayName}</p>
@@ -294,18 +309,20 @@ export default function StudentsPage() {
                 </div>
                 {s.studentIdNumber && <span className="text-[10px] text-[var(--muted-foreground)] font-mono">{s.studentIdNumber}</span>}
                 <span className={cn("rounded-md px-2 py-0.5 text-[10px] font-medium", s.status === "active" ? "bg-[var(--success-soft)] text-[var(--success)]" : "bg-[var(--muted)] text-[var(--muted-foreground)]")}>{s.status}</span>
-                <RowActions
-                  actions={
-                    s.status === "archived"
-                      ? [
-                          { label: "Restore", icon: <RotateCcw size={14} />, onClick: () => handleRestore(s.id) },
-                        ]
-                      : [
-                          { label: "Edit", icon: <Pencil size={14} />, onClick: () => openEdit(s) },
-                          { label: "Archive", icon: <Trash2 size={14} />, onClick: () => setStudentToArchive(s), variant: "danger" }
-                        ]
-                  }
-                />
+                {canWrite && (
+                  <RowActions
+                    actions={
+                      s.status === "archived"
+                        ? [
+                            { label: "Restore", icon: <RotateCcw size={14} />, onClick: () => handleRestore(s.id) },
+                          ]
+                        : [
+                            { label: "Edit", icon: <Pencil size={14} />, onClick: () => openEdit(s) },
+                            { label: "Archive", icon: <Trash2 size={14} />, onClick: () => setStudentToArchive(s), variant: "danger" }
+                          ]
+                    }
+                  />
+                )}
               </div>
             ))}
           </div>

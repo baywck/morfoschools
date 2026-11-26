@@ -7,7 +7,7 @@ import {
   updateCollaboratorRole,
   removeCollaborator,
   transferOwnership,
-  listUsers,
+  searchCollaboratorCandidates,
   type Collaborator,
   type CollabResource,
   type CollaboratorRole,
@@ -109,7 +109,7 @@ export function ShareDialog({
     }
     const handle = setTimeout(async () => {
       setSearching(true);
-      const res = await listUsers({ search });
+      const res = await searchCollaboratorCandidates(search);
       setSearching(false);
       if (res.data) {
         // Exclude already-collaborators and the owner

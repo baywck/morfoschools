@@ -19,6 +19,7 @@ import { subjectsForTenant } from "@/lib/tenant-education";
 
 export default function SubjectsPage() {
   const { session } = useAuth();
+  const canWrite = session?.permissions.includes("academic:write") ?? false;
   const crud = useCRUD<Subject>({
     name: "Subject",
     list: listSubjects,
@@ -60,7 +61,7 @@ export default function SubjectsPage() {
     setEditForm({ officialSubject: official?.value || "", name: subject.name, description: subject.description || "", status: subject.status });
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const success = await crud.handleCreate({
       name: createForm.name,
@@ -69,7 +70,7 @@ export default function SubjectsPage() {
     if (success) setCreateForm({ officialSubject: "", name: "", description: "" });
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!crud.editTarget) return;
     await crud.handleEdit(crud.editTarget.id, {
@@ -90,7 +91,7 @@ export default function SubjectsPage() {
         title="Subjects"
         subtitle={`${crud.total} subject${crud.total !== 1 ? "s" : ""} registered`}
         search={{ value: crud.search, onChange: crud.setSearch, placeholder: "Search subjects..." }}
-        onAdd={() => crud.setShowCreate(true)}
+        onAdd={canWrite ? () => crud.setShowCreate(true) : undefined}
         addLabel="Add Subject"
       >
         {crud.loading ? (
@@ -134,10 +135,10 @@ export default function SubjectsPage() {
                   )}>
                     {s.status}
                   </span>
-                  <RowActions actions={[
+                  {canWrite && <RowActions actions={[
                     { label: "Edit", icon: <Pencil size={13} />, onClick: () => openEdit(s) },
                     { label: "Archive", icon: <Trash2 size={13} />, onClick: () => crud.setArchiveTarget(s), variant: "danger" },
-                  ]} />
+                  ]} />}
                 </div>
               ))}
             </div>

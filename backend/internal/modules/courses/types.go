@@ -5,6 +5,7 @@ type CourseRow struct {
 	Title       string  `json:"title"`
 	Description *string `json:"description"`
 	Status      string  `json:"status"`
+	GradeLevel  *string `json:"gradeLevel"`
 	PublishedAt *string `json:"publishedAt"`
 	CreatedAt   string  `json:"createdAt"`
 }
@@ -20,6 +21,7 @@ type CreateCourseInput struct {
 	Title       string
 	Description string
 	SubjectID   string
+	GradeLevel  string
 	UserID      string
 }
 
@@ -32,4 +34,5 @@ type CreatedCourse struct {
 type UpdateCourseInput struct {
 	Title       *string
 	Description *string
+	GradeLevel  *string
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useAuth } from "@/lib/auth-provider";
 import { useCRUD } from "@/lib/use-crud";
 import {
   listAcademicYears,
@@ -21,6 +22,8 @@ import { Plus, CalendarRange, Trash2, Pencil } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export default function AcademicYearsPage() {
+  const { session } = useAuth();
+  const canWrite = session?.permissions.includes("academic:write") ?? false;
   const crud = useCRUD<AcademicYear>({
     name: "Academic Year",
     list: listAcademicYears,
@@ -43,7 +46,7 @@ export default function AcademicYearsPage() {
     });
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const success = await crud.handleCreate({
       code: createForm.code,
@@ -54,7 +57,7 @@ export default function AcademicYearsPage() {
     if (success) setCreateForm({ code: "", name: "", startsOn: "", endsOn: "" });
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!crud.editTarget) return;
     await crud.handleEdit(crud.editTarget.id, {
@@ -70,7 +73,7 @@ export default function AcademicYearsPage() {
       <PageShell
         title="Academic Years"
         subtitle={`${crud.total} academic year${crud.total !== 1 ? "s" : ""} registered`}
-        onAdd={() => crud.setShowCreate(true)}
+        onAdd={canWrite ? () => crud.setShowCreate(true) : undefined}
         addLabel="Add Year"
       >
         {crud.loading ? (
@@ -108,10 +111,12 @@ export default function AcademicYearsPage() {
                   )}>
                     {ay.status}
                   </span>
-                  <RowActions actions={[
-                    { label: "Edit", icon: <Pencil size={13} />, onClick: () => openEdit(ay) },
-                    { label: "Archive", icon: <Trash2 size={13} />, onClick: () => crud.setArchiveTarget(ay), variant: "danger" },
-                  ]} />
+                  {canWrite && (
+                    <RowActions actions={[
+                      { label: "Edit", icon: <Pencil size={13} />, onClick: () => openEdit(ay) },
+                      { label: "Archive", icon: <Trash2 size={13} />, onClick: () => crud.setArchiveTarget(ay), variant: "danger" },
+                    ]} />
+                  )}
                 </div>
               ))}
             </div>

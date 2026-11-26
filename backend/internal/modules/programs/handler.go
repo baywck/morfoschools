@@ -1,20 +1,19 @@
 package programs
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"morfoschools/backend/internal/platform/httpx"
 )
 
-var jsonUnmarshal = json.Unmarshal
-
 func (h *Handler) RegisterProgramRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/programs", h.handleListPrograms)
+	mux.HandleFunc("GET /api/v1/programs/{id}", h.handleGetProgram)
 	mux.HandleFunc("POST /api/v1/programs", h.handleCreateProgram)
 	mux.HandleFunc("PATCH /api/v1/programs/{id}", h.handleUpdateProgram)
 	mux.HandleFunc("PATCH /api/v1/programs/{id}/archive", h.handleArchiveProgram)
 	mux.HandleFunc("PATCH /api/v1/programs/{id}/publish", h.handlePublishProgram)
+	mux.HandleFunc("PATCH /api/v1/programs/{id}/unpublish", h.handleUnpublishProgram)
 	// Sections
 	mux.HandleFunc("GET /api/v1/programs/{id}/sections", h.handleListProgramSections)
 	mux.HandleFunc("POST /api/v1/programs/{id}/sections", h.handleCreateProgramSection)
@@ -24,6 +23,13 @@ func (h *Handler) RegisterProgramRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/program-sections/{sectionId}/items", h.handleCreateProgramItem)
 	mux.HandleFunc("PATCH /api/v1/program-items/{itemId}", h.handleUpdateProgramItem)
 	mux.HandleFunc("DELETE /api/v1/program-items/{itemId}", h.handleDeleteProgramItem)
+	mux.HandleFunc("PATCH /api/v1/programs/{id}/reorder", h.handleReorderProgram)
+	// Assignments (gate: which classes/students get this program)
+	mux.HandleFunc("GET /api/v1/programs/{id}/assignments", h.handleListProgramAssignments)
+	mux.HandleFunc("POST /api/v1/programs/{id}/assignments", h.handleCreateProgramAssignment)
+	mux.HandleFunc("DELETE /api/v1/program-assignments/{assignmentId}", h.handleDeleteProgramAssignment)
+	mux.HandleFunc("PATCH /api/v1/program-assignments/{assignmentId}", h.handleUpdateProgramAssignment)
+	mux.HandleFunc("POST /api/v1/programs/{id}/assignments/open-now", h.handleOpenAllProgramAssignments)
 }
 
 // --- List Programs ---
@@ -38,11 +44,17 @@ func (h *Handler) handleListPrograms(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := httpx.ParsePagination(r)
+	auth := h.deps.AuthFromContext(r)
+	ownerUserID := auth.UserID
+	if auth.ProgramAdmin {
+		ownerUserID = ""
+	}
 	programs, total, err := h.programService.List(r.Context(), tenantID, ProgramListFilter{
-		Search: httpx.QueryString(r, "search", ""),
-		Status: httpx.QueryString(r, "status", ""),
-		Limit:  p.PageSize,
-		Offset: p.Offset,
+		Search:      httpx.QueryString(r, "search", ""),
+		Status:      httpx.QueryString(r, "status", ""),
+		OwnerUserID: ownerUserID,
+		Limit:       p.PageSize,
+		Offset:      p.Offset,
 	})
 	if err != nil {
 		h.deps.Logger.Error("list programs failed", "error", err)
@@ -77,6 +89,12 @@ func (h *Handler) handleCreateProgram(w http.ResponseWriter, r *http.Request) {
 	if err := readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
+	}
+	if req.GradeLevel != "" {
+		if fields := h.deps.ValidateGradeLevel(r.Context(), tenantID, req.GradeLevel); len(fields) > 0 {
+			h.deps.WriteValidation(w, fields, r)
+			return
+		}
 	}
 
 	auth := h.deps.AuthFromContext(r)
@@ -122,6 +140,14 @@ func (h *Handler) handleUpdateProgram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	programID := r.PathValue("id")
+	p, ok := h.requireProgramAccess(w, r, tenantID, programID)
+	if !ok {
+		return
+	}
+	// Published metadata is frozen; students see what the teacher published.
+	if !h.requireDraftProgram(w, r, p) {
+		return
+	}
 	var req struct {
 		Title       *string `json:"title"`
 		Description *string `json:"description"`
@@ -131,6 +157,12 @@ func (h *Handler) handleUpdateProgram(w http.ResponseWriter, r *http.Request) {
 	if err := readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
+	}
+	if req.GradeLevel != nil && *req.GradeLevel != "" {
+		if fields := h.deps.ValidateGradeLevel(r.Context(), tenantID, *req.GradeLevel); len(fields) > 0 {
+			h.deps.WriteValidation(w, fields, r)
+			return
+		}
 	}
 
 	if err := h.programService.Update(r.Context(), tenantID, programID, UpdateProgramInput(req)); err != nil {
@@ -163,6 +195,17 @@ func (h *Handler) handlePublishProgram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	programID := r.PathValue("id")
+	p, ok := h.requireProgramAccess(w, r, tenantID, programID)
+	if !ok {
+		return
+	}
+	if !h.requireDraftProgram(w, r, p) {
+		return
+	}
+	if fields := validateProgramForPublish(h.deps.DB, tenantID, programID); len(fields) > 0 {
+		h.deps.WriteValidation(w, fields, r)
+		return
+	}
 	if err := h.programService.Publish(r.Context(), tenantID, programID); err != nil {
 		if h.writeServiceError(w, r, err, "Program not found") {
 			return
@@ -175,6 +218,41 @@ func (h *Handler) handlePublishProgram(w http.ResponseWriter, r *http.Request) {
 	h.deps.Audit(r, &tenantID, auth.UserID, "programs.publish", "program", programID)
 
 	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": programID, "status": "published"})
+}
+
+// --- Unpublish Program ---
+
+// handleUnpublishProgram reopens a published program for structural editing.
+// Students lose access while it is draft, but enrollments and progress are
+// kept, so republishing restores them exactly.
+func (h *Handler) handleUnpublishProgram(w http.ResponseWriter, r *http.Request) {
+	if !h.deps.RequirePermission(w, r, "programs:write") {
+		return
+	}
+	tenantID := h.deps.RequireEffectiveTenant(w, r)
+	if tenantID == "" {
+		return
+	}
+	if !h.deps.RequireCSRF(w, r) {
+		return
+	}
+
+	programID := r.PathValue("id")
+	if _, ok := h.requireProgramAccess(w, r, tenantID, programID); !ok {
+		return
+	}
+	if err := h.programService.Unpublish(r.Context(), tenantID, programID); err != nil {
+		if h.writeServiceError(w, r, err, "Program not found") {
+			return
+		}
+		h.deps.WriteError(w, http.StatusInternalServerError, "unpublish_failed", "Could not unpublish program", r)
+		return
+	}
+
+	auth := h.deps.AuthFromContext(r)
+	h.deps.Audit(r, &tenantID, auth.UserID, "programs.unpublish", "program", programID)
+
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"id": programID, "status": "draft"})
 }
 
 // --- Archive Program ---
@@ -192,6 +270,20 @@ func (h *Handler) handleArchiveProgram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	programID := r.PathValue("id")
+	if _, ok := h.requireProgramAccess(w, r, tenantID, programID); !ok {
+		return
+	}
+	var activeTargets bool
+	if err := h.deps.DB.QueryRowContext(r.Context(),
+		`SELECT EXISTS(SELECT 1 FROM program_assignments WHERE tenant_id = $1 AND program_id = $2 AND status = 'active')`,
+		tenantID, programID).Scan(&activeTargets); err != nil {
+		h.deps.WriteError(w, http.StatusInternalServerError, "archive_failed", "Could not archive program", r)
+		return
+	}
+	if activeTargets {
+		h.deps.WriteError(w, http.StatusConflict, "invalid_state", "End active enrollment targets before archiving the program", r)
+		return
+	}
 	if err := h.programService.Archive(r.Context(), tenantID, programID); err != nil {
 		if h.writeServiceError(w, r, err, "Program not found") {
 			return
@@ -217,32 +309,18 @@ func (h *Handler) handleListProgramSections(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	sections, err := h.programService.ListSections(r.Context(), tenantID, r.PathValue("id"))
+	programID := r.PathValue("id")
+	if _, ok := h.requireProgramAccess(w, r, tenantID, programID); !ok {
+		return
+	}
+	sections, err := h.programService.ListSections(r.Context(), tenantID, programID)
 	if err != nil {
 		h.deps.Logger.Error("list program sections failed", "error", err)
 		h.deps.WriteError(w, http.StatusInternalServerError, "sections_lookup_failed", "Could not load sections", r)
 		return
 	}
 
-	response := make([]map[string]any, 0, len(sections))
-	for _, s := range sections {
-		section := map[string]any{
-			"id": s.ID, "title": s.Title, "sortOrder": s.SortOrder,
-			"unlockMode": s.UnlockMode, "isRequired": s.IsRequired, "items": nil,
-		}
-		if s.ItemsJSON != nil {
-			var items []map[string]any
-			if err := jsonUnmarshal([]byte(*s.ItemsJSON), &items); err == nil {
-				section["items"] = items
-			}
-		}
-		if section["items"] == nil {
-			section["items"] = []map[string]any{}
-		}
-		response = append(response, section)
-	}
-
-	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"data": response})
+	h.deps.WriteJSON(w, http.StatusOK, map[string]any{"data": sections})
 }
 
 func (h *Handler) handleCreateProgramSection(w http.ResponseWriter, r *http.Request) {
@@ -257,17 +335,21 @@ func (h *Handler) handleCreateProgramSection(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	programID := r.PathValue("id")
+	p, ok := h.requireProgramAccess(w, r, tenantID, programID)
+	if !ok || !h.requireDraftProgram(w, r, p) {
+		return
+	}
 	var req struct {
 		Title      string `json:"title"`
 		UnlockMode string `json:"unlockMode"`
-		IsRequired *bool  `json:"isRequired"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
 
-	section, err := h.programService.CreateSection(r.Context(), tenantID, r.PathValue("id"), CreateProgramSectionInput(req))
+	section, err := h.programService.CreateSection(r.Context(), tenantID, programID, CreateProgramSectionInput(req))
 	if err != nil {
 		if h.writeServiceError(w, r, err, "Section not found") {
 			return
@@ -295,11 +377,14 @@ func (h *Handler) handleUpdateProgramSection(w http.ResponseWriter, r *http.Requ
 	}
 
 	sectionID := r.PathValue("sectionId")
+	p, ok := h.requireSectionAccess(w, r, tenantID, sectionID)
+	if !ok || !h.requireDraftProgram(w, r, p) {
+		return
+	}
 	var req struct {
 		Title      *string `json:"title"`
 		SortOrder  *int    `json:"sortOrder"`
 		UnlockMode *string `json:"unlockMode"`
-		IsRequired *bool   `json:"isRequired"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
@@ -325,6 +410,10 @@ func (h *Handler) handleDeleteProgramSection(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	sectionID := r.PathValue("sectionId")
+	p, ok := h.requireSectionAccess(w, r, tenantID, sectionID)
+	if !ok || !h.requireDraftProgram(w, r, p) {
+		return
+	}
 	if err := h.programService.DeleteSection(r.Context(), tenantID, sectionID); err != nil {
 		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not delete section", r)
 		return
@@ -345,18 +434,25 @@ func (h *Handler) handleCreateProgramItem(w http.ResponseWriter, r *http.Request
 	if !h.deps.RequireCSRF(w, r) {
 		return
 	}
+	sectionID := r.PathValue("sectionId")
+	p, ok := h.requireSectionAccess(w, r, tenantID, sectionID)
+	if !ok || !h.requireDraftProgram(w, r, p) {
+		return
+	}
 	var req struct {
-		ItemType     string `json:"itemType"`
-		ItemID       string `json:"itemId"`
-		IsRequired   *bool  `json:"isRequired"`
-		PassingGrade *int   `json:"passingGrade"`
-		MaxAttempts  *int   `json:"maxAttempts"`
+		ItemType   string `json:"itemType"`
+		ItemID     string `json:"itemId"`
+		IsRequired *bool  `json:"isRequired"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
 		return
 	}
-	item, err := h.programService.CreateItem(r.Context(), tenantID, r.PathValue("sectionId"), CreateProgramItemInput(req))
+	if fields := validateProgramItemReference(h.deps.DB, tenantID, req.ItemType, req.ItemID, p.ID); len(fields) > 0 {
+		h.deps.WriteValidation(w, fields, r)
+		return
+	}
+	item, err := h.programService.CreateItem(r.Context(), tenantID, sectionID, CreateProgramItemInput(req))
 	if err != nil {
 		if h.writeServiceError(w, r, err, "Section not found") {
 			return
@@ -382,11 +478,13 @@ func (h *Handler) handleUpdateProgramItem(w http.ResponseWriter, r *http.Request
 		return
 	}
 	itemID := r.PathValue("itemId")
+	p, ok := h.requireItemAccess(w, r, tenantID, itemID)
+	if !ok || !h.requireDraftProgram(w, r, p) {
+		return
+	}
 	var req struct {
-		SortOrder    *int  `json:"sortOrder"`
-		IsRequired   *bool `json:"isRequired"`
-		PassingGrade *int  `json:"passingGrade"`
-		MaxAttempts  *int  `json:"maxAttempts"`
+		SortOrder  *int  `json:"sortOrder"`
+		IsRequired *bool `json:"isRequired"`
 	}
 	if err := readJSON(r, &req); err != nil {
 		h.deps.WriteError(w, http.StatusBadRequest, "invalid_request", "Invalid request body", r)
@@ -411,6 +509,10 @@ func (h *Handler) handleDeleteProgramItem(w http.ResponseWriter, r *http.Request
 		return
 	}
 	itemID := r.PathValue("itemId")
+	p, ok := h.requireItemAccess(w, r, tenantID, itemID)
+	if !ok || !h.requireDraftProgram(w, r, p) {
+		return
+	}
 	if err := h.programService.DeleteItem(r.Context(), tenantID, itemID); err != nil {
 		h.deps.WriteError(w, http.StatusInternalServerError, "delete_failed", "Could not delete item", r)
 		return

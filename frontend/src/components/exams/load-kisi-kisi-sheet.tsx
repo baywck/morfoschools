@@ -14,6 +14,7 @@
  * pass examId + a reload trigger.
  */
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -332,12 +333,12 @@ function TemplateList({
         <p className="text-[12px] text-[var(--muted-foreground)]">
           Belum ada blueprint published.
         </p>
-        <a
+        <Link
           href="/app/blueprints"
           className="mt-2 inline-flex text-[11px] font-semibold text-[var(--brand)] hover:underline"
         >
           Buka library blueprint →
-        </a>
+        </Link>
       </div>
     );
   }

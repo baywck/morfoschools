@@ -10,6 +10,7 @@ import { RightPullSheet } from "@/components/ui/right-pull-sheet";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RowActions } from "@/components/ui/row-actions";
 import { PageShell } from "@/components/layout/page-shell";
+import { RequirePermission } from "@/components/layout/require-permission";
 import { Plus, Trash2, Pencil, Users, Mail, Lock, User as UserIcon, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ApiResponse } from "@/lib/api-client";
@@ -25,6 +26,14 @@ function createAdmin(data: { email: string; displayName: string; password: strin
 }
 
 export default function AdminPage() {
+  return (
+    <RequirePermission permission="users:read">
+      <AdminPageContent />
+    </RequirePermission>
+  );
+}
+
+function AdminPageContent() {
   const crud = useCRUD<User>({
     name: "Admin",
     list: listAdmins,
@@ -43,13 +52,13 @@ export default function AdminPage() {
     setEditForm({ displayName: user.displayName, status: user.status, email: user.email, password: "" });
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const success = await crud.handleCreate(createForm);
     if (success) setCreateForm({ email: "", displayName: "", password: "" });
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!crud.editTarget) return;
     const data: Record<string, string> = { displayName: editForm.displayName, status: editForm.status };

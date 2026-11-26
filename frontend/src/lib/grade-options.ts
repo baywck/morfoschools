@@ -1,3 +1,6 @@
+import type { Tenant } from "@/lib/modules-api";
+import { tenantEnabledPhases } from "@/lib/tenant-education";
+
 const PHASE_GRADES: Record<string, string[]> = {
   a: ["1", "2"],
   b: ["3", "4"],
@@ -26,4 +29,19 @@ export function phaseForGrade(grade: string) {
     if (grades.includes(grade)) return phase;
   }
   return "";
+}
+
+// Ready-to-use SelectField options scoped to the tenant's enabled phases.
+// Grade is never free-typed anywhere in the app; always offer these options.
+export function gradeSelectOptions(
+  tenant?: Pick<Tenant, "schoolType" | "enabledPhases"> | null,
+  emptyLabel = "Tanpa kelas",
+) {
+  return [
+    { value: "", label: emptyLabel },
+    ...gradeOptionsForPhases(tenantEnabledPhases(tenant)).map((grade) => ({
+      value: grade,
+      label: `Kelas ${grade} · Fase ${(phaseForGrade(grade) || "?").toUpperCase()}`,
+    })),
+  ];
 }

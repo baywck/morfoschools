@@ -47,6 +47,12 @@ func Run(ctx context.Context, db *sql.DB, logger *slog.Logger) error {
 		return fmt.Errorf("seed subjects: %w", err)
 	}
 
+	// Seed role-specific demo profiles after subjects exist, so the AI
+	// runtime has authenticated factual context for demo accounts.
+	if err := seedDemoProfiles(ctx, db, tenantID); err != nil {
+		return fmt.Errorf("seed demo profiles: %w", err)
+	}
+
 	// Seed example blueprint templates so first-run users can experience
 	// the kisi-kisi flow without manual data entry. Idempotent on title.
 	if err := seedBlueprintTemplates(ctx, db, tenantID); err != nil {
@@ -67,6 +73,8 @@ var permissions = []struct {
 	{"tenants:write", "Manage tenants"},
 	{"academic:read", "View academic structure"},
 	{"academic:write", "Manage academic structure"},
+	{"students:read", "View student roster (read-only)"},
+	{"teachers:read", "View teacher directory (read-only)"},
 	{"programs:read", "View programs"},
 	{"programs:write", "Manage programs"},
 	{"courses:read", "View courses"},
@@ -147,7 +155,8 @@ var roles = []roleSpec{
 	{"teacher", "Teacher", []string{
 		"courses:read", "courses:write", "exams:read", "exams:write", "exams:grade",
 		"blueprints:read", "blueprints:write",
-		"programs:read", "reports:read", "academic:read",
+		"programs:read", "programs:write", "reports:read", "academic:read",
+		"students:read", "teachers:read",
 	}},
 	{"student", "Student", []string{
 		"courses:read", "exams:read", "exams:take", "programs:read",
@@ -236,82 +245,84 @@ var users = []userSpec{
 
 func seedUsers(ctx context.Context, db *sql.DB, tenantID string) error {
 	for _, u := range users {
-		// Upsert user. We can't use ON CONFLICT (email) anymore because the
-		// unique index on users.email is partial (WHERE status != 'archived')
-		// per ADR-0007. Postgres rejects ON CONFLICT inference against
-		// partial indexes, so we do an explicit lookup-then-insert/update.
-		var userID string
-		err := db.QueryRowContext(ctx,
-			`SELECT id FROM users WHERE email = $1 AND status != 'archived'`,
-			u.Email,
-		).Scan(&userID)
-		if errors.Is(err, sql.ErrNoRows) {
-			err = db.QueryRowContext(ctx,
-				`INSERT INTO users (email, display_name, status, is_platform_admin)
-				 VALUES ($1, $2, 'active', $3) RETURNING id`,
-				u.Email, u.DisplayName, u.IsPlatform,
-			).Scan(&userID)
-		} else if err == nil {
-			_, err = db.ExecContext(ctx,
-				`UPDATE users SET display_name = $2, is_platform_admin = $3, status = 'active' WHERE id = $1`,
-				userID, u.DisplayName, u.IsPlatform,
-			)
-		}
-		if err != nil {
-			return fmt.Errorf("seed user %s: %w", u.Email, err)
-		}
-
-		// Upsert password
-		hash, err := hashPassword(u.Password)
-		if err != nil {
-			return fmt.Errorf("hash seed password for %s: %w", u.Email, err)
-		}
-		_, err = db.ExecContext(ctx,
-			`INSERT INTO password_credentials (user_id, password_hash)
-			 VALUES ($1, $2)
-			 ON CONFLICT (user_id) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
-			userID, hash,
-		)
-		if err != nil {
-			return fmt.Errorf("seed password for %s: %w", u.Email, err)
-		}
-
-		// Tenant membership (non-platform users)
-		if !u.IsPlatform {
-			_, err = db.ExecContext(ctx,
-				`INSERT INTO tenant_memberships (tenant_id, user_id, status, is_primary)
-				 VALUES ($1, $2, 'active', true)
-				 ON CONFLICT (tenant_id, user_id) DO NOTHING`,
-				tenantID, userID,
-			)
-			if err != nil {
-				return fmt.Errorf("seed membership for %s: %w", u.Email, err)
-			}
-
-			// Assign tenant-scoped role
-			_, err = db.ExecContext(ctx,
-				`INSERT INTO user_roles (tenant_id, user_id, role_id)
-				 SELECT $1, $2, id FROM roles WHERE tenant_id = $1 AND slug = $3
-				 ON CONFLICT (tenant_id, user_id, role_id) DO NOTHING`,
-				tenantID, userID, u.RoleSlug,
-			)
-			if err != nil {
-				return fmt.Errorf("seed role for %s: %w", u.Email, err)
-			}
-		} else {
-			// Platform master admin gets platform-level role
-			_, err = db.ExecContext(ctx,
-				`INSERT INTO user_roles (tenant_id, user_id, role_id)
-				 SELECT $1, $2, id FROM roles WHERE tenant_id IS NULL AND slug = 'master_admin'
-				 ON CONFLICT (tenant_id, user_id, role_id) DO NOTHING`,
-				tenantID, userID,
-			)
-			if err != nil {
-				return fmt.Errorf("seed platform role for %s: %w", u.Email, err)
-			}
+		if _, err := upsertSeedUser(ctx, db, tenantID, u.Email, u.DisplayName, u.Password, u.RoleSlug, u.IsPlatform); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// upsertSeedUser creates or refreshes one login: user row, password, tenant
+// membership, and role assignment. Shared by seedUsers and the demo
+// teacher/student rosters below — same account shape either way, only the
+// role and membership differ.
+func upsertSeedUser(ctx context.Context, db *sql.DB, tenantID, email, displayName, password, roleSlug string, isPlatform bool) (string, error) {
+	// Upsert user. We can't use ON CONFLICT (email) anymore because the
+	// unique index on users.email is partial (WHERE status != 'archived')
+	// per ADR-0007. Postgres rejects ON CONFLICT inference against
+	// partial indexes, so we do an explicit lookup-then-insert/update.
+	var userID string
+	err := db.QueryRowContext(ctx,
+		`SELECT id FROM users WHERE email = $1 AND status != 'archived'`,
+		email,
+	).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = db.QueryRowContext(ctx,
+			`INSERT INTO users (email, display_name, status, is_platform_admin)
+			 VALUES ($1, $2, 'active', $3) RETURNING id`,
+			email, displayName, isPlatform,
+		).Scan(&userID)
+	} else if err == nil {
+		_, err = db.ExecContext(ctx,
+			`UPDATE users SET display_name = $2, is_platform_admin = $3, status = 'active' WHERE id = $1`,
+			userID, displayName, isPlatform,
+		)
+	}
+	if err != nil {
+		return "", fmt.Errorf("seed user %s: %w", email, err)
+	}
+
+	hash, err := hashPassword(password)
+	if err != nil {
+		return "", fmt.Errorf("hash seed password for %s: %w", email, err)
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO password_credentials (user_id, password_hash)
+		 VALUES ($1, $2)
+		 ON CONFLICT (user_id) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
+		userID, hash,
+	); err != nil {
+		return "", fmt.Errorf("seed password for %s: %w", email, err)
+	}
+
+	if !isPlatform {
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO tenant_memberships (tenant_id, user_id, status, is_primary)
+			 VALUES ($1, $2, 'active', true)
+			 ON CONFLICT (tenant_id, user_id) DO NOTHING`,
+			tenantID, userID,
+		); err != nil {
+			return "", fmt.Errorf("seed membership for %s: %w", email, err)
+		}
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO user_roles (tenant_id, user_id, role_id)
+			 SELECT $1, $2, id FROM roles WHERE tenant_id = $1 AND slug = $3
+			 ON CONFLICT (tenant_id, user_id, role_id) DO NOTHING`,
+			tenantID, userID, roleSlug,
+		); err != nil {
+			return "", fmt.Errorf("seed role for %s: %w", email, err)
+		}
+	} else {
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO user_roles (tenant_id, user_id, role_id)
+			 SELECT $1, $2, id FROM roles WHERE tenant_id IS NULL AND slug = 'master_admin'
+			 ON CONFLICT (tenant_id, user_id, role_id) DO NOTHING`,
+			tenantID, userID,
+		); err != nil {
+			return "", fmt.Errorf("seed platform role for %s: %w", email, err)
+		}
+	}
+	return userID, nil
 }
 
 func hashPassword(password string) (string, error) {
@@ -393,6 +404,185 @@ func seedSubjects(ctx context.Context, db *sql.DB, tenantID string) error {
 		if err != nil {
 			return fmt.Errorf("seed subject %s: %w", s.Code, err)
 		}
+	}
+	return nil
+}
+
+// demoTeachers: one per master subject, plus the original "Guru Demo" login
+// kept as-is so existing docs/screenshots referencing teacher@morfoschools.local
+// still work. Index 0 doubles as X-A's homeroom teacher, etc. — see
+// demoClasses below.
+var demoTeachers = []struct {
+	Email          string
+	DisplayName    string
+	Password       string // must match seedUsers' entry for teacher@morfoschools.local — same account, one password
+	EmployeeID     string
+	Specialization string
+	SubjectCode    string
+}{
+	{"teacher@morfoschools.local", "Guru Demo", "teacher123", "TCH-DEMO-001", "Matematika", "matematika"},
+	{"tia.pratiwi@morfoschools.local", "Tia Pratiwi, S.Pd", "guru123", "TCH-DEMO-002", "Pendidikan Pancasila", "pendidikan-pancasila"},
+	{"dedi.kurniawan@morfoschools.local", "Dedi Kurniawan, S.Pd", "guru123", "TCH-DEMO-003", "Bahasa Indonesia", "bahasa-indonesia"},
+	{"sri.wahyuni@morfoschools.local", "Sri Wahyuni, S.Pd", "guru123", "TCH-DEMO-004", "Ilmu Pengetahuan Alam", "ilmu-pengetahuan-alam"},
+	{"bayu.saputra@morfoschools.local", "Bayu Saputra, S.Pd", "guru123", "TCH-DEMO-005", "Ilmu Pengetahuan Sosial", "ilmu-pengetahuan-sosial"},
+}
+
+// demoClasses: three sections spanning the three senior-high grades, each
+// homeroomed by one of demoTeachers above (by slice index).
+var demoClasses = []struct {
+	Name           string
+	GradeLevel     string
+	HomeroomTchIdx int
+}{
+	{"X-A", "10", 0},
+	{"XI-A", "11", 2},
+	{"XII-A", "12", 3},
+}
+
+// demoStudents: six per class, realistic Indonesian names. ClassIdx indexes
+// demoClasses.
+var demoStudents = []struct {
+	Email       string
+	DisplayName string
+	Password    string // student@morfoschools.local must match seedUsers' entry
+	NISN        string
+	ClassIdx    int
+}{
+	// Original demo login (used in existing docs/screenshots) — gets a real
+	// students row too, so /my/* endpoints work for it like any other account.
+	{"student@morfoschools.local", "Siswa Demo", "student123", "0091000", 0},
+	{"ahmad.fadillah@siswa.morfoschools.local", "Ahmad Fadillah", "siswa123", "0091001", 0},
+	{"siti.nurhaliza@siswa.morfoschools.local", "Siti Nurhaliza", "siswa123", "0091002", 0},
+	{"rizky.ramadhan@siswa.morfoschools.local", "Rizky Ramadhan", "siswa123", "0091003", 0},
+	{"putri.wulandari@siswa.morfoschools.local", "Putri Wulandari", "siswa123", "0091004", 0},
+	{"bagus.setiawan@siswa.morfoschools.local", "Bagus Setiawan", "siswa123", "0091005", 0},
+	{"dewi.anggraini@siswa.morfoschools.local", "Dewi Anggraini", "siswa123", "0091006", 0},
+	{"fajar.nugroho@siswa.morfoschools.local", "Fajar Nugroho", "siswa123", "0082001", 1},
+	{"indah.permata@siswa.morfoschools.local", "Indah Permata", "siswa123", "0082002", 1},
+	{"reza.firmansyah@siswa.morfoschools.local", "Reza Firmansyah", "siswa123", "0082003", 1},
+	{"melati.kusuma@siswa.morfoschools.local", "Melati Kusuma", "siswa123", "0082004", 1},
+	{"yusuf.hidayat@siswa.morfoschools.local", "Yusuf Hidayat", "siswa123", "0082005", 1},
+	{"nadia.safitri@siswa.morfoschools.local", "Nadia Safitri", "siswa123", "0082006", 1},
+	{"andika.pratama@siswa.morfoschools.local", "Andika Pratama", "siswa123", "0073001", 2},
+	{"salsabila.zahra@siswa.morfoschools.local", "Salsabila Zahra", "siswa123", "0073002", 2},
+	{"arif.rahman@siswa.morfoschools.local", "Arif Rahman", "siswa123", "0073003", 2},
+	{"citra.lestari@siswa.morfoschools.local", "Citra Lestari", "siswa123", "0073004", 2},
+	{"doni.prasetyo@siswa.morfoschools.local", "Doni Prasetyo", "siswa123", "0073005", 2},
+	{"wulan.ramadhani@siswa.morfoschools.local", "Wulan Ramadhani", "siswa123", "0073006", 2},
+}
+
+func seedDemoProfiles(ctx context.Context, db *sql.DB, tenantID string) error {
+	teacherIDs := make([]string, len(demoTeachers))
+	for i, t := range demoTeachers {
+		id, err := seedDemoTeacherProfile(ctx, db, tenantID, t.Email, t.DisplayName, t.Password, t.EmployeeID, t.Specialization, []string{t.SubjectCode})
+		if err != nil {
+			return err
+		}
+		teacherIDs[i] = id
+	}
+
+	yearID, err := seedDemoAcademicYear(ctx, db, tenantID)
+	if err != nil {
+		return err
+	}
+
+	classIDs := make([]string, len(demoClasses))
+	for i, c := range demoClasses {
+		id, err := seedDemoClassSection(ctx, db, tenantID, yearID, c.Name, c.GradeLevel, teacherIDs[c.HomeroomTchIdx])
+		if err != nil {
+			return err
+		}
+		classIDs[i] = id
+	}
+
+	for _, s := range demoStudents {
+		if err := seedDemoStudent(ctx, db, tenantID, s.Email, s.DisplayName, s.Password, s.NISN, demoClasses[s.ClassIdx].GradeLevel, classIDs[s.ClassIdx]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func seedDemoTeacherProfile(ctx context.Context, db *sql.DB, tenantID, email, displayName, password, employeeID, specialization string, subjectCodes []string) (string, error) {
+	userID, err := upsertSeedUser(ctx, db, tenantID, email, displayName, password, "teacher", false)
+	if err != nil {
+		return "", err
+	}
+
+	var teacherID string
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO teachers (tenant_id, user_id, employee_id, specialization, status)
+		VALUES ($1, $2, NULLIF($3,''), NULLIF($4,''), 'active')
+		ON CONFLICT (tenant_id, user_id) DO UPDATE SET
+			employee_id = EXCLUDED.employee_id,
+			specialization = EXCLUDED.specialization,
+			status = 'active',
+			updated_at = now()
+		RETURNING id`, tenantID, userID, employeeID, specialization).Scan(&teacherID)
+	if err != nil {
+		return "", fmt.Errorf("seed teacher demo profile %s: %w", email, err)
+	}
+
+	for _, code := range subjectCodes {
+		_, err := db.ExecContext(ctx, `
+			INSERT INTO teacher_subjects (tenant_id, teacher_id, subject_id, status)
+			SELECT $1, $2, id, 'active'
+			  FROM subjects
+			 WHERE tenant_id = $1
+			   AND code = $3
+			ON CONFLICT (tenant_id, teacher_id, subject_id) DO UPDATE SET status = 'active'`, tenantID, teacherID, code)
+		if err != nil {
+			return "", fmt.Errorf("seed teacher demo subject %s/%s: %w", email, code, err)
+		}
+	}
+	return teacherID, nil
+}
+
+// seedDemoAcademicYear ensures one active year exists to hang class sections off.
+func seedDemoAcademicYear(ctx context.Context, db *sql.DB, tenantID string) (string, error) {
+	var yearID string
+	err := db.QueryRowContext(ctx, `
+		INSERT INTO academic_years (tenant_id, code, name, starts_on, ends_on, status)
+		VALUES ($1, '2025/2026', 'Tahun Ajaran 2025/2026', '2025-07-14', '2026-06-19', 'active')
+		ON CONFLICT (tenant_id, code) DO UPDATE SET status = 'active'
+		RETURNING id`, tenantID).Scan(&yearID)
+	if err != nil {
+		return "", fmt.Errorf("seed demo academic year: %w", err)
+	}
+	return yearID, nil
+}
+
+func seedDemoClassSection(ctx context.Context, db *sql.DB, tenantID, yearID, name, gradeLevel, homeroomTeacherID string) (string, error) {
+	var classID string
+	err := db.QueryRowContext(ctx, `
+		INSERT INTO class_sections (tenant_id, academic_year_id, name, grade_level, homeroom_teacher_id, capacity, status)
+		VALUES ($1, $2, $3, $4, $5, 32, 'active')
+		ON CONFLICT (tenant_id, academic_year_id, name) DO UPDATE SET
+			grade_level = EXCLUDED.grade_level,
+			homeroom_teacher_id = EXCLUDED.homeroom_teacher_id,
+			status = 'active'
+		RETURNING id`, tenantID, yearID, name, gradeLevel, homeroomTeacherID).Scan(&classID)
+	if err != nil {
+		return "", fmt.Errorf("seed demo class %s: %w", name, err)
+	}
+	return classID, nil
+}
+
+func seedDemoStudent(ctx context.Context, db *sql.DB, tenantID, email, displayName, password, nisn, gradeLevel, classSectionID string) error {
+	userID, err := upsertSeedUser(ctx, db, tenantID, email, displayName, password, "student", false)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO students (tenant_id, user_id, student_id_number, grade_level, class_section_id, status, enrolled_at)
+		VALUES ($1, $2, $3, $4, $5, 'active', now())
+		ON CONFLICT (tenant_id, user_id) DO UPDATE SET
+			student_id_number = EXCLUDED.student_id_number,
+			grade_level = EXCLUDED.grade_level,
+			class_section_id = EXCLUDED.class_section_id,
+			status = 'active'`, tenantID, userID, nisn, gradeLevel, classSectionID)
+	if err != nil {
+		return fmt.Errorf("seed demo student %s: %w", email, err)
 	}
 	return nil
 }

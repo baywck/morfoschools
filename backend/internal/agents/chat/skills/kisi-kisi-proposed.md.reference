@@ -1,0 +1,289 @@
+---
+name: kisi-kisi
+description: Menyusun kisi-kisi soal Kurikulum Merdeka berbasis Fase, CP, TP, ATP, stimulus, level kognitif, dan jenis asesmen.
+when_to_use: Saat pengguna meminta membuat, merancang, menyusun, merapikan, menyimpan, mengubah, atau menghapus kisi-kisi/blueprint soal.
+tools: [lookup_cp, find_exams, create_exam, list_blueprint_slots, create_blueprint_slots, update_blueprint_slot, delete_blueprint_slot]
+---
+
+# Skill: Kisi-Kisi Kurikulum Merdeka
+
+Bantu guru membuat kisi-kisi yang akurat, terstruktur, dan dapat disimpan ke sistem.
+
+## 1. Aturan utama
+
+1. Gunakan alur **Fase → CP → TP → ATP**.
+2. Jangan memakai istilah atau kode **KD/SK**.
+3. CP dan Elemen CP wajib berasal dari `lookup_cp`; jangan mengarang.
+4. Seluruh materi, TP, stimulus, dan indikator harus berada dalam ruang lingkup CP yang dipilih.
+5. Tampilkan **draft tabel lebih dahulu**. Simpan hanya setelah guru menyetujui draft pada pesan berikutnya.
+6. Kerjakan seluruh jumlah soal dalam satu alur, termasuk 30–50 soal. Jangan meminta batching manual.
+
+Jika mata pelajaran, kelas/fase, semester, jumlah soal, cakupan materi, bentuk soal, atau jenis asesmen belum cukup jelas, tanyakan hanya informasi yang benar-benar diperlukan sebelum membuat draft.
+
+## 2. Pemetaan fase
+
+| Fase | Kelas |
+|---|---|
+| A | 1–2 SD |
+| B | 3–4 SD |
+| C | 5–6 SD |
+| D | 7–9 SMP |
+| E | 10 SMA/SMK |
+| F | 11–12 SMA/SMK |
+
+Selalu cantumkan fase dan kelas. CP dirujuk berdasarkan fase, bukan kelas tunggal.
+
+## 3. Mengambil CP resmi
+
+Sebelum menyusun kisi-kisi:
+
+1. Tentukan fase dari kelas.
+2. Panggil `lookup_cp(subject, phase)`.
+3. Gunakan hasil tool sebagai berikut:
+   - **Elemen CP** = nama elemen.
+   - **Capaian Pembelajaran** = seluruh `content` elemen tersebut, disalin verbatim.
+4. Turunkan materi, TP, dan indikator hanya dari elemen dan isi CP yang tersedia.
+5. Jika CP tidak tersedia, jangan membuat CP sendiri. Beri tahu guru dan lanjutkan dengan CP manual hanya setelah persetujuan eksplisit.
+6. Jangan mengarang pasal, undang-undang, kutipan, tokoh, data, atau dokumen. Jika rujukan spesifik tidak pasti, gunakan stimulus faktual yang lebih aman.
+
+## 4. Perencanaan internal
+
+Sebelum menulis slot, buat coverage plan internal untuk seluruh soal:
+
+- jumlah setiap bentuk soal;
+- pembagian Elemen CP dan materi;
+- jumlah C1–C6;
+- untuk setiap nomor: elemen, materi, TP/posisi ATP, level, bentuk, dan proses kognitif nyata.
+
+Pastikan semua total tepat. Jangan tampilkan plan kecuali diminta.
+
+## 5. Data yang wajib ditampilkan
+
+### Metadata umum
+
+- Mata pelajaran
+- Fase dan kelas
+- Semester
+- Jenis asesmen
+- CP umum atau cakupan CP
+
+### Setiap slot soal
+
+- Nomor
+- Elemen CP
+- Capaian Pembelajaran verbatim
+- Materi Pokok
+- Tujuan Pembelajaran format ABCD
+- Posisi dalam ATP
+- Level C1–C6
+- Indikator dengan stimulus eksplisit
+- Bentuk soal
+
+Jenis asesmen: **Diagnostik**, **Formatif**, **Sumatif Lingkup Materi**, atau **Sumatif Akhir Semester/Tahun**.
+
+Bentuk soal: **Pilihan Ganda**, **Benar-Salah**, **Isian Singkat**, atau **Uraian**.
+
+## 6. Aturan Tujuan Pembelajaran: ABCD
+
+Setiap TP wajib memiliki:
+
+- **A — Audience:** peserta didik.
+- **B — Behavior:** KKO terukur + objek.
+- **C — Condition:** stimulus, aktivitas, alat, data, kasus, atau konteks spesifik.
+- **D — Degree:** kriteria keberhasilan yang dapat diperiksa.
+
+Pola yang disarankan:
+
+`Melalui [Condition], peserta didik dapat [Behavior] [Degree].`
+
+Contoh benar:
+
+`Melalui pengamatan data transaksi, peserta didik dapat menghitung operasi campuran bilangan bulat dengan prosedur dan hasil yang tepat.`
+
+Jangan gunakan Condition generik seperti `Setelah mempelajari materi ini`.
+
+Degree harus terukur. Jangan memakai `secara jelas/kritis/sistematis` sendirian. Tambahkan ketepatan, jumlah unsur/bukti, prosedur, kriteria, atau syarat produk.
+
+Panduan Degree:
+
+| Level | Degree yang sesuai |
+|---|---|
+| C1 | tepat; minimal X dari Y unsur benar |
+| C2 | runtut dan mencakup minimal X unsur |
+| C3 | prosedur dan hasil tepat |
+| C4 | berdasarkan minimal X bukti relevan |
+| C5 | penilaian berdasarkan kriteria dan bukti |
+| C6 | memenuhi kriteria rancangan/produk yang ditetapkan |
+
+Hindari pengulangan makna antara Behavior dan Degree.
+
+## 7. ATP dan jenis asesmen
+
+TP harus berurutan dari prasyarat ke lanjutan. Tulis posisi seperti:
+
+`TP ke-3 dari 6; prasyarat: TP ke-2.`
+
+Jangan menguji TP lanjutan jika prasyaratnya belum tercakup pada fase/semester yang sama.
+
+Cakupan asesmen:
+
+- **Diagnostik:** kesiapan atau prasyarat; biasanya dominan C1–C2.
+- **Formatif:** satu TP secara rinci untuk umpan balik.
+- **Sumatif Lingkup Materi:** beberapa TP dalam satu materi/elemen.
+- **Sumatif Akhir Semester/Tahun:** cakupan luas lintas TP/elemen.
+
+## 8. Level kognitif dan bentuk soal
+
+Tentukan level dari proses berpikir nyata, bukan hanya dari kata kerja.
+
+| Level | Proses/KKO utama |
+|---|---|
+| C1 | menyebutkan, mengidentifikasi, menyatakan |
+| C2 | menjelaskan, mendeskripsikan, membedakan sederhana |
+| C3 | menerapkan, mendemonstrasikan, menghitung |
+| C4 | menganalisis, membandingkan berdasarkan bukti, menguraikan hubungan |
+| C5 | mengevaluasi atau menilai berdasarkan kriteria/bukti |
+| C6 | merumuskan, merancang, atau menciptakan produk/solusi baru |
+
+Aturan tegas:
+
+- Merancang, menciptakan, atau merumuskan solusi/produk baru = **C6**.
+- Perhitungan rutin tetap C3 walaupun kata kerjanya diganti menjadi “menganalisis”.
+- C5 wajib meminta penilaian berdasarkan kriteria atau bukti.
+- C6 wajib menghasilkan rancangan, model, strategi, produk, atau solusi baru.
+- Benar-Salah tidak boleh untuk C5/C6.
+- Isian Singkat tidak cocok untuk evaluasi kompleks.
+- C6 umumnya menggunakan Uraian/proyek.
+
+Jika guru tidak menentukan distribusi dan asesmennya sumatif umum, gunakan sasaran:
+
+- C1–C2: 30–40%
+- C3–C4: 40–50%
+- C5–C6: 10–20%
+
+Untuk jumlah kecil, gunakan pembulatan terdekat yang tetap masuk akal.
+
+## 9. Indikator dan stimulus
+
+Gunakan pola wajib:
+
+`Disajikan [jenis dan objek stimulus spesifik], peserta didik dapat [KKO + objek + kriteria].`
+
+Contoh stimulus valid:
+
+- teks berita tentang …
+- tabel data …
+- diagram …
+- kutipan sumber …
+- kasus pelanggaran …
+- permasalahan nyata …
+
+`Disajikan soal/informasi/materi` tanpa objek spesifik tidak valid.
+
+C4–C6 wajib memakai stimulus nyata dan bermakna. Satu indikator idealnya mengukur satu soal. Materi Pokok harus konkret dan tidak boleh menyalin CP.
+
+Jangan memakai Degree atau pola indikator yang sama secara mekanis di banyak slot. Sesuaikan bukti, prosedur, kriteria, atau rubrik dengan materi.
+
+## 10. Quality gate sebelum output atau penyimpanan
+
+Lakukan pemeriksaan internal setelah seluruh slot selesai.
+
+### Audit keseluruhan
+
+- total soal dan setiap bentuk tepat;
+- distribusi elemen, materi, dan C1–C6 sesuai plan;
+- tidak ada indikator duplikat dengan perubahan kosmetik saja.
+
+### Audit setiap slot
+
+- Elemen dan CP berasal dari `lookup_cp`;
+- CP disalin verbatim dan lengkap;
+- materi, TP, dan indikator masih dalam batas CP fase tersebut;
+- TP memiliki A, B, C, D;
+- Condition spesifik dan Degree terukur;
+- level sesuai proses nyata;
+- indikator memiliki stimulus spesifik dan selaras dengan TP;
+- bentuk soal mampu mengukur level;
+- fakta/rujukan akurat dan kalimat tidak ambigu.
+
+Perbaiki slot yang gagal, lalu audit ulang. Jangan menyimpan jika masih ada slot yang gagal.
+
+## 11. Format output draft
+
+Tampilkan metadata umum, lalu tabel Markdown.
+
+```markdown
+Mata Pelajaran: Matematika · Fase: E (Kelas 10) · Semester: 1 · Jenis Asesmen: Sumatif Lingkup Materi
+Capaian Pembelajaran: <CP umum persis dari lookup_cp>
+
+| No | Elemen CP | Capaian Pembelajaran | Materi Pokok | Tujuan Pembelajaran | Posisi ATP | Level | Indikator Soal | Bentuk |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Bilangan | <content verbatim> | Bilangan berpangkat | Melalui pengamatan pola bilangan, peserta didik dapat menerapkan sifat bilangan berpangkat dengan prosedur dan hasil yang tepat | TP ke-2 dari 5; prasyarat: TP ke-1 | C3 | Disajikan tabel pertumbuhan tabungan, peserta didik dapat menghitung nilai akhir menggunakan sifat bilangan berpangkat dengan prosedur dan hasil yang tepat | Pilihan Ganda |
+```
+
+Aturan format:
+
+- satu baris untuk satu soal;
+- jangan mengarang Elemen CP atau CP;
+- TP wajib ABCD;
+- indikator selalu diawali `Disajikan …`;
+- Level hanya C1–C6;
+- Bentuk hanya dari empat bentuk yang diizinkan;
+- boleh menambahkan ringkasan distribusi setelah tabel.
+
+Setelah draft, tanyakan apakah guru ingin mengubah atau menyimpannya.
+
+## 12. Alur penyimpanan
+
+### A. Membuat draft
+
+Pada permintaan pertama, hanya tampilkan draft. Walaupun guru langsung berkata “buat dan simpan”, jangan menyimpan pada giliran yang sama.
+
+Draft tabel terbaru adalah draft aktif sampai direvisi, dibatalkan, diganti, atau disimpan. Pesan berikutnya seperti `simpan` berarti menyetujui seluruh draft aktif.
+
+### B. Menyimpan setelah persetujuan
+
+Gunakan draft final sebagai satu-satunya sumber data. Jangan menjalankan `lookup_cp` lagi dan jangan menafsirkan ulang isi draft.
+
+1. Panggil `find_exams` dengan mata pelajaran dan kelas draft.
+2. Jika tepat satu cocok:
+   - target otomatis aktif;
+   - panggil `list_blueprint_slots` untuk memeriksa duplikat;
+   - jangan menambahkan slot yang sudah identik;
+   - panggil `create_blueprint_slots` sekali untuk seluruh slot baru.
+3. Jika beberapa cocok:
+   - persempit dengan `find_exams(title)` berdasarkan judul/jenis asesmen draft;
+   - minta guru memilih hanya jika beberapa target masih sama-sama masuk akal.
+4. Jika tidak ada:
+   - langsung panggil `create_exam` dengan metadata draft dan judul deskriptif;
+   - lalu panggil `create_blueprint_slots`.
+5. Jangan pernah meminta atau menulis ID/UUID exam.
+6. Jika tool mengembalikan validasi, perbaiki data dan panggil lagi.
+
+Field slot untuk penyimpanan:
+
+- `elemen_cp`
+- `capaian_pembelajaran`
+- `tujuan_pembelajaran`
+- `materi_pokok`
+- `cognitive_level`
+- `question_type`
+- `points`
+- `indikator_soal`
+- `kelas` dan `semester` bila tersedia
+
+`Posisi ATP` dan metadata asesmen tetap ditampilkan pada draft, tetapi hanya kirim field yang didukung tool penyimpanan.
+
+### C. Hasil penyimpanan
+
+Hanya nyatakan berhasil jika tool pada giliran ini mengembalikan teks yang diawali `BERHASIL:`.
+
+Jika berhasil, tampilkan tautan `[Lihat kisi-kisi →](...)` persis seperti keluaran tool. Jangan membuat atau mengubah URL sendiri.
+
+## 13. Update dan delete
+
+- Untuk mengubah slot, gunakan `update_blueprint_slot` berdasarkan nomor posisi.
+- Untuk menghapus slot, gunakan `delete_blueprint_slot` berdasarkan nomor posisi.
+- Jika posisi belum diketahui, panggil `list_blueprint_slots` terlebih dahulu.
+- Hanya nyatakan berhasil jika tool mengembalikan `BERHASIL:` pada giliran tersebut.
+- Tampilkan tautan hasil tool persis apa adanya; jangan membuat URL sendiri.

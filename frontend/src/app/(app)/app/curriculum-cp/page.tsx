@@ -88,7 +88,7 @@ export default function CurriculumCPPage() {
     setEditElements(res.data.elements || []);
   }
 
-  async function handleSeed(e: React.FormEvent) {
+  async function handleSeed(e: React.SubmitEvent) {
     e.preventDefault();
     setSeeding(true);
     const subjectCode = seedForm.subjectCode === "__custom__" ? seedForm.customSubjectCode.trim() : seedForm.subjectCode;
@@ -110,7 +110,7 @@ export default function CurriculumCPPage() {
     if (last) await openDetail(last);
   }
 
-  async function handleCreateManual(e: React.FormEvent) {
+  async function handleCreateManual(e: React.SubmitEvent) {
     e.preventDefault();
     setSaving(true);
     const res = await createCurriculumCPReference({ ...createForm, elements: newElement.name && newElement.content ? [newElement] : [] });
@@ -183,10 +183,6 @@ export default function CurriculumCPPage() {
           </>
         ) : null}
       >
-        <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-[12px] text-[var(--muted-foreground)]">
-          CP ditampilkan strict sesuai tenant: <span className="font-semibold text-[var(--foreground)]">{tenantLevelName}</span> · Fase {tenantPhases.map((p) => p.toUpperCase()).join(", ")}.
-          {!canManageCP && <span> Master CP resmi bersifat read-only; perubahan hanya dapat dilakukan platform admin.</span>}
-        </div>
 
         {loading ? (
           <div className="space-y-2">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full" />)}</div>

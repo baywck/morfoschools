@@ -78,13 +78,13 @@ export default function BlueprintsPage() {
     setEditForm({ title: t.title, description: t.description ?? "", subjectCode: t.subjectCode ?? "", gradeOrPhase: t.gradeOrPhase ?? "" });
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const ok = await crud.handleCreate({ title: createForm.title, description: createForm.description || undefined, curriculumCode: "merdeka", blueprintType: "reguler", subjectCode: createForm.subjectCode || undefined, gradeOrPhase: createForm.gradeOrPhase || undefined });
     if (ok) setCreateForm({ title: "", description: "", subjectCode: "", gradeOrPhase: gradeOptions[0]?.value || "10" });
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault(); if (!crud.editTarget) return;
     await crud.handleEdit(crud.editTarget.id, { title: editForm.title, description: editForm.description, subjectCode: editForm.subjectCode, gradeOrPhase: editForm.gradeOrPhase });
   }

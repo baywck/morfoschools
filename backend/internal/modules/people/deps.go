@@ -20,6 +20,7 @@ type Deps struct {
 	DB                         *sql.DB
 	Logger                     *slog.Logger
 	RequirePermission          func(http.ResponseWriter, *http.Request, string) bool
+	RequireAnyPermission       func(http.ResponseWriter, *http.Request, ...string) bool
 	RequireEffectiveTenant     func(http.ResponseWriter, *http.Request) string
 	RequireCSRF                func(http.ResponseWriter, *http.Request) bool
 	AuthFromContext            func(*http.Request) AuthContext

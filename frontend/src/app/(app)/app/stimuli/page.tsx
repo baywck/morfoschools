@@ -79,7 +79,7 @@ export default function StimuliPage() {
     });
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const ok = await crud.handleCreate({
       title: createForm.title,
@@ -92,7 +92,7 @@ export default function StimuliPage() {
     }
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!crud.editTarget) return;
     await crud.handleEdit(crud.editTarget.id, {

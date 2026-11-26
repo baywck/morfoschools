@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import {
   getExam,
   publishExam,
+  unpublishExam,
   updateExam,
   updateExamKisiKisi,
   getExamBlueprint,
@@ -15,12 +16,9 @@ import {
   listSubjects,
   updateExamBlueprintSlot,
   deleteExamBlueprintSlot,
-  aiEditExamBlueprintSlot,
-  confirmAgentProposal,
   type Exam,
   type ExamBlueprint,
   type ExamCurriculumContext,
-  type BlueprintSlotAIEditResponse,
   type SlotPayload,
   type SlotWithQuestion,
   type SlotsWithQuestionsResponse,
@@ -38,7 +36,7 @@ import { InlineMagicPopover } from "@/components/ai/inline-magic-popover";
 import { LoadKisiKisiSheet } from "@/components/exams/load-kisi-kisi-sheet";
 import { ExportBlueprintSheet } from "@/components/exams/export-blueprint-sheet";
 import { RenderedContent } from "@/components/ui/rendered-content";
-import { ConfirmDialog, Dialog } from "@/components/ui/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RightPullSheet } from "@/components/ui/right-pull-sheet";
 import { RowActions } from "@/components/ui/row-actions";
 import {
@@ -47,30 +45,34 @@ import {
   ClipboardPaste,
   FileQuestion,
   Info,
+  MonitorDot,
   Pencil,
   Printer,
-  Sparkle,
   Save,
   Send,
-  SendHorizontal,
   Settings2,
   Share2,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Trash2,
-  Loader2,
+  Undo2,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { questionTypeLabel } from "@/lib/question-labels";
 import { tenantEnabledPhases } from "@/lib/tenant-education";
 import { gradeOptionsForPhases, phaseForGrade } from "@/lib/grade-options";
 import { MerdekaKisiKisiFields } from "@/components/blueprint/merdeka-kisi-kisi-fields";
+import { ProctorPanel } from "@/components/exams/proctor-panel";
+import { MonitorPanel } from "@/components/exams/monitor-panel";
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-type WorkspaceTab = "setup" | "questions" | "kisi-kisi";
+type WorkspaceTab = "setup" | "questions" | "kisi-kisi" | "pengawas" | "pengawasan";
+
+const workspaceTabs: WorkspaceTab[] = ["setup", "questions", "kisi-kisi", "pengawas", "pengawasan"];
 
 const examTypeOptions = [
   { value: "quiz", label: "Quiz" },
@@ -81,14 +83,12 @@ const examTypeOptions = [
 ];
 
 function normalizeTab(raw: string | undefined, _usesKisiKisi: boolean): WorkspaceTab {
-  if (raw === "setup" || raw === "questions" || raw === "kisi-kisi") return raw;
-  return "setup";
+  return workspaceTabs.includes(raw as WorkspaceTab) ? (raw as WorkspaceTab) : "setup";
 }
 
 function tabFromPath(pathname: string): WorkspaceTab | undefined {
   const segment = pathname.split("/").filter(Boolean).at(-1);
-  if (segment === "setup" || segment === "questions" || segment === "kisi-kisi") return segment;
-  return undefined;
+  return workspaceTabs.includes(segment as WorkspaceTab) ? (segment as WorkspaceTab) : undefined;
 }
 
 function statusTone(status: string) {
@@ -123,6 +123,7 @@ export default function ExamDetailPage({ params }: PageProps) {
 
   const [savingBasic, setSavingBasic] = useState(false);
   const [savingBehavior, setSavingBehavior] = useState(false);
+  const [savingProctor, setSavingProctor] = useState(false);
   const [togglingKisi, setTogglingKisi] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -140,6 +141,14 @@ export default function ExamDetailPage({ params }: PageProps) {
     shuffleQuestions: false,
     shuffleOptions: false,
     showResultImmediately: false,
+  });
+  const [proctorForm, setProctorForm] = useState({
+    proctoringEnabled: false,
+    requireFullscreen: true,
+    blockTabSwitch: true,
+    blockCopyPaste: true,
+    maxViolations: "3",
+    maxAttempts: "1",
   });
 
   const activeTab = normalizeTab(tabFromPath(pathname), exam?.usesKisiKisi ?? false);
@@ -166,6 +175,14 @@ export default function ExamDetailPage({ params }: PageProps) {
       shuffleQuestions: next.shuffleQuestions,
       shuffleOptions: next.shuffleOptions,
       showResultImmediately: next.showResultImmediately,
+    });
+    setProctorForm({
+      proctoringEnabled: next.proctoringEnabled,
+      requireFullscreen: next.requireFullscreen,
+      blockTabSwitch: next.blockTabSwitch,
+      blockCopyPaste: next.blockCopyPaste,
+      maxViolations: String(next.maxViolations),
+      maxAttempts: String(next.maxAttempts),
     });
   }
 
@@ -210,7 +227,7 @@ export default function ExamDetailPage({ params }: PageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId]);
 
-  async function handleSaveBasic(e: React.FormEvent) {
+  async function handleSaveBasic(e: React.SubmitEvent) {
     e.preventDefault();
     if (!exam) return;
     setSavingBasic(true);
@@ -236,7 +253,7 @@ export default function ExamDetailPage({ params }: PageProps) {
     window.dispatchEvent(new Event("morfoschools:data-changed"));
   }
 
-  async function handleSaveBehavior(e: React.FormEvent) {
+  async function handleSaveBehavior(e: React.SubmitEvent) {
     e.preventDefault();
     if (!exam) return;
     setSavingBehavior(true);
@@ -247,6 +264,29 @@ export default function ExamDetailPage({ params }: PageProps) {
       return;
     }
     toast({ tone: "success", title: "Behavior ujian disimpan" });
+    reload();
+  }
+
+  async function handleSaveProctoring(e: React.SubmitEvent) {
+    e.preventDefault();
+    if (!exam) return;
+    setSavingProctor(true);
+    setFieldErrors({});
+    const res = await updateExam(exam.id, {
+      proctoringEnabled: proctorForm.proctoringEnabled,
+      requireFullscreen: proctorForm.requireFullscreen,
+      blockTabSwitch: proctorForm.blockTabSwitch,
+      blockCopyPaste: proctorForm.blockCopyPaste,
+      maxViolations: Number(proctorForm.maxViolations || "0"),
+      maxAttempts: Number(proctorForm.maxAttempts || "1"),
+    });
+    setSavingProctor(false);
+    if (res.error) {
+      setFieldErrors(res.error.fields ?? {});
+      toast({ tone: "error", title: "Pengaturan pengawasan gagal disimpan", description: res.error.message });
+      return;
+    }
+    toast({ tone: "success", title: "Pengaturan pengawasan disimpan" });
     reload();
   }
 
@@ -281,6 +321,22 @@ export default function ExamDetailPage({ params }: PageProps) {
     window.dispatchEvent(new Event("morfoschools:data-changed"));
   }
 
+  async function handleUnpublish() {
+    if (!exam) return;
+    const res = await unpublishExam(exam.id);
+    if (res.error) {
+      toast({ tone: "error", title: "Gagal menarik publikasi", description: res.error.message });
+      return;
+    }
+    toast({
+      tone: "success",
+      title: "Exam kembali ke draft",
+      description: "Siswa berhenti melihat ujian ini. Attempt yang sedang berjalan tetap bisa diselesaikan.",
+    });
+    reload();
+    window.dispatchEvent(new Event("morfoschools:data-changed"));
+  }
+
 
 
   if (loading) {
@@ -311,6 +367,11 @@ export default function ExamDetailPage({ params }: PageProps) {
                 <Send size={14} /> Publish
               </button>
             )}
+            {canWrite && exam.status === "published" && (
+              <button onClick={handleUnpublish} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)]">
+                <Undo2 size={14} /> Unpublish
+              </button>
+            )}
             {exam.canDelete === true && (
               <button type="button" onClick={() => setShowShare(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--muted)]">
                 <Share2 size={14} /> Collaborator
@@ -336,6 +397,10 @@ export default function ExamDetailPage({ params }: PageProps) {
           <WorkspaceTabButton active={visibleTab === "setup"} icon={<Settings2 size={14} />} label="Setup" onClick={() => setTab("setup")} />
           {hasSubject && <WorkspaceTabButton active={visibleTab === "kisi-kisi"} icon={<ClipboardList size={14} />} label="Kisi-Kisi" onClick={() => setTab("kisi-kisi")} />}
           <WorkspaceTabButton active={visibleTab === "questions"} icon={<FileQuestion size={14} />} label="Questions" onClick={() => setTab("questions")} />
+          <WorkspaceTabButton active={visibleTab === "pengawas"} icon={<ShieldAlert size={14} />} label="Pengawas" onClick={() => setTab("pengawas")} />
+          {exam.status === "published" && (
+            <WorkspaceTabButton active={visibleTab === "pengawasan"} icon={<MonitorDot size={14} />} label="Pengawasan" onClick={() => setTab("pengawasan")} />
+          )}
         </div>
 
         <div>
@@ -348,6 +413,10 @@ export default function ExamDetailPage({ params }: PageProps) {
                 setBasicForm={setBasicForm}
                 behaviorForm={behaviorForm}
                 setBehaviorForm={setBehaviorForm}
+                proctorForm={proctorForm}
+                setProctorForm={setProctorForm}
+                savingProctor={savingProctor}
+                onSaveProctoring={handleSaveProctoring}
                 fieldErrors={fieldErrors}
                 canWrite={canWrite}
                 savingBasic={savingBasic}
@@ -356,13 +425,15 @@ export default function ExamDetailPage({ params }: PageProps) {
                 onSaveBehavior={handleSaveBehavior}
               />
             )}
+            {visibleTab === "pengawas" && <ProctorPanel examId={examId} canWrite={canWrite} />}
+            {visibleTab === "pengawasan" && <MonitorPanel examId={examId} examTitle={exam.title} />}
             {visibleTab === "questions" && (
               <ExamCanvas
                 exam={exam}
                 onExamChange={reload}
                 onBlueprintTypeChange={() => {}}
                 onRequestLoadKisiKisi={() => setShowLoadKK(true)}
-                onGenerateFromQuestions={() => toast({ tone: "info", title: "Buka AI chat", description: "Panggil convert_questions_to_kisi_kisi via chat untuk konfirmasi reverse-flow." })}
+                onGenerateFromQuestions={() => toast({ tone: "info", title: "Belum aktif", description: "Generate otomatis dari soal sedang dinonaktifkan selama reset AI chatbot." })}
               />
             )}
             {visibleTab === "kisi-kisi" && (
@@ -377,14 +448,14 @@ export default function ExamDetailPage({ params }: PageProps) {
                 onLoadTemplate={() => setShowLoadKK(true)}
                 onExportTemplate={() => setShowExportKK(true)}
                 onPrint={() => window.print()}
-                onGenerateFromQuestions={() => toast({ tone: "info", title: "Buka AI chat", description: "Reverse-flow kisi-kisi tetap lewat proposal/confirm AI chat." })}
+                onGenerateFromQuestions={() => toast({ tone: "info", title: "Belum aktif", description: "Generate otomatis dari soal sedang dinonaktifkan selama reset AI chatbot." })}
                 onChanged={reload}
               />
             )}
         </div>
       </PageShell>
 
-      <LoadKisiKisiSheet open={showLoadKK} examId={examId} hasBlueprint={!!blueprint} hasQuestions={exam.questionCount > 0} onClose={() => setShowLoadKK(false)} onApplied={reload} onGenerateFromQuestions={() => toast({ tone: "info", title: "Buka AI chat", description: "Panggil convert_questions_to_kisi_kisi via chat untuk konfirmasi reverse-flow." })} />
+      <LoadKisiKisiSheet open={showLoadKK} examId={examId} hasBlueprint={!!blueprint} hasQuestions={exam.questionCount > 0} onClose={() => setShowLoadKK(false)} onApplied={reload} onGenerateFromQuestions={() => toast({ tone: "info", title: "Belum aktif", description: "Generate otomatis dari soal sedang dinonaktifkan selama reset AI chatbot." })} />
       <ShareDialog open={showShare} onClose={() => setShowShare(false)} resource="exams" resourceId={exam.id} resourceName={exam.title} currentUserCanManage={exam.canDelete === true} />
       <ExportBlueprintSheet open={showExportKK} examId={examId} defaultTitle={exam.title} onClose={() => setShowExportKK(false)} />
     </>
@@ -416,12 +487,16 @@ function SetupPanel(props: {
   setBasicForm: (v: any) => void;
   behaviorForm: any;
   setBehaviorForm: (v: any) => void;
+  proctorForm: any;
+  setProctorForm: (v: any) => void;
   fieldErrors: Record<string, string>;
   canWrite: boolean;
   savingBasic: boolean;
   savingBehavior: boolean;
-  onSaveBasic: (e: React.FormEvent) => void;
-  onSaveBehavior: (e: React.FormEvent) => void;
+  savingProctor: boolean;
+  onSaveBasic: (e: React.SubmitEvent) => void;
+  onSaveBehavior: (e: React.SubmitEvent) => void;
+  onSaveProctoring: (e: React.SubmitEvent) => void;
 }) {
   const p = props;
   return (
@@ -453,6 +528,64 @@ function SetupPanel(props: {
           <SettingToggle title="Show result" desc="Tampilkan hasil segera setelah submit." checked={p.behaviorForm.showResultImmediately} disabled={!p.canWrite} onChange={(v) => p.setBehaviorForm({ ...p.behaviorForm, showResultImmediately: v })} />
         </div>
         <SaveRow disabled={!p.canWrite || p.savingBehavior} saving={p.savingBehavior} label="Save behavior" />
+      </form>
+
+      <form onSubmit={p.onSaveProctoring} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3">
+        <PanelHeader icon={<ShieldAlert size={15} />} title="Pengawasan & anti-cheat" subtitle="Batasi apa yang bisa dilakukan siswa selama ujian berlangsung." />
+
+        <div className="mt-3">
+          <SettingToggle
+            title="Aktifkan pengawasan"
+            desc="Induk dari semua aturan di bawah. Nonaktif = ujian berjalan tanpa pembatasan."
+            checked={p.proctorForm.proctoringEnabled}
+            disabled={!p.canWrite}
+            onChange={(v) => p.setProctorForm({ ...p.proctorForm, proctoringEnabled: v })}
+          />
+        </div>
+
+        {/* Aturan turunan diredupkan, bukan disembunyikan: guru tetap bisa
+            melihat konfigurasinya sebelum memutuskan mengaktifkan. */}
+        <div className={cn("mt-2 space-y-2 transition-opacity", !p.proctorForm.proctoringEnabled && "pointer-events-none opacity-45")}>
+          <div className="grid gap-2 md:grid-cols-3">
+            <SettingToggle title="Wajib layar penuh" desc="Keluar dari layar penuh dihitung pelanggaran." checked={p.proctorForm.requireFullscreen} disabled={!p.canWrite} onChange={(v) => p.setProctorForm({ ...p.proctorForm, requireFullscreen: v })} />
+            <SettingToggle title="Larang pindah tab" desc="Berpindah tab atau aplikasi dihitung pelanggaran." checked={p.proctorForm.blockTabSwitch} disabled={!p.canWrite} onChange={(v) => p.setProctorForm({ ...p.proctorForm, blockTabSwitch: v })} />
+            <SettingToggle title="Larang salin-tempel" desc="Copy, cut, paste, dan klik kanan dimatikan." checked={p.proctorForm.blockCopyPaste} disabled={!p.canWrite} onChange={(v) => p.setProctorForm({ ...p.proctorForm, blockCopyPaste: v })} />
+          </div>
+
+          <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--accent)] p-3 md:grid-cols-2">
+            <InputField
+              label="Batas pelanggaran"
+              inputMode="numeric"
+              value={p.proctorForm.maxViolations}
+              disabled={!p.canWrite}
+              error={p.fieldErrors.maxViolations}
+              helperText={
+                Number(p.proctorForm.maxViolations || "0") === 0
+                  ? "0 = pelanggaran hanya dicatat, ujian tidak pernah dibekukan."
+                  : `Setelah ${p.proctorForm.maxViolations} pelanggaran, ujian dibekukan dan hanya guru pengawas yang bisa membukanya.`
+              }
+              onChange={(e) => p.setProctorForm({ ...p.proctorForm, maxViolations: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+            />
+            <InputField
+              label="Kesempatan mengerjakan"
+              inputMode="numeric"
+              value={p.proctorForm.maxAttempts}
+              disabled={!p.canWrite}
+              error={p.fieldErrors.maxAttempts}
+              helperText="Berapa kali siswa boleh mengerjakan ujian ini."
+              onChange={(e) => p.setProctorForm({ ...p.proctorForm, maxAttempts: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+            />
+          </div>
+
+          {p.proctorForm.proctoringEnabled && Number(p.proctorForm.maxViolations || "0") > 0 && (
+            <p className="flex items-start gap-1.5 px-0.5 text-[10px] leading-relaxed text-[var(--muted-foreground)]">
+              <ShieldAlert size={12} className="mt-px shrink-0" />
+              Tunjuk guru pengawas di tab <b className="font-semibold text-[var(--foreground)]">Pengawas</b> — tanpa pengawas, siswa yang terkunci tidak bisa dibuka oleh siapa pun kecuali pemilik ujian.
+            </p>
+          )}
+        </div>
+
+        <SaveRow disabled={!p.canWrite || p.savingProctor} saving={p.savingProctor} label="Simpan pengawasan" />
       </form>
 
     </div>
@@ -505,14 +638,8 @@ function KisiKisiManagerPanel({
   const [deletingSlot, setDeletingSlot] = useState(false);
   const [slotErrors, setSlotErrors] = useState<Record<string, string>>({});
   const [slotForm, setSlotForm] = useState<SlotPayload>({});
-  const [aiTarget, setAiTarget] = useState<SlotWithQuestion | null>(null);
-  const [aiInstruction, setAiInstruction] = useState("");
-  const [aiProposal, setAiProposal] = useState<BlueprintSlotAIEditResponse | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiApplying, setAiApplying] = useState(false);
   const filled = slotsData?.coverage.filled ?? blueprint?.filledSlots ?? 0;
   const total = slotsData?.coverage.total ?? blueprint?.totalSlots ?? 0;
-  const unlinked = slotsData?.unlinked ?? [];
   const slots = slotsData?.slots ?? [];
 
   function openEditSlot(slot: SlotWithQuestion) {
@@ -533,7 +660,7 @@ function KisiKisiManagerPanel({
     });
   }
 
-  async function saveSlotEdit(e: React.FormEvent) {
+  async function saveSlotEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!editingSlot) return;
     setSavingSlot(true);
@@ -553,48 +680,6 @@ function KisiKisiManagerPanel({
     }
   }
 
-  function openAIEditSlot(slot: SlotWithQuestion) {
-    setAiTarget(slot);
-    setAiInstruction("");
-    setAiProposal(null);
-  }
-
-  async function generateAISlotEdit(e?: React.FormEvent) {
-    e?.preventDefault();
-    if (!aiTarget || !aiInstruction.trim()) return;
-    setAiLoading(true);
-    try {
-      const res = await aiEditExamBlueprintSlot(aiTarget.id, aiInstruction.trim());
-      if (res.error) {
-        const fieldMessage = res.error.fields ? Object.values(res.error.fields).filter(Boolean).join(" ") : "";
-        toast({ tone: "error", title: "AI gagal membuat perubahan", description: fieldMessage || res.error.message });
-        return;
-      }
-      setAiProposal(res.data ?? null);
-    } finally {
-      setAiLoading(false);
-    }
-  }
-
-  async function applyAISlotEdit() {
-    if (!aiProposal) return;
-    setAiApplying(true);
-    try {
-      const res = await confirmAgentProposal(aiProposal.proposalId);
-      if (res.error) {
-        toast({ tone: "error", title: "Gagal menerapkan perubahan", description: res.error.message });
-        return;
-      }
-      toast({ tone: "success", title: "Kisi-kisi diperbarui oleh AI" });
-      setAiTarget(null);
-      setAiProposal(null);
-      setAiInstruction("");
-      await onChanged();
-    } finally {
-      setAiApplying(false);
-    }
-  }
-
   async function confirmDeleteSlot() {
     if (!deleteTarget) return;
     setDeletingSlot(true);
@@ -604,7 +689,7 @@ function KisiKisiManagerPanel({
         toast({ tone: "error", title: "Gagal menghapus kisi-kisi", description: res.error.message });
         return;
       }
-      toast({ tone: "success", title: "Slot kisi-kisi dihapus", description: deleteTarget.question ? "Soal terkait dilepas dari slot ini, bukan dihapus." : undefined });
+      toast({ tone: "success", title: "Item kisi-kisi dihapus", description: deleteTarget.question ? "Item beserta soalnya dihapus." : undefined });
       setDeleteTarget(null);
       await onChanged();
     } finally {
@@ -633,19 +718,18 @@ function KisiKisiManagerPanel({
           <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Aktifkan toggle di atas untuk mulai mengelola blueprint exam.</p>
         </div>
       ) : !blueprint ? (
-        <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--accent)] p-8 text-center"><Sparkles size={24} className="mx-auto mb-2 text-[var(--muted-foreground)]" /><p className="text-[13px] font-bold text-[var(--foreground)]">Kisi-kisi aktif, tapi belum ada blueprint</p><p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Load template atau gunakan AI reverse-flow dari soal yang sudah ada.</p>{canWrite && <div className="mt-4 flex justify-center gap-2"><button type="button" onClick={onLoadTemplate} className="h-8 rounded-lg bg-[var(--primary)] px-3 text-[12px] font-semibold text-[var(--primary-foreground)]">Load Template</button><button type="button" onClick={onGenerateFromQuestions} className="h-8 rounded-lg border border-[var(--border)] px-3 text-[12px] font-semibold text-[var(--foreground)]">Generate dari soal</button></div>}</div>
+        <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--accent)] p-8 text-center"><Sparkles size={24} className="mx-auto mb-2 text-[var(--muted-foreground)]" /><p className="text-[13px] font-bold text-[var(--foreground)]">Kisi-kisi aktif, tapi belum ada blueprint</p><p className="mt-1 text-[11px] text-[var(--muted-foreground)]">Load template atau susun kisi-kisi secara manual dari soal yang sudah ada.</p>{canWrite && <div className="mt-4 flex justify-center gap-2"><button type="button" onClick={onLoadTemplate} className="h-8 rounded-lg bg-[var(--primary)] px-3 text-[12px] font-semibold text-[var(--primary-foreground)]">Load Template</button></div>}</div>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-4">
-            <SummaryCard label="Slot kisi-kisi" value={String(total)} />
-            <SummaryCard label="Soal terhubung" value={`${filled}/${exam.questionCount}`} />
-            <SummaryCard label="Belum terhubung" value={String(unlinked.length)} tone={unlinked.length > 0 ? "warning" : "success"} />
-            <SummaryCard label="Coverage slot" value={total > 0 ? `${Math.round((filled / total) * 100)}%` : "0%"} />
+          <div className="grid gap-3 md:grid-cols-3">
+            <SummaryCard label="Jumlah nomor" value={String(total)} />
+            <SummaryCard label="Soal terisi" value={`${filled}/${total}`} tone={total > 0 && filled < total ? "warning" : "success"} />
+            <SummaryCard label="Coverage" value={total > 0 ? `${Math.round((filled / total) * 100)}%` : "0%"} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate text-[12px] font-semibold text-[var(--foreground)]">{blueprint.title || "Kisi-kisi"}</p>
-              <p className="text-[10px] text-[var(--muted-foreground)]">{total} slot · {filled} terhubung</p>
+              <p className="text-[10px] text-[var(--muted-foreground)]">{total} nomor · {filled} soal terisi</p>
             </div>
             <div className="hidden flex-wrap items-center gap-2 md:flex">
                 {canWrite && <KisiActionButton icon={<ClipboardPaste size={13} />} label={blueprint ? "Ganti template kisi-kisi" : "Import template kisi-kisi"} onClick={onLoadTemplate} />}
@@ -679,10 +763,10 @@ function KisiKisiManagerPanel({
                 <tbody>
                   {slots.length === 0 ? (
                     <tr><td colSpan={canWrite ? 7 : 6} className="px-3 py-8 text-center text-[12px] text-[var(--muted-foreground)]">Belum ada slot kisi-kisi.</td></tr>
-                  ) : slots.map((slot) => (
+                  ) : slots.map((slot, slotIdx) => (
                     <tr key={slot.id} className="align-top odd:bg-[var(--background)] even:bg-[var(--accent)]/40">
                       <td className="border-t border-[var(--border)] px-2 py-2 text-center">
-                        <KisiKisiNumberBadge slotNumber={slot.position} connected={Boolean(slot.question)} questionContent={slot.question?.content} />
+                        <KisiKisiNumberBadge slotNumber={slotIdx + 1} connected={Boolean(slot.question)} questionContent={slot.question?.content} />
                       </td>
                       <td className="break-words border-t border-[var(--border)] px-2 py-2"><p className="font-semibold text-[var(--foreground)]">{slot.elemenCp || "-"}</p><p className="mt-1 line-clamp-3 text-[var(--muted-foreground)]">{slot.capaianPembelajaran || "-"}</p></td>
                       <td className="break-words border-t border-[var(--border)] px-2 py-2 text-[var(--foreground)]">{slot.tujuanPembelajaran || "-"}</td>
@@ -697,7 +781,6 @@ function KisiKisiManagerPanel({
                           <div className="flex justify-end">
                             <RowActions actions={[
                               { label: "Edit", icon: <Pencil size={13} />, onClick: () => openEditSlot(slot) },
-                              { label: "Ubah dengan AI", icon: <Sparkle size={13} />, onClick: () => openAIEditSlot(slot) },
                               { label: "Hapus", icon: <Trash2 size={13} />, variant: "danger", onClick: () => setDeleteTarget(slot) },
                             ]} />
                           </div>
@@ -712,19 +795,19 @@ function KisiKisiManagerPanel({
           <div className="space-y-3 md:hidden">
             {slots.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--accent)] p-6 text-center text-[12px] text-[var(--muted-foreground)]">Belum ada slot kisi-kisi.</div>
-            ) : slots.map((slot) => (
+            ) : slots.map((slot, slotIdx) => (
               <div key={slot.id} className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <KisiKisiNumberBadge slotNumber={slot.position} connected={Boolean(slot.question)} questionContent={slot.question?.content} />
+                      <KisiKisiNumberBadge slotNumber={slotIdx + 1} connected={Boolean(slot.question)} questionContent={slot.question?.content} />
                       <span className="rounded-md bg-[var(--muted)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted-foreground)]">{slot.cognitiveLevel || "-"}</span>
                       <span className="rounded-md bg-[var(--brand-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--brand)]">{questionTypeLabel(slot.questionType)}</span>
                     </div>
                     <p className="mt-2 text-[13px] font-bold text-[var(--foreground)]">{slot.elemenCp || "Elemen belum diisi"}</p>
                     <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--muted-foreground)]">{slot.materiPokok || "Materi belum diisi"}</p>
                   </div>
-                  {canWrite && <RowActions actions={[{ label: "Edit", icon: <Pencil size={13} />, onClick: () => openEditSlot(slot) }, { label: "Ubah dengan AI", icon: <Sparkle size={13} />, onClick: () => openAIEditSlot(slot) }, { label: "Hapus", icon: <Trash2 size={13} />, variant: "danger", onClick: () => setDeleteTarget(slot) }]} />}
+                  {canWrite && <RowActions actions={[{ label: "Edit", icon: <Pencil size={13} />, onClick: () => openEditSlot(slot) }, { label: "Hapus", icon: <Trash2 size={13} />, variant: "danger", onClick: () => setDeleteTarget(slot) }]} />}
                 </div>
                 <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3">
                   <MobileKisiField label="TP" value={slot.tujuanPembelajaran} />
@@ -775,70 +858,11 @@ function KisiKisiManagerPanel({
               </form>
             )}
           </RightPullSheet>
-          <Dialog
-            open={!!aiTarget}
-            title="Ubah slot dengan AI"
-            width="lg"
-            onClose={() => { setAiTarget(null); setAiProposal(null); setAiInstruction(""); }}
-          >
-            {aiTarget && (
-              <div className="flex flex-col h-full">
-                <div className="space-y-4 pb-4">
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--accent)] p-3">
-                    <p className="text-[12px] font-bold text-[var(--foreground)]">Slot spesifik</p>
-                    <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">{aiTarget.elemenCp || "Elemen belum diisi"} · {aiTarget.cognitiveLevel || "-"} · {questionTypeLabel(aiTarget.questionType)}</p>
-                  </div>
-                  {aiProposal && (
-                    <div className="space-y-3">
-                      {aiProposal.warnings?.map((warning, idx) => <p key={idx} className="rounded-lg border border-[var(--warning)]/25 bg-[var(--warning-soft)] px-3 py-2 text-[11px] font-medium text-[var(--warning)]">{warning}</p>)}
-                      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 shadow-sm">
-                        <div className="flex items-center justify-between mb-3 border-b border-[var(--border)] pb-3">
-                          <p className="text-[12px] font-bold text-[var(--foreground)]">Preview perubahan</p>
-                          <button type="button" disabled={aiApplying} onClick={applyAISlotEdit} className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[var(--primary)] px-2.5 text-[11px] font-semibold text-[var(--primary-foreground)] disabled:opacity-50 transition-all hover:bg-[var(--primary)]/90 active:scale-95">{aiApplying ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Save size={13} />}Apply perubahan</button>
-                        </div>
-                        <div className="space-y-3">
-                          {aiProposal.diff.map((d) => <DiffBlock key={d.field} label={d.label} before={d.before} after={d.after} />)}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <form onSubmit={generateAISlotEdit} className="mt-auto shrink-0 pt-2 pb-1">
-                  <div className="flex items-end gap-2 rounded-xl border border-[var(--border)] bg-[var(--accent)] p-1.5 focus-within:border-[var(--primary)] focus-within:ring-1 focus-within:ring-[var(--primary)] transition-all">
-                    <textarea
-                      rows={1}
-                      value={aiInstruction}
-                      disabled={aiLoading || aiApplying}
-                      onChange={(e) => setAiInstruction(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          void generateAISlotEdit(e as any);
-                        }
-                      }}
-                      placeholder={aiProposal ? "Masukan tambahan (contoh: buat lebih HOTS)..." : "Instruksi perubahan (contoh: ganti level ke C5)..."}
-                      className="min-h-[36px] max-h-[120px] w-full resize-none bg-transparent px-2.5 py-2 text-[13px] leading-relaxed text-[var(--foreground)] outline-none placeholder:text-[var(--muted-foreground)] disabled:opacity-50"
-                    />
-                    <div className="shrink-0 pb-1 pr-1">
-                      <button
-                        type="submit"
-                        disabled={aiLoading || !aiInstruction.trim()}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50 transition-all active:scale-95"
-                      >
-                        {aiLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <SendHorizontal className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
-            )}
-          </Dialog>
           <ConfirmDialog
             open={!!deleteTarget}
-            title="Hapus slot kisi-kisi?"
-            description={deleteTarget?.question ? "Slot akan dihapus dan soal terkait akan dilepas dari kisi-kisi, tetapi soal tidak ikut dihapus." : "Slot akan dihapus dari kisi-kisi exam ini. Tindakan ini tidak menghapus soal."}
-            confirmLabel="Hapus slot"
+            title="Hapus item kisi-kisi?"
+            description={deleteTarget?.question ? "Item ini sudah punya konten soal. Menghapusnya akan menghapus nomor ini beserta soalnya sekaligus." : "Nomor ini akan dihapus dari exam. Karena belum ada konten soal, hanya spesifikasi kisi-kisi yang hilang."}
+            confirmLabel="Hapus item"
             destructive
             loading={deletingSlot}
             onConfirm={confirmDeleteSlot}

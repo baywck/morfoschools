@@ -39,7 +39,6 @@ import {
 import {
   archiveStimulus,
   createQuestion,
-  createQuestionFromSlot,
   createStimulus,
   getStimulus,
   promoteStimulus,
@@ -58,7 +57,7 @@ import { InputField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
 import { MerdekaKisiKisiFields } from "@/components/blueprint/merdeka-kisi-kisi-fields";
 import { RichEditor } from "@/components/ui/rich-editor";
-import { stripHtmlPreview } from "@/components/ui/rendered-content";
+import { normalizeEscapedHtml, RenderedContent } from "@/components/ui/rendered-content";
 import { normalizeRichTextForEditor } from "@/lib/rich-text";
 import { StimulusEditorPanel } from "@/components/exams/stimulus-editor-panel";
 import { InlineMagicPopover } from "@/components/ai/inline-magic-popover";
@@ -522,9 +521,10 @@ export function QuestionAccordion({
     if (question) {
       res = await updateQuestion(question.id, payload);
     } else if (slot) {
-      // Slot-anchored creation. Server takes the slot's points / type
-      // defaults if the payload doesn't override them.
-      res = await createQuestionFromSlot(examId, slot.id, payload);
+      // ADR-0017: the kisi-kisi item IS the question row (slot.id === question
+      // id). "Filling from slot" is just updating that row with content, options
+      // and any spec edits — one unified save path.
+      res = await updateQuestion(slot.id, payload);
     } else {
       res = await createQuestion(examId, payload);
     }
@@ -600,15 +600,18 @@ export function QuestionAccordion({
             />
           )}
           <div className="flex-1 min-w-0">
-            <p className="truncate text-[12.5px] text-[var(--foreground)]">
+            <div className="h-5 overflow-hidden text-[12.5px] text-[var(--foreground)]">
               {question?.content ? (
-                stripHtmlPreview(question.content, 140)
+                <RenderedContent
+                  html={normalizeEscapedHtml(question.content)}
+                  className="line-clamp-1 text-[12.5px] leading-5 [&_p]:m-0 [&_p]:inline [&_.katex]:text-[1em] [&_.katex-display]:m-0 [&_.katex-display]:inline-block"
+                />
               ) : (
                 <span className="italic text-[var(--muted-foreground)]">
                   {slot ? "Slot kosong — klik untuk tulis soal" : "Soal baru..."}
                 </span>
               )}
-            </p>
+            </div>
             <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
               <span className="rounded-md bg-[var(--muted)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--muted-foreground)]">
                 {questionTypeShortLabel(type)}
@@ -685,8 +688,7 @@ export function QuestionAccordion({
           {slotMeta && (
             <div className="rounded-md border border-[var(--brand)]/30 bg-[var(--brand-soft)]/60 px-2.5 py-1.5 text-[10.5px] text-[var(--brand)]">
               <span className="font-semibold">
-                Slot kisi-kisi #{slotMeta.position + 1}
-                {slotMeta.elemenCp ? `: ${slotMeta.elemenCp}` : ""}
+                Kisi-kisi{slotMeta.elemenCp ? `: ${slotMeta.elemenCp}` : ""}
               </span>
               {slotMeta.materiPokok ? ` — ${slotMeta.materiPokok}` : ""}
               {" · tipe terkunci, points default "}
@@ -789,6 +791,7 @@ export function QuestionAccordion({
             <RichEditor
               value={content}
               onChange={setContent}
+              examId={examId}
               minRows={3}
               placeholder="Tulis soal di sini. Gunakan toolbar untuk format atau LaTeX (\u03a3)."
               error={errors.content}
@@ -893,6 +896,7 @@ export function QuestionAccordion({
               <RichEditor
                 value={correctAnswer}
                 onChange={setCorrectAnswer}
+                examId={examId}
                 minRows={2}
                 placeholder={type === "short_answer" ? "Jawaban rujukan." : "Rubrik atau catatan grading."}
                 disabled={!canEdit}
@@ -909,6 +913,7 @@ export function QuestionAccordion({
             <RichEditor
               value={explanation}
               onChange={setExplanation}
+              examId={examId}
               minRows={2}
               placeholder="Penjelasan jawaban (ditampilkan setelah submit)."
               disabled={!canEdit}

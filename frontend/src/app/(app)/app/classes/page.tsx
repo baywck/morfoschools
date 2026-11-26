@@ -21,7 +21,7 @@ import { RightPullSheet } from "@/components/ui/right-pull-sheet";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RowActions } from "@/components/ui/row-actions";
 import { PageShell } from "@/components/layout/page-shell";
-import { Plus, School2, Trash2, Pencil } from "lucide-react";
+import { Plus, Users, Trash2, Pencil } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { gradeOptionsForPhases } from "@/lib/grade-options";
 
@@ -100,7 +100,7 @@ export default function ClassesPage() {
     return () => window.removeEventListener("morfoschools:data-changed", h);
   }, []);
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     setFieldErrors({});
     setCreating(true);
@@ -150,7 +150,7 @@ export default function ClassesPage() {
     setFieldErrors({});
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!editTarget) return;
     setFieldErrors({});
@@ -202,12 +202,7 @@ export default function ClassesPage() {
   ];
 
   const academicYearOptions = academicYears.map(y => ({ value: y.id, label: y.name }));
-
-  function getTeacherName(id: string | null) {
-    if (!id) return "No homeroom teacher";
-    const teacher = teachers.find(t => t.id === id);
-    return teacher ? teacher.displayName : "Unknown teacher";
-  }
+  const canWrite = session?.permissions.includes("academic:write") ?? false;
 
   return (
     <>
@@ -215,7 +210,7 @@ export default function ClassesPage() {
         title="Class Sections"
         subtitle={`${total} class${total !== 1 ? "es" : ""} registered`}
         search={{ value: search, onChange: setSearch, placeholder: "Search classes..." }}
-        onAdd={() => setShowCreate(true)}
+        onAdd={canWrite ? () => setShowCreate(true) : undefined}
         addLabel="Add Class"
       >
         {/* List */}
@@ -225,7 +220,7 @@ export default function ClassesPage() {
           </div>
         ) : classes.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--accent)] p-10 text-center">
-            <School2 size={24} className="text-[var(--muted-foreground)] mb-2" />
+            <Users size={24} className="text-[var(--muted-foreground)] mb-2" />
             <p className="text-[13px] font-semibold text-[var(--foreground)]">No classes yet</p>
             <p className="text-[11px] text-[var(--muted-foreground)] mt-1">Create your first class to get started.</p>
           </div>
@@ -235,7 +230,7 @@ export default function ClassesPage() {
               {classes.map((c) => (
                 <div key={c.id} className="flex items-center gap-3 px-3 py-3 hover:bg-[var(--muted)]/50 transition-colors">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--muted)] text-[var(--muted-foreground)]">
-                    <School2 size={16} />
+                    <Users size={16} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -245,7 +240,7 @@ export default function ClassesPage() {
                       </span>
                     </div>
                     <p className="text-[11px] text-[var(--muted-foreground)]">
-                      {getTeacherName(c.homeroomTeacherId)}
+                      {c.teacherName || "No homeroom teacher"}
                     </p>
                   </div>
                   <span className={cn(
@@ -254,10 +249,12 @@ export default function ClassesPage() {
                   )}>
                     {c.status}
                   </span>
-                  <RowActions actions={[
-                    { label: "Edit", icon: <Pencil size={13} />, onClick: () => openEdit(c) },
-                    { label: "Archive", icon: <Trash2 size={13} />, onClick: () => setArchiveTarget(c), variant: "danger" },
-                  ]} />
+                  {canWrite && (
+                    <RowActions actions={[
+                      { label: "Edit", icon: <Pencil size={13} />, onClick: () => openEdit(c) },
+                      { label: "Archive", icon: <Trash2 size={13} />, onClick: () => setArchiveTarget(c), variant: "danger" },
+                    ]} />
+                  )}
                 </div>
               ))}
             </div>
@@ -273,7 +270,7 @@ export default function ClassesPage() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             error={fieldErrors.name}
-            prefix={<School2 size={14} />}
+            prefix={<Users size={14} />}
             helperText="e.g. X-IPA-1, 11 Science 1"
           />
           <SelectField
@@ -324,7 +321,7 @@ export default function ClassesPage() {
             value={editForm.name}
             onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
             error={fieldErrors.name}
-            prefix={<School2 size={14} />}
+            prefix={<Users size={14} />}
           />
           <SelectField
             label="Grade Level"

@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -57,7 +58,7 @@ func (a *App) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Rate limiting
-	ip := clientIP(r)
+	ip := a.clientIP(r)
 	if !a.loginLimiter.allow(ip) {
 		writeErrorJSON(w, http.StatusTooManyRequests, "rate_limited", "Too many login attempts. Try again later.", r)
 		return
@@ -413,19 +414,85 @@ func hashPassword(password string) (string, error) {
 	), nil
 }
 
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[0])
+// clientIP resolves the caller's address for rate limiting and audit records.
+//
+// X-Forwarded-For / X-Real-IP are attacker-controlled: any client can send
+// them. Honouring them unconditionally let a single host defeat the login
+// limiter entirely by rotating the header per request, and grow the
+// limiter's keyspace without bound. They are therefore only trusted when the
+// connection actually arrives from a configured proxy (TRUSTED_PROXY_CIDRS),
+// which is the only case where they carry real information.
+func (a *App) clientIP(r *http.Request) string {
+	remote := remoteIP(r)
+	if !a.trustsProxy(remote) {
+		return remote
 	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		// Left-most entry is the originating client; the rest are proxies.
+		if first := strings.TrimSpace(strings.Split(xff, ",")[0]); first != "" {
+			return first
+		}
+	}
+	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
 		return xri
 	}
-	parts := strings.Split(r.RemoteAddr, ":")
-	if len(parts) > 0 {
-		return parts[0]
+	return remote
+}
+
+// remoteIP is the peer address of the TCP connection — the one value a
+// client cannot forge.
+func remoteIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
 	}
-	return r.RemoteAddr
+	return host
+}
+
+func (a *App) trustsProxy(ip string) bool {
+	nets := a.trustedProxyNets()
+	if len(nets) == 0 {
+		return false
+	}
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return false
+	}
+	for _, n := range nets {
+		if n.Contains(parsed) {
+			return true
+		}
+	}
+	return false
+}
+
+// trustedProxyNets parses TRUSTED_PROXY_CIDRS once. Empty (the default)
+// means "no proxy in front of us" — forwarded headers are ignored entirely.
+func (a *App) trustedProxyNets() []*net.IPNet {
+	a.trustedProxyOnce.Do(func() {
+		for _, entry := range strings.Split(a.cfg.TrustedProxyCIDRs, ",") {
+			entry = strings.TrimSpace(entry)
+			if entry == "" {
+				continue
+			}
+			if !strings.Contains(entry, "/") {
+				// Bare IP: treat as a single-host range.
+				if ip := net.ParseIP(entry); ip != nil {
+					bits := 32
+					if ip.To4() == nil {
+						bits = 128
+					}
+					entry = fmt.Sprintf("%s/%d", entry, bits)
+				}
+			}
+			if _, n, err := net.ParseCIDR(entry); err == nil {
+				a.trustedProxies = append(a.trustedProxies, n)
+			} else {
+				a.logger.Warn("ignoring invalid TRUSTED_PROXY_CIDRS entry", "entry", entry)
+			}
+		}
+	})
+	return a.trustedProxies
 }
 
 // --- Rate Limiter ---
@@ -438,6 +505,11 @@ type loginLimiter struct {
 func newLoginLimiter() *loginLimiter {
 	return &loginLimiter{attempts: make(map[string][]time.Time)}
 }
+
+// maxTrackedLoginIPs bounds the limiter's keyspace. Entries are only ever
+// added on a login attempt, so without a cap a burst from many distinct
+// addresses would grow the map for as long as the process lives.
+const maxTrackedLoginIPs = 10000
 
 func (l *loginLimiter) allow(ip string) bool {
 	l.mu.Lock()
@@ -460,8 +532,29 @@ func (l *loginLimiter) allow(ip string) bool {
 		return false
 	}
 
+	if len(recent) == 0 && len(l.attempts) >= maxTrackedLoginIPs {
+		l.evictExpiredLocked(now, window)
+	}
+
 	l.attempts[ip] = append(recent, now)
 	return true
+}
+
+// evictExpiredLocked drops addresses whose whole window has elapsed. Callers
+// must hold l.mu.
+func (l *loginLimiter) evictExpiredLocked(now time.Time, window time.Duration) {
+	for key, times := range l.attempts {
+		stale := true
+		for _, t := range times {
+			if now.Sub(t) < window {
+				stale = false
+				break
+			}
+		}
+		if stale {
+			delete(l.attempts, key)
+		}
+	}
 }
 
 // --- Audit Helper ---
@@ -470,7 +563,7 @@ func (a *App) audit(ctx context.Context, tenantID *string, actorID, action, reso
 	if a.db == nil {
 		return
 	}
-	_ = identitymodule.InsertAuditEvent(ctx, a.db, tenantID, actorID, action, resourceType, resourceID, clientIP(r), r.UserAgent(), RequestID(ctx))
+	_ = identitymodule.InsertAuditEvent(ctx, a.db, tenantID, actorID, action, resourceType, resourceID, a.clientIP(r), r.UserAgent(), RequestID(ctx))
 }
 
 // --- JSON Helpers ---
@@ -522,6 +615,26 @@ func (a *App) RequirePermission(w http.ResponseWriter, r *http.Request, permissi
 	return false
 }
 
+// RequireAnyPermission passes if the caller holds at least one of the given
+// permissions. Used where a single list endpoint is shared by roles that
+// reach it for different reasons — e.g. admins via the broad users:read
+// bucket, teachers via a narrower students:read — and neither role should be
+// forced into the other's scope just to read the same list.
+func (a *App) RequireAnyPermission(w http.ResponseWriter, r *http.Request, permissions ...string) bool {
+	auth := AuthFromContext(r.Context())
+	if auth == nil {
+		writeErrorJSON(w, http.StatusUnauthorized, "unauthenticated", "Not authenticated", r)
+		return false
+	}
+	for _, p := range permissions {
+		if identitymodule.HasPermission(auth.Permissions, p) {
+			return true
+		}
+	}
+	writeErrorJSON(w, http.StatusForbidden, "forbidden", "You do not have permission to perform this action", r)
+	return false
+}
+
 // hasPermission is the non-HTTP predicate version of RequirePermission. It
 // answers "does this auth context hold the given permission?" without
 // emitting a response. Use this for branching logic (e.g. authors bypass
@@ -531,6 +644,35 @@ func hasPermission(auth *AuthContext, permission string) bool {
 		return false
 	}
 	return identitymodule.HasPermission(auth.Permissions, permission)
+}
+
+// RequireTenantScope guards endpoints that name their target tenant in the
+// URL path rather than taking it from the session.
+//
+// tenants:write is held by the tenant-scoped master_admin role, where it
+// legitimately means "administer my own school" — not "administer any school
+// in the platform". Without this check those handlers would let a tenant
+// admin read or overwrite another tenant's settings simply by changing the
+// id in the path. Crossing tenants stays a platform-admin action.
+func (a *App) RequireTenantScope(w http.ResponseWriter, r *http.Request, tenantID string) bool {
+	auth := AuthFromContext(r.Context())
+	if auth == nil {
+		writeErrorJSON(w, http.StatusUnauthorized, "unauthenticated", "Not authenticated", r)
+		return false
+	}
+	// Only the users.is_platform_admin column may be trusted here: the
+	// tenant-scoped master_admin role carries the *same slug* as the
+	// platform one, so a role-slug check would wave through exactly the
+	// caller this guard exists to stop.
+	if auth.IsPlatformAdmin {
+		return true
+	}
+	if auth.EffectiveTenantID != nil && *auth.EffectiveTenantID == tenantID {
+		return true
+	}
+	// 404, not 403: the caller should not learn whether that tenant exists.
+	writeErrorJSON(w, http.StatusNotFound, "not_found", "Tenant not found", r)
+	return false
 }
 
 // RequireEffectiveTenant checks if the request has an effective tenant context.

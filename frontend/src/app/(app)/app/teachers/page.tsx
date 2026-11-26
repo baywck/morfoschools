@@ -7,6 +7,7 @@ import {
   listTeacherSubjects, assignTeacherSubject, unassignTeacherSubject, listSubjects, type TeacherSubject, type Subject
 } from "@/lib/modules-api";
 import { PageShell } from "@/components/layout/page-shell";
+import { RequirePermission } from "@/components/layout/require-permission";
 import { RowActions } from "@/components/ui/row-actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RightPullSheet } from "@/components/ui/right-pull-sheet";
@@ -17,6 +18,14 @@ import { GraduationCap, Trash2, Pencil, Plus, X, RotateCcw } from "lucide-react"
 import { cn } from "@/lib/cn";
 
 export default function TeachersPage() {
+  return (
+    <RequirePermission permission="users:read">
+      <TeachersPageContent />
+    </RequirePermission>
+  );
+}
+
+function TeachersPageContent() {
   const { toast } = useToast();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [total, setTotal] = useState(0);
@@ -81,7 +90,7 @@ export default function TeachersPage() {
     loadAllSubjects();
   }, []);
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     setFieldErrors({});
     setCreating(true);
@@ -154,7 +163,7 @@ export default function TeachersPage() {
     loadTeacherSubjects(editTarget.id);
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!editTarget) return;
     setFieldErrors({});

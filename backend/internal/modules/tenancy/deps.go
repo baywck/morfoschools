@@ -21,9 +21,13 @@ type Queryer interface {
 }
 
 type Deps struct {
-	DB                     *sql.DB
-	Logger                 *slog.Logger
-	RequirePermission      func(http.ResponseWriter, *http.Request, string) bool
+	DB                *sql.DB
+	Logger            *slog.Logger
+	RequirePermission func(http.ResponseWriter, *http.Request, string) bool
+	// RequireTenantScope rejects requests naming a tenant in the URL path
+	// that the caller is not scoped to. tenants:write means "administer my
+	// own school" for tenant-scoped admins; only platform admins cross.
+	RequireTenantScope     func(http.ResponseWriter, *http.Request, string) bool
 	RequireCSRF            func(http.ResponseWriter, *http.Request) bool
 	AuthFromContext        func(*http.Request) AuthContext
 	Audit                  func(*http.Request, *string, string, string, string, string)

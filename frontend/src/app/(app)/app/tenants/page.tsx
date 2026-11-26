@@ -182,13 +182,13 @@ export default function TenantsPage() {
     void loadTenantAISettings(tenant.id);
   }
 
-  async function handleCreate(e: React.FormEvent) {
+  async function handleCreate(e: React.SubmitEvent) {
     e.preventDefault();
     const success = await crud.handleCreate(createForm);
     if (success) setCreateForm({ name: "", code: "", schoolType: "sma", enabledPhases: ["e", "f"], includeVocationalSubjects: false });
   }
 
-  async function handleEdit(e: React.FormEvent) {
+  async function handleEdit(e: React.SubmitEvent) {
     e.preventDefault();
     if (!crud.editTarget) return;
     await crud.handleEdit(crud.editTarget.id, editForm);

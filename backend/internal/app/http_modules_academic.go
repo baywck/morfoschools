@@ -84,6 +84,7 @@ func (a *App) registerCourseRoutes(mux *http.ServeMux) {
 		RequirePermission:      a.RequirePermission,
 		RequireEffectiveTenant: a.RequireEffectiveTenant,
 		RequireCSRF:            a.RequireCSRF,
+		RequireCourseAccess:    a.requireCourseAccess,
 		AuthFromContext: func(r *http.Request) coursemodule.AuthContext {
 			auth := AuthFromContext(r.Context())
 			if auth == nil {
@@ -97,6 +98,21 @@ func (a *App) registerCourseRoutes(mux *http.ServeMux) {
 		WriteJSON:       writeJSON,
 		WriteError:      writeErrorJSON,
 		WriteValidation: writeValidationError,
+		ValidateGradeLevel: func(ctx context.Context, tenantID, gradeLevel string) map[string]string {
+			return tenancymodule.ValidateTenantGradeLevel(ctx, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+				return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+			}, tenantID, gradeLevel)
+		},
+		UploadObject: func(ctx context.Context, key, contentType, cacheControl string, body io.Reader) (string, error) {
+			return storage.UploadToR2(ctx, storage.R2Config{
+				Endpoint:  a.cfg.R2Endpoint,
+				AccessKey: a.cfg.R2AccessKey,
+				SecretKey: a.cfg.R2SecretKey,
+				Bucket:    a.cfg.R2Bucket,
+				PublicURL: a.cfg.R2PublicURL,
+			}, key, contentType, cacheControl, body)
+		},
+		AssetsBaseURL: a.cfg.R2PublicURL,
 	}).RegisterCourseRoutes(mux)
 }
 
@@ -183,7 +199,10 @@ func (a *App) registerProgramRoutes(mux *http.ServeMux) {
 			if auth == nil {
 				return programmodule.AuthContext{}
 			}
-			return programmodule.AuthContext{UserID: auth.UserID}
+			return programmodule.AuthContext{
+				UserID:       auth.UserID,
+				ProgramAdmin: auth.IsPlatformAdmin || identitymodule.HasAnyRole(auth.Roles, "master_admin", "school_admin", "academic_admin"),
+			}
 		},
 		Audit: func(r *http.Request, tenantID *string, userID, action, resourceType, resourceID string) {
 			a.audit(r.Context(), tenantID, userID, action, resourceType, resourceID, r)
@@ -191,6 +210,11 @@ func (a *App) registerProgramRoutes(mux *http.ServeMux) {
 		WriteJSON:       writeJSON,
 		WriteError:      writeErrorJSON,
 		WriteValidation: writeValidationError,
+		ValidateGradeLevel: func(ctx context.Context, tenantID, gradeLevel string) map[string]string {
+			return tenancymodule.ValidateTenantGradeLevel(ctx, func(ctx context.Context, tenantID string) (tenancymodule.EducationProfile, error) {
+				return tenancymodule.LoadTenantEducationProfile(ctx, a.db, tenantID)
+			}, tenantID, gradeLevel)
+		},
 	}).RegisterProgramRoutes(mux)
 }
 
@@ -234,7 +258,8 @@ func (a *App) registerStaffRoutes(mux *http.ServeMux) {
 func (a *App) registerStudentRoutes(mux *http.ServeMux) {
 	peoplemodule.NewHandler(peoplemodule.Deps{
 		DB: a.db, Logger: a.logger,
-		RequirePermission: a.RequirePermission, RequireEffectiveTenant: a.RequireEffectiveTenant, RequireCSRF: a.RequireCSRF,
+		RequirePermission: a.RequirePermission, RequireAnyPermission: a.RequireAnyPermission,
+		RequireEffectiveTenant: a.RequireEffectiveTenant, RequireCSRF: a.RequireCSRF,
 		AuthFromContext: func(r *http.Request) peoplemodule.AuthContext {
 			auth := AuthFromContext(r.Context())
 			if auth == nil {
@@ -290,7 +315,8 @@ func (a *App) registerSubjectRoutes(mux *http.ServeMux) {
 func (a *App) registerTeacherRoutes(mux *http.ServeMux) {
 	peoplemodule.NewHandler(peoplemodule.Deps{
 		DB: a.db, Logger: a.logger,
-		RequirePermission: a.RequirePermission, RequireEffectiveTenant: a.RequireEffectiveTenant, RequireCSRF: a.RequireCSRF,
+		RequirePermission: a.RequirePermission, RequireAnyPermission: a.RequireAnyPermission,
+		RequireEffectiveTenant: a.RequireEffectiveTenant, RequireCSRF: a.RequireCSRF,
 		AuthFromContext: func(r *http.Request) peoplemodule.AuthContext {
 			auth := AuthFromContext(r.Context())
 			if auth == nil {
@@ -351,7 +377,8 @@ func (a *App) registerTeacherSubjectRoutes(mux *http.ServeMux) {
 func (a *App) registerTenantRoutes(mux *http.ServeMux) {
 	tenancymodule.NewHandler(tenancymodule.Deps{
 		DB: a.db, Logger: a.logger,
-		RequirePermission: a.RequirePermission, RequireCSRF: a.RequireCSRF,
+		RequirePermission: a.RequirePermission, RequireTenantScope: a.RequireTenantScope,
+		RequireCSRF: a.RequireCSRF,
 		AuthFromContext: func(r *http.Request) tenancymodule.AuthContext {
 			auth := AuthFromContext(r.Context())
 			if auth == nil {

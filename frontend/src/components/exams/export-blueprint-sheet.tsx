@@ -42,7 +42,7 @@ export function ExportBlueprintSheet({
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.SubmitEvent) {
     e.preventDefault();
     setErrors({});
     if (!title.trim()) {
